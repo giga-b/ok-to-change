@@ -1,6 +1,6 @@
 // Small layout pieces for the page: aligned columns, gray header row, fold-out card.
 import React from 'react';
-import { Box, Inline, Pressable, xcss } from '@forge/react';
+import { Box, Inline, Pressable, Stack, xcss } from '@forge/react';
 import { CloseButton, TitleRow } from '../shared/ui.jsx';
 import { Text } from '../shared/Text.jsx';
 
@@ -40,11 +40,15 @@ export function HeaderRow({ cols, isPlain }) {
 }
 
 const TONES = { bad: 'color.background.danger', warn: 'color.background.warning', sub: 'elevation.surface.sunken' };
-/** A table row, centered. tone: undefined | 'bad' | 'warn' | 'sub' (belongs to the row above, so it is indented). isLast leaves out the line under it. */
-export function Row({ children, tone, isLast }) {
+/**
+ * A table row, centered. tone: undefined | 'bad' | 'warn' | 'sub' (belongs to the row above, so it is indented). isLast leaves out the line under it.
+ * below: a full width line under the cells, for long text that would not fit in a column.
+ */
+export function Row({ children, tone, isLast, below }) {
+  const cells = <Inline space="space.150" alignBlock="center">{children}</Inline>;
   return (
     <Box xcss={isLast ? plain : line} backgroundColor={TONES[tone]} paddingBlock={tone === 'sub' ? 'space.150' : 'space.100'} paddingInlineStart={tone === 'sub' ? 'space.600' : 'space.200'} paddingInlineEnd="space.200">
-      <Inline space="space.150" alignBlock="center">{children}</Inline>
+      {below ? <Stack space="space.100">{cells}{below}</Stack> : cells}
     </Box>
   );
 }

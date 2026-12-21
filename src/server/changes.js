@@ -452,6 +452,14 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     return null;
   }
 
+  /** For the status tag and the Done check: the stored outside change, if it names a detail still watched. Reads Jira only when one is stored. */
+  async function storedOutside(issueId, projectId) {
+    const outside = await store.getOutside(issueId);
+    if (!outside) return null;
+    const project = projectId ?? (await jira.getIssue('app', issueId)).projectId;
+    return watchedOutside(outside, await getConfig(project)).length ? outside : null;
+  }
+
   /**
    * items: [{ field, from, to }] for watched fields, log = the number of this entry in the change log. issue is read as the app, after the change.
    * Jira reports late, twice, or in the wrong order. So the value now is compared with the last good value, not with the step before it.
@@ -626,5 +634,5 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     return state && remaining(forEngine(state), openKeys(await jira.getIssue('app', issueId))).length;
   }
 
-  return { open, getTicket, preview, propose, answer, cancel, dismiss, putBack, getOverview, getHistory, inUse, openLeft, isBlocked, advance, recordOutside, getConfig, view, reread, mustEdit };
+  return { open, getTicket, preview, propose, answer, cancel, dismiss, putBack, getOverview, getHistory, inUse, openLeft, isBlocked, storedOutside, advance, recordOutside, getConfig, view, reread, mustEdit };
 }

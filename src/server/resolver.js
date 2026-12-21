@@ -87,7 +87,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     calls,
     ticketChanged: watch.ticketChanged,
     statusTag: createTag({ store, changes, text }),
-    checkDone: createDone({ store, text }),
+    checkDone: createDone({ store, changes, text }),
     // For Rovo. These only read: they never finish a change.
     getTicketView: async ({ accountId, issueKey }) => {
       const ctx = await changes.open({ accountId, issueId: isIssue(issueKey) ? issueKey : null });

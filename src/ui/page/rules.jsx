@@ -12,7 +12,8 @@ import { Cell, Chip, Fold, HeaderRow, Page, Pick, Row, Table } from './parts.jsx
 import * as m from './model.js';
 
 const SAVE_DELAY = 900;
-const WIDTHS = ['160px', '130px', '80px', undefined, '180px'];
+// Sized to fit a page about 800px wide: detail, check, value, who (takes the rest), and the two buttons stacked.
+const WIDTHS = ['150px', '130px', '80px', undefined, '100px'];
 const header = () => ['detail', 'op', 'value', 'needs'].map((k, i) => ({ w: WIDTHS[i], label: t(`page.rules.check.col.${k}`) })).concat({ w: WIDTHS[4], label: '' });
 const mailBox = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 const fakeButton = xcss({ borderRadius: 'radius.small' });
@@ -159,7 +160,7 @@ export default function Rules({ goTo }) {
 
       <Fold title={t('page.rules.check.title')} hint={open.check ? t('page.rules.check.hint') : config.rules.length === 1 ? t('page.rules.check.countOne') : t('page.rules.check.countMany', { count: config.rules.length })} open={open.check} onToggle={() => toggle('check')} isFlush>
         <Stack>
-          <Table min="820px">
+          <Table min="720px">
               <HeaderRow cols={header()} isPlain />
               {config.rules.map((rule, i) => {
                 const issue = problems[i];
@@ -195,7 +196,7 @@ export default function Rules({ goTo }) {
                     </Cell>
                     <Cell w={WIDTHS[4]}>
                       {ro ? null : (
-                        <Inline space="space.100" alignInline="end">
+                        <Stack space="space.050" alignInline="end">
                           {choices.length ? (
                             <Menu
                               label={t('page.rules.check.add')} onPick={(id) => update((c) => m.addNeed(c, i, id))}
@@ -203,7 +204,7 @@ export default function Rules({ goTo }) {
                             />
                           ) : null}
                           <ActionButton kind="no" onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
-                        </Inline>
+                        </Stack>
                       )}
                     </Cell>
                   </Row>

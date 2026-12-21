@@ -8,14 +8,14 @@ import PageTip from './tip.jsx';
 import { Card, Cell, HeaderRow, Page, Row, Table } from './parts.jsx';
 import { EMPTY_FILTERS, filterHistory, hasFilters, hasSteps, historyChoices, nobodyKey, statusKind, whenText } from './model.js';
 
+// Sized to fit a page about 800px wide. "Answered by" takes the room that is left; the note goes on its own line under the row.
 const COLS = [
-  { w: '125px', key: 'when' },
+  { w: '110px', key: 'when' },
   { w: '70px', key: 'ticket' },
-  { w: '180px', key: 'change' },
-  { w: '130px', key: 'status' },
-  { w: '130px', key: 'by' },
-  { w: '130px', key: 'answered' },
-  { key: 'note' },
+  { w: '160px', key: 'change' },
+  { w: '120px', key: 'status' },
+  { w: '120px', key: 'by' },
+  { key: 'answered' },
 ];
 const header = () => COLS.map((c) => ({ w: c.w, label: t(`page.history.col.${c.key}`) }));
 const stepLabel = (code) => {
@@ -60,13 +60,15 @@ export default function History({ goTo }) {
         ) : null}
       </Inline>
       <Card>
-        <Table min="960px">
+        <Table min="760px">
           <HeaderRow cols={header()} />
           {shown.length ? shown.map((row, n) => {
             const open = openId === row.id;
+            const steps = hasSteps(row) ? <ActionButton kind="plain" onPress={() => setOpenId(open ? null : row.id)}>{t(open ? 'page.history.hideSteps' : 'page.history.showSteps', { count: row.steps.length })}</ActionButton> : null;
+            const note = row.note ? <Text size="small" color="color.text.subtle">{row.note}</Text> : null;
             return (
               <Stack key={row.id}>
-                <Row isLast={!open && n === shown.length - 1}>
+                <Row isLast={!open && n === shown.length - 1} below={steps || note ? <Inline space="space.150" alignBlock="center" shouldWrap>{steps}{note}</Inline> : null}>
                   <Cell w={COLS[0].w}><Text>{whenText(row.at, t('page.when.today'))}</Text></Cell>
                   <Cell w={COLS[1].w}><Link href={row.issue.url}>{row.issue.key}</Link></Cell>
                   <Cell w={COLS[2].w}>
@@ -74,16 +76,10 @@ export default function History({ goTo }) {
                   </Cell>
                   <Cell w={COLS[3].w}><StatusTag kind={statusKind(row.status)} text={t(`page.history.status.${row.status}`)} /></Cell>
                   <Cell w={COLS[4].w}><PersonChip person={row.by} /></Cell>
-                  <Cell w={COLS[5].w}>
+                  <Cell>
                     {row.answered.length
                       ? <Stack space="space.050">{row.answered.map((p, i) => <PersonChip key={`${p.accountId || p.name}-${i}`} person={p} />)}</Stack>
                       : <Text size="small" color="color.text.subtle">{t(`page.history.nobody.${nobodyKey(row.status)}`)}</Text>}
-                  </Cell>
-                  <Cell>
-                    <Stack space="space.050">
-                      {hasSteps(row) ? <Inline><ActionButton kind="plain" onPress={() => setOpenId(open ? null : row.id)}>{t(open ? 'page.history.hideSteps' : 'page.history.showSteps', { count: row.steps.length })}</ActionButton></Inline> : null}
-                      {row.note ? <Text size="small" color="color.text.subtle">{row.note}</Text> : null}
-                    </Stack>
                   </Cell>
                 </Row>
                 {open ? (
