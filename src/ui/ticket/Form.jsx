@@ -1,9 +1,8 @@
 // The change form: one row per watched detail, an optional reason, and the two buttons.
 import React from 'react';
-import { Box, Icon, Inline, Label, Stack, Textfield, xcss } from '@forge/react';
+import { Box, Inline, Label, Stack, Textfield, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
-import { ActionButton, ErrorNote, PanelBody, Rule } from '../shared/ui.jsx';
-import { glyph } from '../shared/icons.js';
+import { ActionButton, ErrorNote, FieldIcon, PanelBody, Rule } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { buttonKey, fieldHint } from './model.js';
 import { say } from './say.js';
@@ -31,7 +30,7 @@ function FieldRow({ field, now, value, rules, onChange, isDisabled }) {
       <Inline space="space.200" alignBlock="center" shouldWrap>
         <Box xcss={WIDE}>
           <Inline space="space.100" alignBlock="center">
-            <Icon glyph={glyph(field.icon)} label="" size="small" color="color.icon.subtle" />
+            <FieldIcon field={field} plain="color.icon.subtle" />
             {/* Label has 4px of space under it, so the same goes on top to keep it level with the icon. */}
             <Box paddingBlockStart="space.050"><Label labelFor={`field-${field.id}`}>{field.name}</Label></Box>
           </Inline>

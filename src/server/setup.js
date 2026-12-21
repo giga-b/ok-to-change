@@ -2,8 +2,9 @@
 import { ASKER, BLOCKERS, OPS, ruleIssue } from '../engine/engine.js';
 import { fail } from './jira.js';
 
-const ICONS = 'food chair music test help horn shield truck cash user home bell clock cal server eye tag link'.split(' ');
-const COLORS = 'blue teal green lime yellow orange red magenta purple gray'.split(' ');
+// The same lists as src/ui/shared/icons.js. A test keeps them equal.
+export const ICONS = 'food chair music test help horn shield truck cash user home bell clock cal server eye tag link plus pin people flag star mail phone doc case globe idea chart'.split(' ');
+export const COLORS = 'blue teal green lime yellow orange red magenta purple gray'.split(' ');
 const MAX = { fields: 30, teams: 30, rules: 100 };
 
 /** The next time this month and day comes around, as Jira writes dates. */
@@ -147,7 +148,12 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
       const known = old.fields.find((o) => o.id === f.id);
       const field = offered.find((l) => l.id === f.id) ?? known;
       if (!field) fail('not-found', { field: f.id });
-      return { id: field.id, name: known?.name ?? field.name, icon: ICONS.includes(f.icon) ? f.icon : 'tag', source: field.source, type: field.type };
+      // A color is optional. None keeps the plain look; anything not on the list is refused.
+      const hasColor = f.color !== undefined && f.color !== null && f.color !== '';
+      if (hasColor && !COLORS.includes(f.color)) fail('not-found', { field: f.id });
+      return {
+        id: field.id, name: known?.name ?? field.name, icon: ICONS.includes(f.icon) ? f.icon : 'tag', ...(hasColor ? { color: f.color } : {}), source: field.source, type: field.type,
+      };
     });
     const teams = input.teams.map((t) => {
       const sampleName = old.teams.find((o) => o.id === t.id)?.sampleName;

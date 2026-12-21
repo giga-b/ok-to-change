@@ -31,7 +31,7 @@ Tests sit beside the code as `*.test.js` and run with `node --test`. Only the Le
 ## Data
 
 ```js
-Field   = { id, name, icon, source: 'ours' | 'jira' }        // id is a real Jira field id, e.g. customfield_10042 or duedate
+Field   = { id, name, icon, color?, source: 'ours' | 'jira' }        // id is a real Jira field id, e.g. customfield_10042 or duedate
 Team    = { id, name, groupId | null, icon, color, sampleName? } // id is our own stable id. groupId null only for samples
 Rule    = { id, field: Field.id, op: 'changes'|'above'|'below'|'is', value, needs: [Team.id | 'blockers'] }
 Config  = { version, fields, teams, rules, message, buttons: { yes, no } }   // one per project
@@ -39,7 +39,7 @@ Person  = { accountId | null, name }                          // sample people h
 Reason  = { field, op, value }                                // from engine.check
 ```
 
-Icons: `food chair music test help horn shield truck cash user home bell clock cal server eye tag link`. Colors: `blue teal green lime yellow orange red magenta purple gray`.
+Icons: `food chair music test help horn shield truck cash user home bell clock cal server eye tag link plus pin people flag star mail phone doc case globe idea chart`. Colors: `blue teal green lime yellow orange red magenta purple gray`.
 
 Values are always strings in the app. `setField` in `jira.js` turns them into what Jira expects.
 

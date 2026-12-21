@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Box, Icon, Inline, Pressable, Spinner, Stack, Textfield, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
-import { ActionButton, ErrorNote, Panel, PanelBody } from '../shared/ui.jsx';
+import { ActionButton, ErrorNote, FieldIcon, Panel, PanelBody, TeamTile } from '../shared/ui.jsx';
 import { glyph } from '../shared/icons.js';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
@@ -60,7 +60,7 @@ export default function Details({ config, ro, update }) {
         <Text size="small" weight="bold">{t('page.rules.details.title')}</Text>
         {config.fields.map((f) => (
           <Chip
-            key={f.id} picture={<Icon glyph={glyph(f.icon)} label="" size="small" />} name={f.name} on={pick === f.id}
+            key={f.id} picture={<FieldIcon field={f} />} name={f.name} on={pick === f.id}
             onPress={ro ? undefined : () => { setRemoving(null); setPick(pick === f.id ? null : f.id); }}
             onRemove={ro ? undefined : () => tryRemove(f.id)} removeLabel={t('page.rules.details.remove', { name: f.name })}
           />
@@ -81,7 +81,23 @@ export default function Details({ config, ro, update }) {
       {picked && !ro ? (
         <Box xcss={box} padding="space.200">
           <Stack space="space.150">
-            <Text weight="bold">{t('page.rules.details.icon', { name: picked.name })}</Text>
+            <Text weight="bold">{t('page.rules.details.look', { name: picked.name })}</Text>
+            <Text size="small" weight="bold">{t('page.rules.teams.color')}</Text>
+            <Inline space="space.050" shouldWrap>
+              <Pick on={!m.COLORS.includes(picked.color)}>
+                <Pressable onClick={() => update((c) => m.setField(c, picked.id, { color: null }))} padding="space.075" backgroundColor="color.background.neutral.subtle">
+                  <Icon glyph={glyph(picked.icon)} label={t('page.rules.details.noColor')} />
+                </Pressable>
+              </Pick>
+              {m.COLORS.map((color) => (
+                <Pick key={color} on={picked.color === color}>
+                  <Pressable onClick={() => update((c) => m.setField(c, picked.id, { color }))} padding="space.050" backgroundColor="color.background.neutral.subtle">
+                    <TeamTile team={{ ...picked, color }} label={t(`page.rules.teams.colors.${color}`)} />
+                  </Pressable>
+                </Pick>
+              ))}
+            </Inline>
+            <Text size="small" weight="bold">{t('page.rules.details.iconLabel')}</Text>
             <Inline space="space.050" shouldWrap>
               {m.ICONS.filter((icon) => icon !== 'link').map((icon) => (
                 <Pick key={icon} on={picked.icon === icon}>

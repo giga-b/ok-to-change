@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nextDate } from './setup.js';
+import { COLORS, ICONS, nextDate } from './setup.js';
+import { COLORS as UI_COLORS, ICON_NAMES } from '../ui/shared/icons.js';
 import { CONFIG, ready, world } from './testkit.js';
 
 const page = (w, user, name, payload = {}) => w.call(user, name, payload, null);
@@ -98,4 +99,29 @@ test('a project without rules has an empty config, and groups are for admins', a
   assert.equal((await page(w, 'ann', 'findGroups', { query: 'fo' })).error.code, 'not-admin');
   assert.equal((await page(w, 'adam', 'findGroups', { query: 'fo' })).ok, true);
   assert.ok(!(await page(w, 'ann', 'listFields')).data.some?.((f) => f.id === 'description'));
+});
+
+test('a detail may have a color from the team list; none keeps the old look; anything else is refused', async () => {
+  const w = ready();
+  const save = (fields) => page(w, 'adam', 'saveRules', { config: rules({ version: w.config().version, fields }) });
+  const withColor = (color) => CONFIG.fields.map((f, i) => (i === 1 ? { ...f, color } : f));
+  assert.equal((await save(withColor('teal'))).ok, true);
+  assert.deepEqual(w.config().fields.map((f) => f.color), [undefined, 'teal', undefined]);
+  assert.equal((await save(withColor('chartreuse'))).error.code, 'not-found');
+  assert.equal((await save(withColor({ x: 1 }))).error.code, 'not-found');
+  assert.equal(w.config().fields[1].color, 'teal', 'a refused save changes nothing');
+  await save(withColor(null));
+  assert.ok(!Object.hasOwn(w.config().fields[1], 'color'), 'no color is stored as none');
+  // A config saved before colors existed still loads and saves as it was.
+  const old = await page(w, 'adam', 'getRules');
+  assert.ok(old.data.config.fields.every((f) => !Object.hasOwn(f, 'color')));
+  assert.equal((await save(CONFIG.fields)).ok, true);
+});
+
+test('the server and the screens offer the same icons and colors, and new icons are accepted', async () => {
+  assert.deepEqual([ICONS, COLORS], [ICON_NAMES, UI_COLORS]);
+  const w = ready();
+  const fields = CONFIG.fields.map((f, i) => ({ ...f, icon: ['plus', 'pin', 'chart'][i] }));
+  await page(w, 'adam', 'saveRules', { config: rules({ fields }) });
+  assert.deepEqual(w.config().fields.map((f) => f.icon), ['plus', 'pin', 'chart']);
 });

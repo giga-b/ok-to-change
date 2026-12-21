@@ -2,7 +2,7 @@
 import React from 'react';
 import { Box, Heading, Icon, Inline, LoadingButton, Pressable, Spinner, Stack, xcss, Lozenge } from '@forge/react';
 import { Text } from './Text.jsx';
-import { color, glyph } from './icons.js';
+import { COLORS, color, glyph } from './icons.js';
 import { has, t } from './text.js';
 import { useTips } from './tips.js';
 
@@ -23,6 +23,12 @@ export function TeamTile({ team, size = 32, label = '' }) {
       </Inline>
     </Box>
   );
+}
+
+/** A detail's icon. With a color it gets a colored square like a team; without one it keeps the plain look. plain = icon color then. */
+export function FieldIcon({ field, plain }) {
+  if (COLORS.includes(field?.color)) return <TeamTile team={field} size={24} />;
+  return <Icon glyph={glyph(field?.icon)} label="" size="small" {...(plain ? { color: plain } : {})} />;
 }
 
 const AVATAR_COLORS = ['blue', 'teal', 'green', 'magenta', 'purple', 'orange'];

@@ -136,7 +136,19 @@
           "server": "Database",
           "eye": "Eye",
           "tag": "Tag",
-          "link": "Link"
+          "link": "Link",
+          "plus": "Plus",
+          "pin": "Location",
+          "people": "People",
+          "flag": "Flag",
+          "star": "Star",
+          "mail": "Email",
+          "phone": "Phone",
+          "doc": "Document",
+          "case": "Briefcase",
+          "globe": "Globe",
+          "idea": "Idea",
+          "chart": "Chart"
         },
         "colors": {
           "blue": "Blue",
@@ -204,7 +216,9 @@
         "usedMany": "Remove {name} and its {count} rules?",
         "removeYes": "Remove",
         "keep": "Keep it",
-        "icon": "Icon for {name}"
+        "look": "Look of {name}",
+        "iconLabel": "Icon",
+        "noColor": "No color"
       },
       "asker": "The person asking"
     },

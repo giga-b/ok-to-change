@@ -196,6 +196,9 @@ test('details: add once with an "any other change" rule, offer only what is miss
   assert.deepEqual(m.removeField(two, 'b'), start);
   assert.deepEqual(m.removeField(two, 'a').rules.map((r) => r.field), ['b']);
   assert.equal(m.setField(two, 'b', { icon: 'cash' }).fields[1].icon, 'cash');
+  const red = m.setField(two, 'b', { color: 'red' });
+  assert.deepEqual([red.fields[1].color, two.fields[1].color], ['red', undefined], 'a new config, the old one untouched');
+  assert.equal(m.setField(red, 'b', { color: null }).fields[1].color, null, 'no color again');
 });
 
 test('message: only known words, and Insert a word adds one at the end', () => {
