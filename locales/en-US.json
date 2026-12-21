@@ -358,9 +358,9 @@
       "note": "No team was asked."
     },
     "tag": {
-      "waiting": "Waiting for {count}",
+      "waiting": "{count} to go",
       "declined": "Declined",
-      "outside": "Changed outside",
+      "outside": "Outside edit",
       "idle": "All clear"
     },
     "done": {
