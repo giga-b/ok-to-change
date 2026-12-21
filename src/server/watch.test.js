@@ -172,3 +172,65 @@ test('when catching up saves a waiting change, the panel shows the saved value',
   const view = await w.ok('ann', 'getTicket');
   assert.deepEqual([w.guests(), view.values.customfield_1, view.waiting], ['36', '36', null]);
 });
+
+// ---- the panel shows the ticket first, then catches up in a second call ----------------------------------------------
+
+const changelogReads = (calls) => calls.filter((c) => c.path === '/rest/api/3/changelog/bulkfetch').length;
+
+test('a quick look skips the change log; the catch-up call that follows flags the outside edit once', async () => {
+  const w = ready();
+  w.time += 60_000;
+  w.editInJira('1', ROOM, 'Cafe', 'eve');
+  w.calls = [];
+  const first = await w.ok('ann', 'getTicket', { quick: true });
+  assert.equal(first.outside, null, 'not caught yet');
+  assert.equal(first.values[ROOM], 'Cafe', 'the value itself is read from Jira');
+  assert.equal(changelogReads(w.calls), 0);
+  const caught = await w.ok('ann', 'catchUp');
+  assert.equal(caught.changed, true);
+  assert.deepEqual(caught.view.outside.changes.map(({ field, from, to }) => ({ field, from, to })), [{ field: ROOM, from: 'Garden Room', to: 'Cafe' }]);
+  assert.equal(caught.view.outside.person.name, 'Eve Else');
+  // The handled list keeps it from firing twice: not on the next catch-up, not on a full look, not on the late event.
+  assert.deepEqual(await w.ok('ann', 'catchUp'), { changed: false });
+  assert.equal((await w.ok('ann', 'getTicket')).outside.changes.length, 1);
+  const e = event('1', [moved('Garden Room', 'Cafe')]);
+  e.changelog.id = '1';
+  await w.server().ticketChanged(e);
+  assert.equal((await w.ok('ann', 'getHistory', {}, null)).rows.filter((r) => r.status === 'outside').length, 1);
+});
+
+test('the catch-up call with nothing new only reads', async () => {
+  const w = ready();
+  const before = new Map(w.kvs.data);
+  assert.deepEqual(await w.ok('ann', 'catchUp'), { changed: false });
+  assert.deepEqual(new Map(w.kvs.data), before);
+  assert.equal(await w.code('eve', 'catchUp', {}, null), 'not-found');
+  w.hidden['1'] = ['eve'];
+  assert.equal(await w.code('eve', 'catchUp'), 'not-found');
+});
+
+test('when the catch-up call saves a waiting change, it returns the saved value', async () => {
+  const w = ready();
+  w.addIssue('2');
+  w.block('2', '1');
+  await w.ask();
+  await w.ok('cat', 'answer', { teamId: 'catering', yes: true });
+  await w.ok('rob', 'answer', { teamId: 'rooms', yes: true });
+  w.time += 60_000;
+  w.editInJira('1', ROOM, 'Cafe', 'eve');
+  w.issues.get('2').status = 'done'; // and no event comes
+  const caught = await w.ok('ann', 'catchUp');
+  assert.deepEqual([caught.changed, w.guests(), caught.view.values.customfield_1, caught.view.waiting], [true, '36', '36', null]);
+  assert.equal(w.writes.length, 1);
+});
+
+test('a catch-up that fails does not stop the panel', async () => {
+  const w = ready();
+  w.time += 60_000;
+  w.editInJira('1', ROOM, 'Cafe', 'eve');
+  w.intercept = (who, method, path) => { if (path === '/rest/api/3/changelog/bulkfetch') throw new Error('down'); };
+  assert.deepEqual(await w.ok('ann', 'catchUp'), { changed: false });
+  assert.equal((await w.ok('ann', 'getTicket')).outside, null);
+  w.intercept = null;
+  assert.equal((await w.ok('ann', 'catchUp')).changed, true, 'the next look catches it');
+});

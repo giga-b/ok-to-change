@@ -105,3 +105,11 @@ test('an add that stopped half way can be cleaned up', async () => {
   assert.equal((await w.ok('adam', 'addSamples', { template: 'event' }, null)).added, 3);
   assert.ok(find(w, [...w.issues.values()][0].summary));
 });
+
+test('a sample opened by its key, as the page does, is still a sample', async () => {
+  const w = world();
+  await w.ok('adam', 'addSamples', { template: 'event' }, null);
+  const id = mainId(w);
+  assert.equal((await w.ok('ann', 'getTicket', { issueId: w.issues.get(id).key }, null)).sample, true);
+  assert.equal((await w.ok('ann', 'getTicket', { issueId: id }, null)).sample, true);
+});

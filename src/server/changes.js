@@ -303,13 +303,19 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
   async function open({ accountId, issueId, projectId, as }) {
     if (!accountId) fail('no-permission');
     if (!issueId) fail('not-found');
-    let config = projectId ? await getConfig(projectId) : null;
-    let issue = await jira.getIssue('user', issueId, config?.fields);
-    if (!config || issue.projectId !== String(projectId)) {
-      config = await getConfig(issue.projectId);
-      if (config.fields.length) issue = await jira.getIssue('user', issue.id, config.fields);
-    }
-    const [found, me] = await Promise.all([store.getSample(issue.id), jira.me()]);
+    const read = async () => {
+      let config = projectId ? await getConfig(projectId) : null;
+      let issue = await jira.getIssue('user', issueId, config?.fields);
+      if (!config || issue.projectId !== String(projectId)) {
+        config = await getConfig(issue.projectId);
+        if (config.fields.length) issue = await jira.getIssue('user', issue.id, config.fields);
+      }
+      return { config, issue };
+    };
+    // Who is asking, and the sample mark, do not wait for the ticket. A key, not an id, has to wait: the mark is kept by id.
+    const byId = /^\d+$/.test(String(issueId));
+    const [{ config, issue }, me, early] = await Promise.all([read(), jira.me(), byId ? store.getSample(String(issueId)) : null]);
+    const found = byId && issue.id === String(issueId) ? early : await store.getSample(issue.id);
     if (me.accountId !== accountId) fail('no-permission');
     // Our own list decides what a sample is. A mark on the ticket would not do: anyone who can edit can set one.
     const sample = found?.role === 'ticket' ? found : null;
@@ -538,12 +544,20 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
   const answerable = (teams, left, state, accountId, sample) => teams
     .filter((id) => left.includes(id) && !mayAnswer(forEngine(state), id, accountId, [accountId], { sample }));
 
-  /** TicketView. result is what advance() returned in this same request, if it ran. */
-  async function view(ctx, result = {}) {
+  /**
+   * TicketView. result is what advance() returned in this same request, if it ran.
+   * known holds what this request has read already, so it is not read twice: state (the loaded waiting change, or null), outside, teams, declined.
+   */
+  async function view(ctx, result = {}, known = {}) {
     const { issue, config, accountId } = ctx;
     const sample = Boolean(ctx.sample);
+    // The rules were read when the ticket was opened. A change from another project reads its own.
+    const loadHere = (waiting) => load(waiting, waiting?.projectId === issue.projectId ? config : null);
     const [state, declined, outside, teams] = await Promise.all([
-      store.getWaiting(issue.id).then(load), store.getDeclined(issue.id), store.getOutside(issue.id), myTeams(ctx),
+      Object.hasOwn(known, 'state') ? known.state : store.getWaiting(issue.id).then(loadHere),
+      Object.hasOwn(known, 'declined') ? known.declined : store.getDeclined(issue.id),
+      Object.hasOwn(known, 'outside') ? known.outside : store.getOutside(issue.id),
+      known.teams ?? myTeams(ctx),
     ]);
     const left = !state ? [] : result.left ?? remaining(forEngine(state), openKeys(await jira.getIssue('app', issue.id)));
     const by = state?.change.by;
@@ -587,11 +601,14 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
 
   /** The ticket for the panel. Looking also finishes anything that is ready. act: false only reads. */
   async function getTicket(ctx, { act = true } = {}) {
-    if (act) await openOutside(ctx);
-    const waiting = act && (await store.getWaiting(ctx.issue.id));
-    if (!waiting) return view(ctx);
+    if (!act) return view(ctx);
+    // Independent reads, side by side. The view then uses them instead of reading them again.
+    const [outside, waiting, teams, declined] = await Promise.all([openOutside(ctx), store.getWaiting(ctx.issue.id), myTeams(ctx), store.getDeclined(ctx.issue.id)]);
+    if (!waiting) return view(ctx, {}, { state: null, outside, teams, declined });
     const result = await tryAdvance(waiting);
-    return view(ENDED.includes(result.kind) ? await reread(ctx) : ctx, result);
+    // Still waiting: advance() has just read the change with everything that belongs to it.
+    if (result.kind === 'wait') return view(ctx, result, { state: result.state, outside, teams, declined });
+    return view(ENDED.includes(result.kind) ? await reread(ctx) : ctx, result, { teams });
   }
 
   async function getOverview({ accountId, projectId, as, act = true }) {

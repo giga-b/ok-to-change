@@ -1,5 +1,5 @@
 // The ticket panel. State lives here. What to show comes from model.js.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Box, Inline, Spinner, Stack } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote, Panel, PanelBody, StatusTag, Tip, TitleRow } from '../shared/ui.jsx';
@@ -35,8 +35,13 @@ export function App() {
   const [declining, setDeclining] = useState(null);
   const [why, setWhy] = useState('');
   const tips = useTips();
+  // Goes up with every new view, edit and action, so a late catch-up never replaces something newer.
+  const touched = useRef(0);
+  const caughtUp = useRef(false);
+  const touch = () => { touched.current += 1; };
 
   const accept = (next) => {
+    touch();
     setView(next);
     setFailure(null);
     setDraft({ ...next.values });
@@ -46,12 +51,20 @@ export function App() {
     setWhy('');
   };
 
+  /** The ticket as stored shows first. Then, once per panel, a look at Jira's latest edits; when it found any, the panel shows them. */
   const load = async (who) => {
     setBusy('load');
-    const reply = await call('getTicket', { as: who });
+    const reply = await call('getTicket', { as: who, quick: true });
     setBusy('');
-    if (reply.ok) accept(reply.data);
-    else setFailure(reply.error);
+    if (!reply.ok) return setFailure(reply.error);
+    accept(reply.data);
+    if (caughtUp.current) return undefined;
+    caughtUp.current = true;
+    const seen = touched.current;
+    const fresh = await call('catchUp', { as: who });
+    // Something newer is on screen, or being typed: leave it. The next action reads the ticket again anyway.
+    if (fresh.ok && fresh.data?.changed && touched.current === seen) accept(fresh.data.view);
+    return undefined;
   };
 
   useEffect(() => { load(as); }, [as]);
@@ -67,6 +80,7 @@ export function App() {
 
   // Runs one server call that returns the new ticket.
   const act = async (name, payload, tag) => {
+    touch();
     setBusy(tag);
     setNote(null);
     const reply = await call(name, payload);
@@ -102,6 +116,7 @@ export function App() {
   const sample = view.sample;
 
   const onDraft = (id, value) => {
+    touch();
     setDraft((d) => ({ ...d, [id]: value }));
     setPreview(null);
     setNote(null);
@@ -110,6 +125,7 @@ export function App() {
     const problem = draftProblem(view, draft);
     setPreview(null);
     if (problem) return setNote(problem);
+    touch();
     setBusy('preview');
     setNote(null);
     const reply = await call('preview', { next: nextValues(view, draft), seen: view.values });
@@ -145,13 +161,13 @@ export function App() {
           right={busy === 'load' ? <Spinner size="small" label={t('shared.loading')} /> : <StatusTag kind={tag.kind} text={t(tag.key, tag.params)} />}
         />
         {lay.body === 'form' ? (
-          <Form view={view} draft={draft} reason={reason} busy={busy} note={note} onDraft={onDraft} onReason={(value) => { setReason(value); setNote(null); }} onPreview={onPreview} onSubmit={onSubmit} />
+          <Form view={view} draft={draft} reason={reason} busy={busy} note={note} onDraft={onDraft} onReason={(value) => { touch(); setReason(value); setNote(null); }} onPreview={onPreview} onSubmit={onSubmit} />
         ) : null}
         {lay.body === 'waiting' ? (
           <Waiting
             view={view} declining={declining} why={why} busy={busy} note={note}
-            onWhy={(value) => { setWhy(value); setNote(null); }}
-            onDecline={(id) => { setDeclining(id); setNote(null); }}
+            onWhy={(value) => { touch(); setWhy(value); setNote(null); }}
+            onDecline={(id) => { touch(); setDeclining(id); setNote(null); }}
             onBack={() => { setDeclining(null); setNote(null); }}
             onAnswer={onAnswer}
             onCancel={() => act('cancel', { as }, 'cancel')}

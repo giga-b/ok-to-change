@@ -15,10 +15,13 @@ import { createWatch } from './watch.js';
 
 const isIssue = (v) => typeof v === 'string' && /^(\d{1,20}|[A-Za-z]\w*-\d{1,20})$/.test(v);
 
-/** Joins the parts. Tests pass fakes for kvs, request, syncScreen and links. */
-export function createServer({ kvs: storage, beginsWith, request, typeId, text, syncScreen: sync, links, newId = randomUUID, now = Date.now }) {
+/** Joins the parts. Tests pass fakes for kvs, request, syncScreen, links and log. */
+export function createServer({ kvs: storage, beginsWith, request, typeId, text, syncScreen: sync, links, newId = randomUUID, now = Date.now, log = console.log }) {
+  // One server per request, so this counts the Jira calls of one request. Only for the timing line in the log.
+  let jiraCalls = 0;
+  const counted = (...args) => { jiraCalls += 1; return request(...args); };
   const store = createStore({ kvs: storage, beginsWith, newId });
-  const jira = createJira({ request, typeId });
+  const jira = createJira({ request: counted, typeId });
   const changes = createChanges({ store, jira, text, newId, now });
   const watch = createWatch({ store, jira, changes, text, now });
   const setup = createSetup({ store, jira, text, changes, syncScreen: sync, now });
@@ -38,16 +41,39 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     return (await jira.getProject(id)).id;
   }
 
+  /** A late or lost event must not hide an outside edit, so the panel looks for itself. If that fails, the event still comes. */
+  async function catchUp(ctx) {
+    try {
+      return await watch.catchUp(ctx);
+    } catch (error) {
+      console.error(`Catching up on ${ctx.issue.id} failed: ${error.message}`);
+      return false;
+    }
+  }
+  /** One line per panel load, to see in the logs how long it took. */
+  async function timed(name, work) {
+    const started = Date.now();
+    const { line, value } = await work();
+    log(`${name} ${line} took ${Date.now() - started} ms with ${jiraCalls} Jira calls`);
+    return value;
+  }
+
   const calls = {
-    getTicket: async (req) => {
+    /** payload.quick: show the ticket without catching up first. The panel then calls catchUp, so its first look comes sooner. */
+    getTicket: (req) => timed('getTicket', async () => {
       let ctx = await ticket(req);
-      // A late or lost event must not hide an outside edit, so the panel looks for itself. If that fails, the event still comes.
-      let caught = false;
-      try { caught = await watch.catchUp(ctx); } catch (error) { console.error(`Catching up on ${ctx.issue.id} failed: ${error.message}`); }
+      const quick = req.payload.quick === true;
+      const caught = !quick && (await catchUp(ctx));
       // Catching up may have saved or ended a waiting change, so show the values as they are now.
-      if (caught) ctx = await ticket(req);
-      return changes.getTicket(ctx);
-    },
+      if (caught) ctx = await changes.reread(ctx);
+      return { line: `${ctx.issue.id}${quick ? ' (quick)' : ''}${caught ? ' (caught up)' : ''}`, value: await changes.getTicket(ctx) };
+    }),
+    /** Catches up on the ticket's latest edits. { changed: false }, or { changed: true, view } with the ticket as it is now. */
+    catchUp: (req) => timed('catchUp', async () => {
+      const ctx = await ticket(req);
+      if (!(await catchUp(ctx))) return { line: `${ctx.issue.id} (nothing new)`, value: { changed: false } };
+      return { line: `${ctx.issue.id} (changed)`, value: { changed: true, view: await changes.getTicket(await changes.reread(ctx)) } };
+    }),
     preview: async (req) => changes.preview(await ticket(req), req.payload),
     propose: async (req) => changes.propose(await ticket(req), req.payload),
     answer: async (req) => changes.answer(await ticket(req), req.payload),
@@ -129,7 +155,7 @@ async function live() {
 }
 
 export const CALLS = [
-  'getTicket', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
+  'getTicket', 'catchUp', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
   'getOverview', 'getRules', 'saveRules', 'addField', 'findGroups', 'listFields', 'getHistory', 'addSamples', 'removeSamples', 'getTips', 'setTips',
 ];
 

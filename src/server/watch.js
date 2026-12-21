@@ -7,14 +7,17 @@ const idOf = (item) => item.fieldId ?? item.field;
 const CATCH_UP = 30 * 60_000; // edits this recent are checked again when the ticket is opened
 
 export function createWatch({ store, jira, changes, text, now = Date.now }) {
-  /** Handles one change log entry. people caches who is who for one catch-up. Returns the ticket id when a watched detail changed. */
-  async function handle(event, people = new Map()) {
+  /**
+   * Handles one change log entry. people caches who is who for one catch-up. rules = the project's rules, when the caller has them already.
+   * Returns the ticket id when a watched detail changed.
+   */
+  async function handle(event, people = new Map(), rules = null) {
     if (event.selfGenerated) return null; // our own save
     const items = event.changelog?.items ?? [];
     const status = items.some((item) => idOf(item) === 'status');
     const moved = items.some((item) => idOf(item) === 'project');
     const projectId = event.issue.fields?.project?.id;
-    let config = projectId ? await changes.getConfig(projectId) : null;
+    let config = rules ?? (projectId ? await changes.getConfig(projectId) : null);
     if (config && !status && !moved && !items.some((i) => config.fields.some((f) => f.id === idOf(i)))) return null;
 
     let issue = await jira.getIssue('app', event.issue.id, config?.fields);
@@ -68,7 +71,7 @@ export function createWatch({ store, jira, changes, text, now = Date.now }) {
     if (!fresh.length) return false;
     const people = new Map();
     for (const h of fresh) {
-      await handle({ issue: { id: issue.id, fields: { project: { id: issue.projectId } } }, changelog: { id: h.id, items: h.items }, atlassianId: h.accountId ?? undefined }, people);
+      await handle({ issue: { id: issue.id, fields: { project: { id: issue.projectId } } }, changelog: { id: h.id, items: h.items }, atlassianId: h.accountId ?? undefined }, people, config);
     }
     await store.addHandled(issue.id, fresh.map((h) => h.id));
     return true;

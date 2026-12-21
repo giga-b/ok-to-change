@@ -79,6 +79,7 @@ export function world() {
     synced: [],
     intercept: null, // (who, method, path, body) => reply | undefined, may throw
     calls: [], // every Jira call, as { who, method, path }
+    logs: [], // every line the server logs with console.log
     next: 500,
   };
   let ids = 0;
@@ -208,6 +209,7 @@ export function world() {
     now: () => w.time,
     syncScreen: async (project, fields) => { w.synced.push({ project, fields: fields.map((f) => f.id) }); },
     links: async (question) => { w.asked = question; return []; },
+    log: (line) => { w.logs.push(line); },
     request: async (who, path, { method, body }) => {
       await pause();
       const sent = body && JSON.parse(body);

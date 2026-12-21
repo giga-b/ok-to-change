@@ -94,8 +94,7 @@ export function createJira({ request, typeId }) {
     return raws.map((r) => ({ ...r, fields: { ...Object.fromEntries(missing.map((id) => [id, newest[`${r.id} ${id}`]?.value ?? null])), ...r.fields } }));
   }
 
-  async function shape(raw, fields) {
-    const base = await siteUrl();
+  function shape(raw, fields, base) {
     const f = raw.fields ?? {};
     const links = (f.issuelinks ?? []).filter((l) => isBlocks(l.type));
     return {
@@ -176,16 +175,19 @@ export function createJira({ request, typeId }) {
     },
 
     async getIssue(who, idOrKey, fields = []) {
-      const raw = await send(who, route`/rest/api/3/issue/${idOrKey}?fields=${names(fields).join(',')}`);
-      return shape((await addHidden(who, [raw], fields))[0], fields);
+      // The site address is asked once per request, alongside the ticket rather than after it.
+      const [raw, base] = await Promise.all([send(who, route`/rest/api/3/issue/${idOrKey}?fields=${names(fields).join(',')}`), siteUrl()]);
+      return shape((await addHidden(who, [raw], fields))[0], fields, base);
     },
     /** Only the tickets that can be seen, as a Map by id. */
     async getIssues(who, ids, fields = []) {
       const out = new Map();
       const unique = [...new Set(ids)];
       for (let i = 0; i < unique.length; i += BULK) {
-        const reply = await send(who, route`/rest/api/3/issue/bulkfetch`, 'POST', { issueIdsOrKeys: unique.slice(i, i + BULK), fields: names(fields) });
-        for (const raw of await addHidden(who, reply.issues ?? [], fields)) out.set(String(raw.id), await shape(raw, fields));
+        const [reply, base] = await Promise.all([
+          send(who, route`/rest/api/3/issue/bulkfetch`, 'POST', { issueIdsOrKeys: unique.slice(i, i + BULK), fields: names(fields) }), siteUrl(),
+        ]);
+        for (const raw of await addHidden(who, reply.issues ?? [], fields)) out.set(String(raw.id), shape(raw, fields, base));
       }
       return out;
     },
