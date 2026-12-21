@@ -382,3 +382,14 @@ test('a detail the ticket leaves out (team-managed) is read from the change log,
   w.log.push({ issue: '1', field: 'customfield_1', to: '' });
   assert.equal((await w.ok('ann', 'getTicket')).values.customfield_1, '');
 });
+
+test('the person asking cannot decline their own change, from the panel or the overview', async () => {
+  const w = ready();
+  await w.ok('ann', 'propose', { next: { duedate: '2027-02-03' } });
+  assert.equal(await w.code('ann', 'answer', { teamId: 'asker', yes: false, reason: 'Changed my mind' }), 'not-needed');
+  assert.equal(await w.code('ann', 'answer', { issueId: '1', teamId: 'asker', yes: false, reason: 'Changed my mind' }, null), 'not-needed');
+  const { rows } = await w.ok('ann', 'getOverview', {}, null);
+  assert.deepEqual(rows.map((r) => [r.state, r.canAnswer]), [['waiting', ['asker']]]);
+  assert.deepEqual([w.keys('declined:'), w.keys('answer:')], [[], []]);
+  assert.equal((await w.ok('ann', 'cancel')).waiting, null);
+});

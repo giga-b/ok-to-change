@@ -40,9 +40,12 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
 
   const calls = {
     getTicket: async (req) => {
-      const ctx = await ticket(req);
+      let ctx = await ticket(req);
       // A late or lost event must not hide an outside edit, so the panel looks for itself. If that fails, the event still comes.
-      try { await watch.catchUp(ctx); } catch (error) { console.error(`Catching up on ${ctx.issue.id} failed: ${error.message}`); }
+      let caught = false;
+      try { caught = await watch.catchUp(ctx); } catch (error) { console.error(`Catching up on ${ctx.issue.id} failed: ${error.message}`); }
+      // Catching up may have saved or ended a waiting change, so show the values as they are now.
+      if (caught) ctx = await ticket(req);
       return changes.getTicket(ctx);
     },
     preview: async (req) => changes.preview(await ticket(req), req.payload),

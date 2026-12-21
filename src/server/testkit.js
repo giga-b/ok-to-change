@@ -51,7 +51,8 @@ export function world() {
     issues: new Map(),
     links: [], // { blocker, blocked } by id
     groups: { food: ['cat'], rooms: ['rob'], empty: [] },
-    people: { ann: 'Ann Asker', cat: 'Cat Cook', rob: 'Rob Rooms', eve: 'Eve Else', adam: 'Adam Admin' },
+    people: { ann: 'Ann Asker', cat: 'Cat Cook', rob: 'Rob Rooms', eve: 'Eve Else', adam: 'Adam Admin', robot: 'Automation for Jira' },
+    apps: ['robot'], // other apps' accounts, like Jira Automation. Our own app is 'app'.
     viewers: ['eve'], // may see, may not edit
     admins: ['adam'],
     jiraAdmins: ['jo'], // may manage every project without the project admin role
@@ -77,6 +78,7 @@ export function world() {
     mails: [],
     synced: [],
     intercept: null, // (who, method, path, body) => reply | undefined, may throw
+    calls: [], // every Jira call, as { who, method, path }
     next: 500,
   };
   let ids = 0;
@@ -112,7 +114,7 @@ export function world() {
     const reader = who === 'user' ? user : null;
     let m;
     if (at('serverInfo')) return reply(200, { baseUrl: 'https://site.example/' });
-    if (at('myself')) return reply(200, { accountId: user, displayName: w.people[user] });
+    if (at('myself')) return reply(200, who === 'app' ? { accountId: 'app', accountType: 'app', displayName: 'Ok to Change' } : { accountId: user, displayName: w.people[user] });
     if (at('user')) return reply(200, { accountId: q.get('accountId'), displayName: w.people[q.get('accountId')] });
     if (at('user/groups')) return reply(200, Object.keys(w.groups).filter((g) => w.groups[g].includes(q.get('accountId'))).map((groupId) => ({ groupId, name: groupId })));
     if (at('groups/picker')) return reply(200, { groups: Object.keys(w.groups).filter((g) => g.includes(q.get('query'))).map((groupId) => ({ groupId, name: groupId, html: '' })) });
@@ -145,7 +147,7 @@ export function world() {
       const start = Number(body.nextPageToken ?? 0);
       return reply(200, {
         issueChangeLogs: all.slice(start, start + 1).map((l) => ({ issueId: l.issue, changeHistories: [{
-          id: l.id, created: new Date(l.at ?? w.time).toISOString(), author: l.by ? { accountId: l.by, accountType: 'atlassian' } : { accountId: 'app', accountType: 'app' },
+          id: l.id, created: new Date(l.at ?? w.time).toISOString(), author: l.by ? { accountId: l.by, accountType: w.apps.includes(l.by) ? 'app' : 'atlassian' } : { accountId: 'app', accountType: 'app' },
           items: [{ fieldId: l.field, from: null, fromString: l.from ?? null, to: null, toString: l.to }],
         }] })),
         ...(start + 1 < all.length ? { nextPageToken: String(start + 1) } : {}),
@@ -204,6 +206,7 @@ export function world() {
     request: async (who, path, { method, body }) => {
       await pause();
       const sent = body && JSON.parse(body);
+      w.calls.push({ who, method, path: path.value });
       const other = await w.intercept?.(who, method, path.value, sent);
       return other ?? jira(user, who, method, path.value, sent);
     },

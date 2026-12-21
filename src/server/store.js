@@ -3,6 +3,7 @@
 // Limits: value 240 KiB, key 500 characters of [a-zA-Z0-9:._\s-#], page size below 100.
 const PAGE = 50;
 const LAST = 9_999_999_999_999;
+const HANDLED = 100; // change log ids kept per ticket
 
 const key = {
   config: (project) => `config:${project}`,
@@ -11,6 +12,7 @@ const key = {
   declined: (issue) => `declined:${issue}`,
   outside: (issue) => `outside:${issue}`,
   good: (issue) => `good:${issue}`,
+  handled: (issue) => `handled:${issue}`,
   sample: (issue) => `sample:${issue}`,
   answer: (change, team) => `answer:${change}:${team}`,
   needs: (change) => `needs:${change}`,
@@ -141,6 +143,16 @@ export function createStore({ kvs, beginsWith, newId }) {
         return { issueId, waiting: waiting?.id === changeId ? waiting : null, declined: declined?.id === changeId ? declined : null };
       }));
       return rows.filter((r) => r.waiting || r.declined);
+    },
+
+    /** Change log entries of a ticket that were already checked, so opening it does not check them again. */
+    getHandled: async (issue) => (await kvs.get(key.handled(issue)))?.ids ?? [],
+    async addHandled(issue, ids) {
+      const before = (await kvs.get(key.handled(issue)))?.ids ?? [];
+      // A list, not only the highest id: Jira can send a later edit before an earlier one.
+      const all = [...new Set([...ids, ...before])].sort((a, b) => b - a).slice(0, HANDLED);
+      // The panel looks back 30 minutes, so an hour is plenty.
+      await kvs.set(key.handled(issue), { ids: all }, { ttl: { unit: 'HOURS', value: 1 } });
     },
 
     // ---- history ----------------------------------------------------------------------------

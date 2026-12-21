@@ -7,7 +7,7 @@ import { run } from './api.js';
 import Empty from './empty.jsx';
 import PageTip from './tip.jsx';
 import { Card, Cell, HeaderRow, Page, Row, Table } from './parts.jsx';
-import { BLOCKERS, answerTeams, fieldName, filterOverview, overviewCounts, showEmptyCard, teamOf, whenText } from './model.js';
+import { ASKER, BLOCKERS, answerTeams, fieldName, filterOverview, overviewCounts, showEmptyCard, teamOf, whenText } from './model.js';
 import { actAsLabel } from '../shared/people.js';
 
 const COLS = [
@@ -195,9 +195,10 @@ export default function Overview({ goTo }) {
                         <Stack space="space.100" alignInline="end">
                           {mine.map((id) => (
                             <Inline key={id} space="space.100" alignBlock="center" shouldWrap>
-                              {mine.length > 1 ? <Text size="small">{(teamOf(row.teams, id) || {}).name}</Text> : null}
+                              {mine.length > 1 ? <Text size="small">{id === ASKER ? t('page.rules.asker') : (teamOf(row.teams, id) || {}).name}</Text> : null}
                               <ActionButton kind="yes" onPress={() => answer(row, id, true)} isDisabled={busy}>{labels.yes}</ActionButton>
-                              <ActionButton kind="no" onPress={() => { setDeclining({ issueId: row.issue.id, teamId: id }); setReason(''); setReasonError(false); }} isDisabled={busy}>{labels.no}</ActionButton>
+                              {/* The person asking cannot decline their own change. They cancel it on the ticket. */}
+                              {id === ASKER ? null : <ActionButton kind="no" onPress={() => { setDeclining({ issueId: row.issue.id, teamId: id }); setReason(''); setReasonError(false); }} isDisabled={busy}>{labels.no}</ActionButton>}
                             </Inline>
                           ))}
                         </Stack>

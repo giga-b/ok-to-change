@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ready } from './testkit.js';
+import { CONFIG, ready } from './testkit.js';
 
 const ROOM = 'customfield_2';
 const event = (id, items, more = {}) => ({ issue: { id, fields: { project: { id: '100' } } }, changelog: { items }, atlassianId: 'eve', ...more });
@@ -100,4 +100,75 @@ test('old edits and saves by the app are not read again', async () => {
   fresh.log.push({ issue: '1', field: ROOM, from: 'Garden Room', to: 'Cafe', at: fresh.time });
   fresh.issues.get('1').fields[ROOM] = 'Cafe';
   assert.equal((await fresh.ok('ann', 'getTicket')).outside, null);
+});
+
+test('removing a watched detail drops its outside change, so the ticket is not stuck', async () => {
+  const w = ready();
+  w.issues.get('1').fields[ROOM] = 'Terrace';
+  await w.server().ticketChanged(event('1', [moved('Garden Room', 'Terrace')]));
+  assert.equal(await w.code('ann', 'propose', { next: { customfield_1: '26' } }), 'busy');
+  const config = { ...CONFIG, fields: CONFIG.fields.filter((f) => f.id !== ROOM), rules: CONFIG.rules.filter((r) => r.field !== ROOM) };
+  await w.ok('adam', 'saveRules', { config }, null);
+  // Even a look that only reads does not show it.
+  assert.equal((await w.server('ann').getTicketView({ accountId: 'ann', issueKey: 'EVT-1' })).outside, null);
+  assert.equal((await w.ok('ann', 'getTicket')).outside, null);
+  assert.deepEqual(w.keys('outside:'), []);
+  assert.equal((await w.ok('ann', 'propose', { next: { customfield_1: '26' } })).saved.kind, 'now');
+});
+
+const lookups = (calls) => calls.filter((c) => c.path.startsWith('/rest/api/3/user?')).length;
+const reads = (calls) => calls.filter((c) => c.who === 'app' && c.method === 'GET' && c.path.startsWith('/rest/api/3/issue/1?')).length;
+
+test('opening the ticket again does not check the same edits again, and each person is looked up once', async () => {
+  const w = ready();
+  w.time += 60_000;
+  w.editInJira('1', ROOM, 'Cafe', 'eve');
+  w.editInJira('1', 'duedate', '2027-01-01', 'eve');
+  w.calls = [];
+  assert.equal((await w.ok('ann', 'getTicket')).outside.changes.length, 2);
+  const first = w.calls;
+  assert.equal(lookups(first), 1, 'two edits by the same person, one lookup');
+  w.calls = [];
+  assert.equal((await w.ok('ann', 'getTicket')).outside.changes.length, 2);
+  const second = w.calls;
+  w.calls = [];
+  await w.ok('ann', 'getTicket');
+  assert.equal(lookups(second), 0);
+  assert.ok(reads(second) < reads(first));
+  assert.deepEqual(second, w.calls, 'nothing more is replayed on later opens');
+});
+
+test('an edit handled by its Jira event is not checked again when the ticket is opened', async () => {
+  const w = ready();
+  w.time += 60_000;
+  w.editInJira('1', ROOM, 'Cafe', 'eve');
+  const e = event('1', [moved('Garden Room', 'Cafe')]);
+  e.changelog.id = '1'; // the fake numbers its change log from 1
+  await w.server().ticketChanged(e);
+  w.calls = [];
+  assert.equal((await w.ok('ann', 'getTicket')).outside.person.name, 'Eve Else');
+  assert.equal(lookups(w.calls), 0);
+});
+
+test('an edit by another app, like Jira Automation, is flagged when the ticket is opened', async () => {
+  const w = ready();
+  w.time += 60_000;
+  w.editInJira('1', ROOM, 'Cafe', 'robot');
+  const view = await w.ok('ann', 'getTicket');
+  assert.deepEqual([view.outside.changes.map((c) => c.to), view.outside.person.name], [['Cafe'], 'Automation for Jira']);
+  assert.equal(w.calls.filter((c) => c.who === 'app' && c.path === '/rest/api/3/myself').length, 1);
+});
+
+test('when catching up saves a waiting change, the panel shows the saved value', async () => {
+  const w = ready();
+  w.addIssue('2');
+  w.block('2', '1');
+  await w.ask();
+  await w.ok('cat', 'answer', { teamId: 'catering', yes: true });
+  await w.ok('rob', 'answer', { teamId: 'rooms', yes: true });
+  w.issues.get('2').status = 'done'; // and no event comes
+  w.time += 60_000;
+  w.editInJira('1', ROOM, 'Cafe', 'eve');
+  const view = await w.ok('ann', 'getTicket');
+  assert.deepEqual([w.guests(), view.values.customfield_1, view.waiting], ['36', '36', null]);
 });

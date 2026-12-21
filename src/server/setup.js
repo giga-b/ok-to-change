@@ -63,8 +63,8 @@ export const TEMPLATES = {
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const words = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-/** Ids become object keys in the engine, so names that every object already has are refused too. */
-const isId = (v) => typeof v === 'string' && /^[A-Za-z0-9][\w-]{0,63}$/.test(v) && !(v in {}) && v !== BLOCKERS;
+/** Ids become object keys in the engine, so names that every object already has are refused too, and so are the two special ids. */
+const isId = (v) => typeof v === 'string' && /^[A-Za-z0-9][\w-]{0,63}$/.test(v) && !(v in {}) && v !== BLOCKERS && v !== ASKER;
 
 export function createSetup({ store, jira, text, changes, syncScreen, now = Date.now }) {
   async function mustAdmin(projectId) {

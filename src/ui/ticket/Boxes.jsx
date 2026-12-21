@@ -4,6 +4,7 @@ import { Box, Heading, Icon, Inline, Stack } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ChangeLine, Panel, PanelBody, PersonChip, Rule } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
+import { ASKER } from '../../engine/engine.js';
 import { ago, changedFields, fieldName, teamOf } from './model.js';
 import { say } from './say.js';
 import { Links } from './Links.jsx';
@@ -44,7 +45,8 @@ export function OutsideBox({ view, busy, onPutBack }) {
 
 export function DeclinedBox({ view, busy, canAsk, onDismiss }) {
   const d = view.declined;
-  const team = teamOf(view.config.teams, d.team)?.name ?? d.team;
+  // Older records can name the person asking, who is not a team.
+  const team = d.team === ASKER ? t('ticket.asker.label') : teamOf(view.config.teams, d.team)?.name ?? d.team;
   return (
     <Panel tone="bad">
       <PanelBody>

@@ -58,6 +58,9 @@ export function createJira({ request, typeId }) {
 
   let site;
   const siteUrl = () => (site ??= send('app', route`/rest/api/3/serverInfo`).then((i) => i.baseUrl.replace(/\/+$/, '')));
+  // Our own app's account. Asked once, and asked again if it failed.
+  let self;
+  const appAccount = () => (self ??= send('app', route`/rest/api/3/myself`).then((m) => m.accountId, (error) => { self = undefined; throw error; }));
 
   const names = (fields) => ['summary', 'project', 'issuelinks', 'status', ...fields.map((f) => f.id)];
 
@@ -148,7 +151,7 @@ export function createJira({ request, typeId }) {
       const p = await send(who, route`/rest/api/3/project/${idOrKey}`);
       return { id: String(p.id), key: p.key, teamManaged: p.simplified === true, issueTypes: p.issueTypes ?? [] };
     },
-    /** Edits to these fields since a time, newest last, leaving out the app's own: [{ id, accountId, items }]. */
+    /** Edits to these fields since a time, newest last, leaving out our app's own: [{ id, accountId, items }]. Other apps, like Automation, count. */
     async recentChanges(issueId, fieldIds, since) {
       const found = [];
       for (let i = 0; i < fieldIds.length; i += LOG_FIELDS) {
@@ -158,7 +161,8 @@ export function createJira({ request, typeId }) {
           const page = await send('app', route`/rest/api/3/changelog/bulkfetch`, 'POST', { ...ask, ...(nextPageToken ? { nextPageToken } : {}) });
           for (const log of page.issueChangeLogs ?? []) {
             for (const h of log.changeHistories ?? []) {
-              if (!(Date.parse(h.created) >= since) || h.author?.accountType === 'app') continue;
+              if (!(Date.parse(h.created) >= since)) continue;
+              if (h.author?.accountType === 'app' && h.author.accountId === (await appAccount())) continue;
               found.push({ id: Number(h.id), accountId: h.author?.accountId ?? null, items: h.items ?? [] });
             }
           }

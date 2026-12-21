@@ -43,6 +43,8 @@ test('saveRules does not trust the screen', async () => {
   assert.equal((await page(w, 'adam', 'saveRules', {})).error.code, 'not-found');
   assert.equal(await code({ teams: 'x' }), 'not-found');
   assert.equal(await code({ teams: [...CONFIG.teams, { id: 'constructor', name: 'x' }] }), 'not-found');
+  assert.equal(await code({ teams: [...CONFIG.teams, { id: 'blockers', name: 'x' }] }), 'not-found');
+  assert.equal(await code({ teams: [...CONFIG.teams, { id: 'asker', name: 'x' }] }), 'not-found');
   assert.equal(await code({ teams: [...CONFIG.teams, CONFIG.teams[0]] }), 'not-found');
   assert.equal(await code({ fields: [...CONFIG.fields, { id: 'description', name: 'x' }] }), 'not-found');
   assert.equal(await code({ rules: [{ ...CONFIG.rules[0], needs: ['ghost'] }] }), 'not-found');

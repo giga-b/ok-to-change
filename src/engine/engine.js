@@ -96,6 +96,8 @@ export function confirm(change, teamId, person, members, options) {
 }
 
 export function decline(change, teamId, person, members, reason, options) {
+  // The person asking confirms or cancels. A "no" from them is a cancel, not a decline.
+  if (teamId === ASKER) return { error: 'not-needed' };
   const error = mayAnswer(change, teamId, person, members, options);
   if (error) return { error };
   return text(reason) ? { declined: { teamId, person, reason: text(reason) } } : { error: 'reason' };

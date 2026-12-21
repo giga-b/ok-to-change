@@ -86,6 +86,7 @@ test('with no matching rule a change waits for the person asking', () => {
   assert.deepEqual(r.change.needs, { [ASKER]: [{ field: 'guests', op: 'other', value: '' }] });
   assert.equal(confirm(r.change, ASKER, 'sam', ['sam']).error, 'not-asker');
   assert.equal(confirm(r.change, ASKER, 'dana', []).change.answers[ASKER], 'dana');
+  assert.equal(decline(r.change, ASKER, 'dana', [], 'Changed my mind').error, 'not-needed', 'the person asking cancels, never declines');
 });
 test('an "any other change" rule asks its teams only when no other rule matched', () => {
   const two = [{ field: 'guests', op: 'above', value: '30', needs: ['catering'] }, { field: 'guests', op: 'other', value: '', needs: ['room'] }];

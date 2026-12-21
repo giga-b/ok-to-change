@@ -359,7 +359,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     await mustEdit(ctx);
     const old = await store.getWaiting(ctx.issue.id);
     if (old && !ENDED.includes((await advance(old)).kind)) fail('busy');
-    if (await openOutside(ctx.issue)) fail('busy');
+    if (await openOutside(ctx)) fail('busy');
 
     const { from, to, needs } = await plan(ctx, next, seen);
     const at = now();
@@ -386,6 +386,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     const state = await load(await store.getWaiting(ctx.issue.id));
     const isAsker = teamId === ASKER;
     if (!state || typeof yes !== 'boolean' || !(isAsker || ctx.config.teams.some((t) => t.id === teamId))) fail('not-needed');
+    if (isAsker && !yes) fail('not-needed'); // the person asking cancels instead
     if (state.change.id !== changeId || state.change.projectId !== ctx.issue.projectId) fail('stale');
     if (state.answers[teamId]) fail('already');
     if (ctx.sample) await mustEdit(ctx);
@@ -435,11 +436,18 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     else if (changes.length < outside.changes.length) await store.setOutside(issueId, { ...outside, changes });
   }
 
-  /** The outside change still to be dealt with. Clears one whose old values are back, for example after a put back that stopped half way. */
-  async function openOutside(issue) {
+  /** Outside changes to details the project still watches. One removed on the Rules page no longer counts. */
+  const watchedOutside = (outside, config) => (outside?.changes ?? []).filter((c) => config.fields.some((f) => f.id === c.field));
+
+  /**
+   * The outside change still to be dealt with. Clears one whose old values are back, for example after a put back that stopped half way,
+   * and one that only names details no longer watched.
+   */
+  async function openOutside({ issue, config }) {
     const outside = await store.getOutside(issue.id);
     if (!outside) return null;
-    if (outside.changes.some((c) => c.from !== (issue.values[c.field] ?? ''))) return outside;
+    const changes = watchedOutside(outside, config);
+    if (changes.some((c) => c.from !== (issue.values[c.field] ?? ''))) return { ...outside, changes };
     await store.clearOutside(issue.id);
     return null;
   }
@@ -514,7 +522,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     ]);
     const left = !state ? [] : result.left ?? remaining(forEngine(state), openKeys(await jira.getIssue('app', issue.id)));
     const by = state?.change.by;
-    const outsideNow = (outside?.changes ?? []).map((c) => ({ ...c, to: issue.values[c.field] ?? '' })).filter((c) => c.from !== c.to);
+    const outsideNow = watchedOutside(outside, config).map((c) => ({ ...c, to: issue.values[c.field] ?? '' })).filter((c) => c.from !== c.to);
     return {
       issue: headOf(issue),
       sample,
@@ -554,7 +562,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
 
   /** The ticket for the panel. Looking also finishes anything that is ready. act: false only reads. */
   async function getTicket(ctx, { act = true } = {}) {
-    if (act) await openOutside(ctx.issue);
+    if (act) await openOutside(ctx);
     const waiting = act && (await store.getWaiting(ctx.issue.id));
     if (!waiting) return view(ctx);
     const result = await tryAdvance(waiting);

@@ -7,14 +7,15 @@ const idOf = (item) => item.fieldId ?? item.field;
 const CATCH_UP = 30 * 60_000; // edits this recent are checked again when the ticket is opened
 
 export function createWatch({ store, jira, changes, text, now = Date.now }) {
-  async function ticketChanged(event) {
-    if (event.selfGenerated) return; // our own save
+  /** Handles one change log entry. people caches who is who for one catch-up. Returns the ticket id when a watched detail changed. */
+  async function handle(event, people = new Map()) {
+    if (event.selfGenerated) return null; // our own save
     const items = event.changelog?.items ?? [];
     const status = items.some((item) => idOf(item) === 'status');
     const moved = items.some((item) => idOf(item) === 'project');
     const projectId = event.issue.fields?.project?.id;
     let config = projectId ? await changes.getConfig(projectId) : null;
-    if (config && !status && !moved && !items.some((i) => config.fields.some((f) => f.id === idOf(i)))) return;
+    if (config && !status && !moved && !items.some((i) => config.fields.some((f) => f.id === idOf(i)))) return null;
 
     let issue = await jira.getIssue('app', event.issue.id, config?.fields);
     if (!config || issue.projectId !== String(projectId)) {
@@ -30,7 +31,9 @@ export function createWatch({ store, jira, changes, text, now = Date.now }) {
     if (watched.length) {
       // Without a name the change still has to be flagged.
       const nobody = { accountId: event.atlassianId ?? null, name: text('server.someone') };
-      const person = event.atlassianId ? await jira.person(event.atlassianId).catch(() => nobody) : nobody;
+      const by = event.atlassianId;
+      if (by && !people.has(by)) people.set(by, jira.person(by).catch(() => nobody));
+      const person = by ? await people.get(by) : nobody;
       await changes.recordOutside({ issue, config, items: watched, person, log: Number(event.changelog.id) || undefined });
       again.add(issue.id); // a change waiting on this value is now out of date
     }
@@ -42,15 +45,33 @@ export function createWatch({ store, jira, changes, text, now = Date.now }) {
     }));
     const failed = done.find((d) => d.status === 'rejected');
     if (failed) throw failed.reason;
+    return watched.length ? issue.id : null;
   }
 
-  /** Reads the ticket's latest edits from Jira's change log, so an outside edit shows the moment someone opens the ticket. */
+  async function ticketChanged(event) {
+    const issueId = await handle(event);
+    // Opening the ticket then skips this entry.
+    const log = Number(event.changelog?.id);
+    if (issueId && log) await store.addHandled(issueId, [log]);
+  }
+
+  /**
+   * Reads the ticket's latest edits from Jira's change log, so an outside edit shows the moment someone opens the ticket.
+   * Entries already handled are skipped. True when it handled any, so the caller reads the ticket again.
+   */
   async function catchUp({ issue, config }) {
-    if (!config.fields.length) return;
+    if (!config.fields.length) return false;
     const recent = await jira.recentChanges(issue.id, config.fields.map((f) => f.id), now() - CATCH_UP);
-    for (const h of recent) {
-      await ticketChanged({ issue: { id: issue.id, fields: { project: { id: issue.projectId } } }, changelog: { id: h.id, items: h.items }, atlassianId: h.accountId ?? undefined });
+    if (!recent.length) return false;
+    const handled = await store.getHandled(issue.id);
+    const fresh = recent.filter((h) => !handled.includes(h.id));
+    if (!fresh.length) return false;
+    const people = new Map();
+    for (const h of fresh) {
+      await handle({ issue: { id: issue.id, fields: { project: { id: issue.projectId } } }, changelog: { id: h.id, items: h.items }, atlassianId: h.accountId ?? undefined }, people);
     }
+    await store.addHandled(issue.id, fresh.map((h) => h.id));
+    return true;
   }
 
   return { ticketChanged, catchUp };
