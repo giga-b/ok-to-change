@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ago, buttonKey, changedFields, declineProblem, draftProblem, fieldHint, groupNeeds, layout, leftOf, linkGroups, linkNote, linkSummary,
+  ago, buttonKey, mailNoteKey, changedFields, declineProblem, draftProblem, fieldHint, groupNeeds, layout, leftOf, linkGroups, linkNote, linkSummary,
   needsRefresh, nextValues, previewModel, reasonLine, rowStatus, sampleBar, tagOf, tipSteps, tryIdea, waitingModel, whoRow,
 } from './model.js';
 
@@ -23,6 +23,14 @@ const base = (extra = {}) => ({
   values: { guests: '25', room: 'Garden', start: '18:00' },
   blockers: [{ key: 'EVT-13', summary: 'Floor plan', done: false }],
   waiting: null, declined: null, outside: null, saved: null, ...extra,
+});
+
+test('mailNoteKey: one wording per reason, and one or many teams without a group', () => {
+  assert.equal(mailNoteKey('no-group', 1), 'ticket.waiting.mail.noGroupOne');
+  assert.equal(mailNoteKey('no-group', 2), 'ticket.waiting.mail.noGroupMany');
+  assert.equal(mailNoteKey('mail-off', 2), 'ticket.waiting.mail.mailOff');
+  assert.equal(mailNoteKey('other', 1), 'ticket.waiting.mail.other');
+  assert.equal(mailNoteKey('failed', 1), 'ticket.waiting.mail.other');
 });
 
 test('nextValues sends only what differs', () => {

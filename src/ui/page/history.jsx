@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Heading, Inline, Link, Select, Stack, Textfield } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
-import { ActionButton, ChangeCell, ErrorNote, PersonChip, StatusTag } from '../shared/ui.jsx';
+import { ActionButton, ChangeCell, ErrorNote, PersonChip, StatusTag, WarningNote } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
 import PageTip from './tip.jsx';
@@ -18,6 +18,14 @@ const COLS = [
   { key: 'answered' },
 ];
 const header = () => COLS.map((c) => ({ w: c.w, label: t(`page.history.col.${c.key}`) }));
+/** The line under a row, indented past When and Ticket so it starts under the Change text. Empty cells keep the same widths as the columns. */
+const NoteLine = ({ children }) => (
+  <Inline space="space.150" alignBlock="start">
+    <Cell w={COLS[0].w} />
+    <Cell w={COLS[1].w} />
+    <Cell><Inline space="space.150" alignBlock="center" shouldWrap>{children}</Inline></Cell>
+  </Inline>
+);
 const stepLabel = (code) => {
   const label = t(`page.history.step.${code}`);
   return label && !label.includes('page.history.step.') ? label : code;
@@ -68,7 +76,7 @@ export default function History({ goTo }) {
             const note = row.note ? <Text size="small" color="color.text.subtle">{row.note}</Text> : null;
             return (
               <Stack key={row.id}>
-                <Row isLast={!open && n === shown.length - 1} below={steps || note ? <Inline space="space.150" alignBlock="center" shouldWrap>{steps}{note}</Inline> : null}>
+                <Row isLast={!open && n === shown.length - 1} below={steps || note ? <NoteLine>{steps}{note}</NoteLine> : null}>
                   <Cell w={COLS[0].w}><Text>{whenText(row.at, t('page.when.today'))}</Text></Cell>
                   <Cell w={COLS[1].w}><Link href={row.issue.url}>{row.issue.key}</Link></Cell>
                   <Cell w={COLS[2].w}>
@@ -90,7 +98,8 @@ export default function History({ goTo }) {
                           <Cell w="130px"><Text size="small" color="color.text.subtle">{whenText(s.at, t('page.when.today'))}</Text></Cell>
                           <PersonChip person={s.person} />
                           <Text weight="bold">{stepLabel(s.code)}</Text>
-                          {s.note ? <Text size="small" color="color.text.subtle">{s.note}</Text> : null}
+                          {s.note && s.code === 'mailFailed' ? <WarningNote>{s.note}</WarningNote> : null}
+                          {s.note && s.code !== 'mailFailed' ? <Text size="small" color="color.text.subtle">{s.note}</Text> : null}
                         </Inline>
                       ))}
                     </Stack>

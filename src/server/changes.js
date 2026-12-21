@@ -9,6 +9,8 @@ const RESCUE_AFTER = 60_000; // longer than any run of ours can live
 const FINISH_AFTER = 10_000;
 const MAX_VALUE = 255;
 const ENDED = ['none', 'saved', 'declined', 'cancelled', 'stale'];
+// Why a team got no email: no Jira group, email turned off on the site (Jira answers 403), or anything else.
+const MAIL_REASONS = ['no-group', 'mail-off', 'other'];
 
 const iso = (ms) => new Date(ms).toISOString();
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -57,20 +59,21 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     return letter({ subject, lines, url: issue.url });
   }
 
-  /** One email per team, so one broken group does not silence the others. The result is stored, never thrown. */
+  /** One email per team, so one broken group does not silence the others. The result ('sent' or a reason) is stored, never thrown. */
   async function emailTeams(state, issue, teamIds) {
     const { change, config } = state;
     if (change.sample || !teamIds.length) return;
     const mail = mailFor(config, { person: change.by, reason: change.reason, changes: changesOf(change), issue });
     const sent = await Promise.all(teamIds.map(async (id) => {
       const groupId = config.teams.find((t) => t.id === id)?.groupId;
-      if (!groupId) return [id, 'failed'];
+      if (!groupId) return [id, 'no-group'];
       try {
         await jira.notify(issue.id, { groupIds: [groupId] }, mail);
         return [id, 'sent'];
       } catch (error) {
         console.error(`Email to team ${id} failed: ${error.message}`);
-        return [id, 'failed'];
+        // Only the status is kept. Jira's own words stay in the log.
+        return [id, error.params?.status === 403 ? 'mail-off' : 'other'];
       }
     }));
     state.mail = { ...state.mail, ...Object.fromEntries(sent) };
@@ -91,9 +94,23 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     }
   }
 
-  /** Teams whose email did not go out, or that we never got to because a run stopped. */
-  const unmailed = ({ change, mail }) => (change.sample ? [] : teamsIn(change.needs)
-    .filter((id) => mail[id] === 'failed' || (!mail[id] && now() - change.started > RESCUE_AFTER)));
+  /** Why a team got no email, or null. Older records say 'failed'; a team we never got to because a run stopped counts as 'other'. */
+  const mailProblem = ({ change, mail }, id) => {
+    if (mail[id] === 'sent') return null;
+    if (mail[id]) return MAIL_REASONS.includes(mail[id]) ? mail[id] : 'other';
+    return now() - change.started > RESCUE_AFTER ? 'other' : null;
+  };
+  /** Teams whose email did not go out, grouped by why: [{ reason, teams: [teamId] }]. Samples never send email. */
+  const unmailed = (state) => {
+    if (state.change.sample) return [];
+    const teams = teamsIn(state.change.needs);
+    return MAIL_REASONS.map((reason) => ({ reason, teams: teams.filter((id) => mailProblem(state, id) === reason) })).filter((g) => g.teams.length);
+  };
+  /** The words for one group of unmailed teams, for history. */
+  const mailNote = (config, { reason, teams }) => {
+    const key = { 'no-group': teams.length === 1 ? 'noGroupOne' : 'noGroupMany', 'mail-off': 'mailOff' }[reason] ?? 'other';
+    return text(`server.mail.${key}`, { teams: listNames(teams.map((id) => teamName(config, id))) });
+  };
 
   // ---- loading a waiting change --------------------------------------------------------------------
 
@@ -237,10 +254,10 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     const free = !Object.keys(change.needs).length;
     const status = { saved: free ? 'saved' : 'changed', stale: 'cancelled' }[kind] ?? kind;
     const note = { declined: no?.reason, stale: text(moved ? 'server.moved.note' : 'server.stale.note') }[kind] ?? change.reason;
-    const missed = unmailed(state).map((id) => teamName(config, id));
+    const missed = unmailed(state);
     const steps = [
       { at: change.at, code: 'asked', person: change.by, note: change.reason },
-      ...(missed.length ? [{ at: change.at, code: 'waiting', person: change.by, note: text('server.mail.failed', { teams: listNames(missed) }) }] : []),
+      ...missed.map((group) => ({ at: change.at, code: 'mailFailed', person: change.by, note: mailNote(config, group) })),
       ...list.map(([id, a]) => ({ at: iso(a.at), code: a.yes ? 'confirmed' : 'declined', person: a.person, note: a.yes ? teamName(config, id) : a.reason })),
     ];
     if (free && kind === 'saved') steps.length = 0;

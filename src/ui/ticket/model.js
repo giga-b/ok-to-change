@@ -11,6 +11,9 @@ export const fieldName = (fields, id) => fields.find((f) => f.id === id)?.name ?
 export const teamOf = (teams, id) => teams.find((x) => x.id === id) ?? null;
 export const openBlockers = (view) => view.blockers.filter((b) => !b.done);
 
+/** Text key for teams that got no email, by why: no-group, mail-off or other. */
+export const mailNoteKey = (reason, count) => `ticket.waiting.mail.${{ 'no-group': count === 1 ? 'noGroupOne' : 'noGroupMany', 'mail-off': 'mailOff' }[reason] ?? 'other'}`;
+
 // ---- the form --------------------------------------------------------------------------------------------------
 
 /** Only the details that really differ: { fieldId: value }. This is what the server is sent. */

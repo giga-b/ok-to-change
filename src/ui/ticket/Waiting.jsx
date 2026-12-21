@@ -2,10 +2,10 @@
 import React from 'react';
 import { Box, Heading, Icon, Inline, Label, ProgressBar, Stack, TextArea, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
-import { ActionButton, ChangeLine, ErrorNote, PanelBody, PersonChip, Rule, StatusTag, TeamTile } from '../shared/ui.jsx';
+import { ActionButton, ChangeLine, ErrorNote, PanelBody, PersonChip, Rule, StatusTag, TeamTile, WarningNote } from '../shared/ui.jsx';
 import { names, t } from '../shared/text.js';
 import { ASKER } from '../../engine/engine.js';
-import { changedFields, fieldName, rowStatus, teamOf, waitingModel, whoRow } from './model.js';
+import { changedFields, fieldName, mailNoteKey, rowStatus, teamOf, waitingModel, whoRow } from './model.js';
 import { say } from './say.js';
 import { Links } from './Links.jsx';
 import { WhoGroups } from './Who.jsx';
@@ -56,7 +56,8 @@ export function Waiting({ view, declining, why, busy, note, onWhy, onDecline, on
   const m = waitingModel(view);
   const fields = view.config.fields;
   const ids = changedFields(w.changes);
-  const missed = (w.mailFailed ?? []).map((id) => teamOf(view.config.teams, id)?.name ?? id);
+  // One note per reason. Samples never send email, so the server sends none for them.
+  const missed = view.sample ? [] : (w.mailFailed ?? []).map((g) => ({ reason: g.reason, teams: g.teams.map((id) => teamOf(view.config.teams, id)?.name ?? id) }));
   return (
     <Stack>
       <PanelBody>
@@ -76,7 +77,7 @@ export function Waiting({ view, declining, why, busy, note, onWhy, onDecline, on
             <Box xcss={BAR}><ProgressBar value={m.progress} appearance="success" ariaLabel={t('ticket.waiting.progress', { done: m.done, total: m.total })} /></Box>
             <Text size="small" color="color.text.subtle">{t('ticket.waiting.progress', { done: m.done, total: m.total })}</Text>
           </Inline>
-          {missed.length ? <Text size="small" color="color.text.warning">{t('ticket.waiting.mailFailed', { teams: names(missed) })}</Text> : null}
+          {missed.map((g) => <WarningNote key={g.reason}>{t(mailNoteKey(g.reason, g.teams.length), { teams: names(g.teams) })}</WarningNote>)}
           {m.ownChange ? <Text size="small" color="color.text.subtle">{t('ticket.waiting.ownChange')}</Text> : null}
           {w.problem ? <ErrorNote code={w.problem} /> : null}
           </Stack></Box>

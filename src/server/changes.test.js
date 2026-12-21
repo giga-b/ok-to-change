@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ready } from './testkit.js';
+import { ready, text } from './testkit.js';
 
 const G = 'customfield_1';
 const yes = (teamId) => ({ teamId, yes: true });
@@ -157,7 +157,7 @@ test('an empty group, a missing group and no group never let a change through', 
     assert.deepEqual(view.waiting.left, ['nobody']);
     for (const user of Object.keys(w.people)) assert.ok(['not-member', 'own-change'].includes(await w.code(user, 'answer', yes('nobody'))));
     assert.equal(w.writes.length, 0);
-    if (!groupId) assert.deepEqual(view.waiting.mailFailed, ['nobody']);
+    if (!groupId) assert.deepEqual(view.waiting.mailFailed, [{ reason: 'no-group', teams: ['nobody'] }]);
   }
 });
 
@@ -276,14 +276,34 @@ test('when Jira refuses: an immediate save reports it, a confirmed one keeps wai
   assert.equal((await w.ok('ann', 'getTicket')).saved.kind, 'confirmed');
 });
 
-test('a failed email keeps the change and is reported in the view and in history', async () => {
+const mailSteps = async (w) => (await w.ok('ann', 'getHistory', {}, null)).rows[0].steps.filter((s) => s.code === 'mailFailed').map((s) => s.note);
+
+test('a failed email keeps the change and says why, in the view and in history: no group, email off', async () => {
   const w = ready();
-  w.intercept = (who, method, path, body) => (path.includes('/notify') && body.to.groupIds?.[0] === 'food' ? { ok: false, status: 403, text: async () => '' } : undefined);
+  w.config().teams[1].groupId = null; // Rooms has no Jira group
+  // Jira answers 403 when outgoing email is off. Its own words never reach the screen.
+  w.intercept = (who, method, path, body) => (path.includes('/notify') && body.to.groupIds?.[0] === 'food' ? { ok: false, status: 403, text: async () => 'secret' } : undefined);
   const view = await w.ask();
-  assert.deepEqual(view.waiting.mailFailed, ['catering']);
-  assert.equal(w.mails.length, 1);
-  const [row] = (await w.ok('ann', 'getHistory', {}, null)).rows;
-  assert.ok(row.steps.some((s) => s.note === 'The email did not reach Catering.'));
+  assert.deepEqual(view.waiting.mailFailed, [{ reason: 'no-group', teams: ['rooms'] }, { reason: 'mail-off', teams: ['catering'] }]);
+  assert.equal(w.mails.length, 0);
+  assert.ok(!JSON.stringify(view).includes('secret'));
+  assert.deepEqual(await mailSteps(w), [text('server.mail.noGroupOne', { teams: 'Rooms' }), text('server.mail.mailOff', { teams: 'Catering' })]);
+  const two = ready();
+  two.config().teams.forEach((t) => { t.groupId = null; });
+  await two.ask();
+  assert.deepEqual(await mailSteps(two), [text('server.mail.noGroupMany', { teams: 'Catering and Rooms' })]);
+});
+
+test('any other email failure, an old "failed" record and a run that stopped all read as other', async () => {
+  const w = ready();
+  w.intercept = (who, method, path) => (path.includes('/notify') ? { ok: false, status: 400, text: async () => '' } : undefined);
+  const view = await w.ask();
+  assert.deepEqual(view.waiting.mailFailed, [{ reason: 'other', teams: ['catering', 'rooms'] }]);
+  assert.deepEqual(await mailSteps(w), [text('server.mail.other', { teams: 'Catering and Rooms' })]);
+  w.kvs.data.set(`mail:${view.waiting.id}`, { catering: 'failed' }); // written before reasons; Rooms never reached
+  assert.deepEqual((await w.ok('ann', 'getTicket')).waiting.mailFailed, [{ reason: 'other', teams: ['catering'] }]);
+  w.time += 61_000; // now the run that should have emailed Rooms has surely stopped
+  assert.deepEqual((await w.ok('ann', 'getTicket')).waiting.mailFailed, [{ reason: 'other', teams: ['catering', 'rooms'] }]);
 });
 
 test('email text is safe: html is escaped and typed braces are not filled', async () => {

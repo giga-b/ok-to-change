@@ -245,7 +245,8 @@
         "waiting": "Waiting",
         "cancelled": "Cancelled",
         "outside": "Without asking",
-        "putback": "Put back"
+        "putback": "Put back",
+        "mailFailed": "Email not sent"
       },
       "nobody": {
         "waiting": "Nobody yet",

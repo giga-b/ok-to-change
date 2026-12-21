@@ -245,7 +245,8 @@
         "waiting": "Waiting",
         "cancelled": "Cancelled",
         "outside": "Without asking",
-        "putback": "Put back"
+        "putback": "Put back",
+        "mailFailed": "Email not sent"
       },
       "nobody": {
         "waiting": "Nobody yet",
@@ -342,7 +343,10 @@
       "subject": "{ticket}: please check a change to {fields}",
       "reason": "Reason: {reason}",
       "open": "Open the ticket",
-      "failed": "The email did not reach {teams}."
+      "noGroupOne": "{teams} has no Jira group, so nobody got an email. An admin can pick a group on the Rules page, under Teams.",
+      "noGroupMany": "{teams} have no Jira group, so nobody got an email. An admin can pick a group on the Rules page, under Teams.",
+      "mailOff": "Email is turned off on this Jira site, so {teams} got no email. A Jira admin can turn it on in Jira settings, System, Outgoing mail. Please tell them yourself for now.",
+      "other": "Jira did not send the email to {teams}. Please tell them yourself."
     },
     "stale": {
       "subject": "{ticket}: your change was stopped",
@@ -575,7 +579,12 @@
       "back": "Back",
       "one": "One change at a time. Cancel this one to ask for something else.",
       "cancel": "Cancel this change",
-      "mailFailed": "The email did not reach {teams}. Please tell them yourself.",
+      "mail": {
+        "noGroupOne": "{teams} has no Jira group, so nobody got an email. An admin can pick a group on the Rules page, under Teams.",
+        "noGroupMany": "{teams} have no Jira group, so nobody got an email. An admin can pick a group on the Rules page, under Teams.",
+        "mailOff": "Email is turned off on this Jira site, so {teams} got no email. A Jira admin can turn it on in Jira settings, System, Outgoing mail. Please tell them yourself for now.",
+        "other": "Jira did not send the email to {teams}. Please tell them yourself."
+      },
       "ownChange": "You asked for this, so someone else on the team must confirm it.",
       "askerOnly": "No rule covers this change. Confirm it to save it, with your name on record."
     },

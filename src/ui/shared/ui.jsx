@@ -91,6 +91,18 @@ export function ActionButton({ kind = 'plain', onPress, isDisabled = false, isLo
   );
 }
 
+/** A small warning with an icon, for something the person should act on. children is the text. */
+export function WarningNote({ children }) {
+  return (
+    <Box backgroundColor="color.background.warning" padding="space.100">
+      <Inline space="space.100" alignBlock="start">
+        <Icon glyph="warning" label="" size="small" color="color.icon.warning" />
+        <Text size="small">{children}</Text>
+      </Inline>
+    </Box>
+  );
+}
+
 /** A small x with no background, for closing or taking something out. */
 export function CloseButton({ label, onPress }) {
   return (
