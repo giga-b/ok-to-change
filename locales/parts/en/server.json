@@ -1,0 +1,121 @@
+{
+  "server": {
+    "message": "{person} wants to change {field} from {old} to {new} on {ticket}.",
+    "yes": "Confirm",
+    "no": "Decline",
+    "and": "and",
+    "fieldHelp": "Changes only through Ok to Change, so teams can confirm first.",
+    "mail": {
+      "subject": "{ticket}: please check a change to {fields}",
+      "reason": "Reason: {reason}",
+      "open": "Open the ticket",
+      "failed": "The email did not reach {teams}."
+    },
+    "stale": {
+      "subject": "{ticket}: your change was stopped",
+      "body": "Someone changed {fields} on {ticket} while your change was waiting. Your change was not made. Open the ticket to ask again.",
+      "note": "Someone changed the value while this was waiting."
+    },
+    "moved": {
+      "body": "{ticket} moved to another space while your change to {fields} was waiting. Your change was not made. Open the ticket to ask again.",
+      "note": "The ticket moved to another space while this was waiting."
+    },
+    "someone": "Someone",
+    "outside": {
+      "note": "No team was asked."
+    },
+    "tag": {
+      "waiting": "Waiting for {count}",
+      "declined": "Declined",
+      "outside": "Changed outside",
+      "idle": "All clear"
+    },
+    "done": {
+      "waiting": "Not yet. A change is waiting. Finish or cancel it first.",
+      "outside": "Not yet. A detail was changed without asking. Choose what to do in the Ok to Change panel first."
+    },
+    "sample": {
+      "asks": "asks",
+      "lead": "{team} lead",
+      "pastNo": "Not possible that week",
+      "person": {
+        "dana": "Dana Lee",
+        "nora": "Nora Blake",
+        "ian": "Ian Frost"
+      }
+    },
+    "template": {
+      "event": {
+        "field": {
+          "guests": "Guests",
+          "start": "Start time",
+          "room": "Room"
+        },
+        "team": {
+          "catering": "Catering",
+          "room-setup": "Room setup",
+          "entertainment": "Entertainment"
+        },
+        "person": {
+          "catering": "Sam Ortiz",
+          "room-setup": "Priya Nair",
+          "entertainment": "Leo Grant"
+        },
+        "value": {
+          "garden": "Garden Room",
+          "terrace": "Terrace",
+          "hallA": "Hall A",
+          "hallB": "Hall B",
+          "cafe": "Cafe"
+        },
+        "ticket": {
+          "dinner": {
+            "title": "Spring team dinner",
+            "blocker": "Floor plan"
+          },
+          "awards": {
+            "title": "Awards night",
+            "blocker": "Stage plan"
+          },
+          "lunch": {
+            "title": "Client lunch",
+            "blocker": "Menu choice"
+          }
+        }
+      },
+      "release": {
+        "field": {
+          "version": "Version",
+          "day": "Release day",
+          "server": "Test server"
+        },
+        "team": {
+          "testing": "Testing",
+          "support": "Support",
+          "marketing": "Marketing"
+        },
+        "person": {
+          "testing": "Mina Cho",
+          "support": "Omar Reed",
+          "marketing": "Tess Wall"
+        },
+        "ticket": {
+          "mobile": {
+            "title": "Mobile app 2.4",
+            "blocker": "Store review"
+          },
+          "web": {
+            "title": "Web app 5.1",
+            "blocker": "Security scan"
+          },
+          "billing": {
+            "title": "Billing update",
+            "blocker": "Tax table"
+          }
+        }
+      }
+    },
+    "empty": "empty",
+    "asker": "The person asking"
+  }
+}

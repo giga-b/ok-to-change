@@ -1,0 +1,154 @@
+{
+  "ticket": {
+    "loadingTitle": "Loading this ticket",
+    "errorTitle": "This panel could not load",
+    "form": {
+      "detail": "Detail",
+      "now": "Now",
+      "changeTo": "Change to",
+      "reasonLabel": "Why? (optional, the teams will see this)",
+      "reasonPlaceholder": "Add a short reason"
+    },
+    "hint": {
+      "any": "Any change needs a check",
+      "between": "{low} to {high} saves right away",
+      "upTo": "Up to {high} saves right away",
+      "from": "{low} or more saves right away",
+      "is": "Needs a check when it is {value}",
+      "none": "Saves right away",
+      "held": "Any change waits until you confirm it",
+      "betweenHeld": "Outside {low} to {high} asks a team. Inside, you confirm it.",
+      "upToHeld": "Above {high} asks a team. Up to {high}, you confirm it.",
+      "fromHeld": "Below {low} asks a team. From {low} up, you confirm it.",
+      "isHeld": "{value} asks a team. Anything else, you confirm it."
+    },
+    "button": {
+      "preview": "What would happen?",
+      "save": "Save",
+      "ask": "Ask the teams",
+      "saveWhenUnblocked": "Save when unblocked"
+    },
+    "reason": {
+      "changes": "{field} changes",
+      "above": "{field} would be above {value}",
+      "below": "{field} would be below {value}",
+      "is": "{field} would be {value}",
+      "other": "No rule covers this change to {field}"
+    },
+    "because": "Because {why}",
+    "blockers": {
+      "sub": "Blocks this ticket",
+      "many": "{n} blocking tickets"
+    },
+    "preview": {
+      "now": "You can make this change now",
+      "mustOne": "{n} thing must happen first",
+      "mustMany": "{n} things must happen first",
+      "waitsOne": "The change waits until this is done.",
+      "waitsMany": "All {n} are needed. The change waits until every one is done.",
+      "mustConfirm": "Must confirm",
+      "mustBeDone": "Must be done",
+      "only": "Preview only. Nothing has been saved or sent.",
+      "mailTitle": "See the message the teams will get",
+      "mailReason": "Reason: {reason}",
+      "mailOpen": "Open the ticket",
+      "otherOne": "{n} other team is not affected",
+      "otherMany": "{n} other teams are not affected",
+      "youConfirm": "Confirms it"
+    },
+    "waiting": {
+      "title": "This change is waiting",
+      "mine": "Your turn to check this change",
+      "keepOne": "{field} is still {from}. It becomes {to} when this is done.",
+      "keepMany": "{field} is still {from}. It becomes {to} when all {n} are done.",
+      "asked": "asked {when}",
+      "said": "\"{reason}\"",
+      "progress": "{done} of {total} done",
+      "teamOnly": "Only your team can answer this one",
+      "why": "Why not? {name} will see this.",
+      "send": "Send and decline",
+      "back": "Back",
+      "one": "One change at a time. Cancel this one to ask for something else.",
+      "cancel": "Cancel this change",
+      "mailFailed": "The email did not reach {teams}. Please tell them yourself.",
+      "ownChange": "You asked for this, so someone else on the team must confirm it."
+    },
+    "answer": {
+      "yes": "Confirm",
+      "no": "Decline"
+    },
+    "status": {
+      "confirmed": "Confirmed",
+      "waiting": "Waiting",
+      "done": "Done",
+      "notDone": "Not done yet"
+    },
+    "ago": {
+      "now": "just now",
+      "minute": "1 minute ago",
+      "minutes": "{n} minutes ago",
+      "hour": "1 hour ago",
+      "hours": "{n} hours ago",
+      "day": "1 day ago",
+      "days": "{n} days ago"
+    },
+    "tag": {
+      "waiting": "Waiting for {n}",
+      "declined": "Declined",
+      "outside": "Changed without asking",
+      "idle": "Nothing waiting"
+    },
+    "outside": {
+      "title": "This was changed without asking",
+      "by": "changed it {when}. No team was asked.",
+      "putBackAsk": "Put it back and ask the teams",
+      "putBack": "Just put it back",
+      "first": "Choose what to do above first."
+    },
+    "declined": {
+      "title": "{team} declined this change",
+      "note": "The ticket was not changed. You can ask for something else below.",
+      "dismiss": "Dismiss",
+      "noteOther": "The ticket was not changed."
+    },
+    "saved": {
+      "now": "Saved. Nobody else was needed.",
+      "confirmed": "Everyone confirmed. The change is made."
+    },
+    "nothing": "Nothing is waiting for you on this ticket.",
+    "sample": {
+      "finish": "Finish {key}",
+      "outside": "Change it from outside"
+    },
+    "links": {
+      "summaryUnknown": "Linked pages and tickets that show {fields}",
+      "summaryNone": "No linked pages or tickets show {fields}",
+      "summaryOne": "1 linked page or ticket shows {fields}",
+      "summaryMany": "{n} linked pages and tickets show {fields}",
+      "automatic": "{n} automatic",
+      "byHand": "{n} by hand",
+      "autoNowTitle": "Updated automatically",
+      "autoLaterTitle": "Will update automatically",
+      "autoNote": "Shows the date from this ticket",
+      "autoText": "These pull the value from this ticket. Nothing to do.",
+      "handTitle": "Needs a manual change",
+      "handNowText": "Someone typed the value in. Please change these yourself now.",
+      "handLaterText": "Someone typed the value in. Please change these yourself once this is confirmed.",
+      "sentOrPrinted": "Already sent or printed any of these? Let those people know.",
+      "empty": "Nothing links to this value.",
+      "newTab": "Opens in a new tab"
+    },
+    "tip": {
+      "try": "Change {field} to {value} and press \"What would happen?\" Nothing is saved.",
+      "tryAny": "Change a detail and press \"What would happen?\" Nothing is saved.",
+      "ask": "Press \"Ask the teams\". The ticket keeps the old value.",
+      "finish": "Act as each team and confirm. Finish the blocking ticket, and the value changes.",
+      "pick": "Pick a name next to \"Act as\" to see what that person sees.",
+      "answer": "Confirm or decline as each team. When everyone is done, the value changes."
+    },
+    "title": "Watched details",
+    "asker": {
+      "label": "The person asking"
+    }
+  }
+}

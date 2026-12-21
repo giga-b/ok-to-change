@@ -1,0 +1,54 @@
+{
+  "shared": {
+    "app": "Ok to Change",
+    "loading": "Loading",
+    "retry": "Try again",
+    "and": "and",
+    "sample": "Sample",
+    "actAs": "Act as",
+    "someone": "Someone",
+    "changesTo": "changes to",
+    "error": {
+      "failed": "Something went wrong. Try again in a moment.",
+      "same": "Nothing has changed yet.",
+      "empty": "{field} cannot be empty.",
+      "number": "{field} needs a number.",
+      "not-needed": "This team does not need to answer this change.",
+      "already": "This team has already answered.",
+      "own-change": "You cannot answer a change you asked for.",
+      "not-member": "Only people in this team can answer for it.",
+      "reason": "Please say why. The person who asked will see this.",
+      "stale": "Someone changed this value while you were working. Check the new value and try again.",
+      "busy": "Another change is already waiting on this ticket. Finish or cancel it first.",
+      "conflict": "Someone else saved changes first. Reload and try again.",
+      "not-admin": "Only project admins can do this.",
+      "no-permission": "You do not have permission to do this.",
+      "not-found": "That ticket could not be found.",
+      "not-sample": "This only works on sample tickets.",
+      "jira-failed": "Jira did not accept the change. Try again in a moment.",
+      "not-asker": "Only the person who asked can confirm this."
+    },
+    "tip": {
+      "close": "Close this tip",
+      "hideAll": "Hide all tips",
+      "next": "Next: {name}",
+      "finish": "Finish",
+      "show": "Show tips",
+      "screen": {
+        "ticket": "Ticket panel",
+        "overview": "Overview",
+        "rules": "Rules",
+        "history": "History"
+      },
+      "title": {
+        "ticket": "Try a change",
+        "overview": "See everything that is waiting",
+        "rules": "Make it fit your team",
+        "history": "Look back at any change"
+      }
+    },
+    "status": "Status",
+    "empty": "empty",
+    "glance": " "
+  }
+}

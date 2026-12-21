@@ -1,0 +1,177 @@
+# app.id is written by `forge register`. Do not type one in by hand.
+modules:
+  jira:issuePanel:
+    - key: okay-panel
+      resource: ticket
+      render: native
+      resolver:
+        function: resolver
+      title:
+        i18n: shared.app
+      icon: resource:icons;ok.svg
+  jira:issueContext:
+    - key: okay-status
+      resource: ticket
+      render: native
+      resolver:
+        function: resolver
+      title:
+        i18n: shared.app
+      label:
+        i18n: shared.glance
+      icon: resource:icons;ok.svg
+      dynamicProperties:
+        function: statusTag
+  jira:projectPage:
+    - key: okay-page
+      resource: page
+      render: native
+      layout: basic
+      resolver:
+        function: resolver
+      title:
+        i18n: shared.app
+      icon: resource:icons;ok.svg
+  jira:customFieldType:
+    - key: protected-text
+      name: Watched detail
+      description: Changes only through Ok to Change, so teams can confirm first.
+      type: string
+      readOnly: true
+  jira:uiModifications:
+    - key: okay-lock
+      title:
+        i18n: shared.app
+      resource: lock
+      resolver:
+        function: resolver
+  jira:workflowValidator:
+    - key: no-open-change
+      name: No change is waiting
+      description: Stops the move while a change waits or was made without asking.
+      function: checkDone
+      projectTypes:
+        - company-managed
+        - team-managed
+  trigger:
+    - key: ticket-changed
+      function: ticketChanged
+      events:
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+  rovo:agent:
+    - key: okay-agent
+      name: Ok to Change
+      description: Tells you what a change would need, and what is waiting. It never
+        changes a ticket.
+      icon: resource:icons;ok.svg
+      prompt: resource:agent;agent-prompt.txt
+      conversationStarters:
+        - What would happen if Guests became 36?
+        - What is waiting on this ticket?
+      actions:
+        - what-if-change
+        - whats-waiting
+  rovo:mcp:
+    - key: okay-mcp
+      name: Ok to Change
+      tools:
+        - what-if-change
+        - whats-waiting
+  action:
+    - key: what-if-change
+      name: What would happen
+      function: whatIf
+      actionVerb: GET
+      description: Checks what would happen if one watched detail on a Jira ticket
+        became a new value. Says which teams would need to confirm and why.
+        Changes nothing.
+      inputs:
+        issueKey:
+          title: Ticket key
+          type: string
+          required: false
+          description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on
+            screen.
+        field:
+          title: Detail
+          type: string
+          required: true
+          description: The name of the watched detail, such as Guests.
+        value:
+          title: New value
+          type: string
+          required: true
+          description: The value it would become, such as 36.
+    - key: whats-waiting
+      name: What is waiting
+      function: whatsWaiting
+      actionVerb: GET
+      description: Lists changes waiting for a team to confirm, on one ticket or a
+        whole project. Changes nothing.
+      inputs:
+        target:
+          title: Ticket or project key
+          type: string
+          required: false
+          description: A ticket key such as EVT-12 or a project key such as EVT. Leave out
+            to use what is on screen.
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: statusTag
+      handler: index.statusTag
+    - key: checkDone
+      handler: index.checkDone
+    - key: ticketChanged
+      handler: index.ticketChanged
+    - key: whatIf
+      handler: index.whatIf
+    - key: whatsWaiting
+      handler: index.whatsWaiting
+resources:
+  - key: ticket
+    path: src/ui/ticket.jsx
+  - key: page
+    path: src/ui/page.jsx
+  - key: lock
+    path: static/lock
+  - key: icons
+    path: static/icons
+  - key: agent
+    path: src/rovo
+translations:
+  resources:
+    - key: en-US
+      path: locales/en-US.json
+  fallback:
+    default: en-US
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - manage:jira-configuration
+    - manage:jira-project
+    - write:app-data:jira
+    - storage:app
+    - read:page:confluence
+app:
+  runtime:
+    name: nodejs24.x
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  rovo:
+    tag: oktochg
+    description: Check what a Jira change would need, and see what is waiting to be
+      confirmed.
+    keywords:
+      - approval
+      - change
+      - confirm
+      - waiting
+  id: ari:cloud:ecosystem::app/2d05e321-340d-43d1-a169-10a1584f072a

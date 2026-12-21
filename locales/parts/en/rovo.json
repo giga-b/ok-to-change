@@ -1,0 +1,49 @@
+{
+  "rovo": {
+    "and": "and",
+    "blockers": "every blocking ticket to be done ({keys})",
+    "blockersOnly": "every blocking ticket to be done",
+    "change": "{field} {from} to {to}",
+    "reason": {
+      "changes": "{field} changes",
+      "above": "{field} goes above {value}",
+      "below": "{field} goes below {value}",
+      "is": "{field} becomes {value}",
+      "other": "no rule covers {field}, so the person asking confirms it"
+    },
+    "error": {
+      "noUser": "I could not tell who is asking, so I cannot look at this.",
+      "badTicket": "That does not look like a ticket key. A key looks like EVT-12.",
+      "badTarget": "I need a ticket key such as EVT-12, or a project key such as EVT.",
+      "notFound": "I cannot find {target}, or you cannot see it.",
+      "noPermission": "You do not have access to {target}.",
+      "failed": "I could not read {target} just now. Nothing has been changed.",
+      "unknownField": "Ok to Change does not watch \"{field}\". Watched details: {fields}.",
+      "noFields": "Nothing is watched in this project yet.",
+      "empty": "A new value is needed for {field}.",
+      "number": "{field} needs a number. Nothing has been changed."
+    },
+    "whatIf": {
+      "same": "On {ticket}, {field} is already {value}. Nothing would change.",
+      "saves": "On {ticket}, changing {field} from {from} to {value} would save right away. Nobody else is needed. Nothing has been changed.",
+      "waits": "On {ticket}, changing {field} from {from} to {value} would not save yet. It would wait for {who}. Nothing has been changed.",
+      "busy": "{ticket} already has a change waiting, so a new one cannot start until that one is finished or cancelled. Nothing has been changed.",
+      "next": "To ask for this change, open the Ok to Change panel on {ticket}. A person has to confirm it there."
+    },
+    "waiting": {
+      "none": "Nothing is waiting on {ticket}.",
+      "ticket": "On {ticket}, {changes} is waiting for {who}. Asked by {by}.",
+      "declined": "On {ticket}, {team} said no to {changes}. Reason given: {reason}",
+      "outside": "On {ticket}, {by} changed the value outside Ok to Change. Nothing is waiting.",
+      "noneProject": "Nothing is waiting in {project}.",
+      "project": "{count} in {project} {verb} waiting or declined.",
+      "verbOne": "is",
+      "verbMany": "are",
+      "row": "{ticket}: {changes}, waiting for {who}.",
+      "rowDeclined": "{ticket}: {changes}, declined.",
+      "more": "{count} more are not listed. Open the Overview page in Ok to Change to see them.",
+      "next": "To answer, open the Ok to Change panel on the ticket."
+    },
+    "asker": "the person asking"
+  }
+}

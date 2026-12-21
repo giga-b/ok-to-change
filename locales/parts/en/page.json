@@ -1,0 +1,288 @@
+{
+  "page": {
+    "tabs": {
+      "overview": "Overview",
+      "rules": "Rules",
+      "history": "History"
+    },
+    "overview": {
+      "title": "Changes waiting",
+      "all": "All ({count})",
+      "mine": "Waiting for me ({count})",
+      "col": {
+        "ticket": "Ticket",
+        "change": "Change",
+        "waitingFor": "Waiting for",
+        "askedBy": "Asked by",
+        "status": "Status"
+      },
+      "waiting": "Waiting",
+      "declined": "Declined",
+      "open": "Open",
+      "none": "Nothing is waiting.",
+      "noneMine": "Nothing is waiting for you.",
+      "noneMinePick": "Nothing is waiting for you. Pick a team above to see its list.",
+      "confirmed": "{ticket}: you confirmed. {count} left.",
+      "confirmedAll": "{ticket}: everyone confirmed. The change is saved.",
+      "declinedDone": "{ticket}: you declined this change.",
+      "reasonLabel": "Why are you declining {ticket}?",
+      "reasonPlaceholder": "Write a short reason",
+      "cancel": "Cancel"
+    },
+    "sample": {
+      "remove": "Remove sample tickets",
+      "removeAsk": "Remove all sample tickets?",
+      "removeYes": "Remove them",
+      "removeNo": "Keep them",
+      "removed": "Sample tickets removed.",
+      "barNote": "Only for trying the app.",
+      "removeWhat": "This deletes the sample tickets and hides this bar. Your own rules and tickets stay. You can add samples again from Rules, under Sample tickets."
+    },
+    "empty": {
+      "title": "Nothing here yet",
+      "text": "Add three sample tickets to see how it works. They are marked Sample, and you can remove them at any time.",
+      "pick": "Pick a sample set",
+      "event": "Event booking",
+      "release": "Software release",
+      "add": "Add sample tickets",
+      "own": "Set up my own rules"
+    },
+    "rules": {
+      "title": "Rules",
+      "intro": "Decide who must confirm before a detail can change. Saves as you go.",
+      "readOnly": "Only a project admin can change these rules.",
+      "save": {
+        "saving": "Saving...",
+        "saved": "Saved",
+        "failed": "Not saved. Try again.",
+        "blocked": "Not saved yet. Fix what is marked in red first.",
+        "conflict": "Someone else changed the rules. Their version is loaded now. Make your change again."
+      },
+      "blockers": "Blocking tickets",
+      "check": {
+        "title": "What needs a check",
+        "hint": "One rule per row.",
+        "countOne": "1 rule",
+        "countMany": "{count} rules",
+        "col": {
+          "detail": "When this detail",
+          "op": "Does this",
+          "value": "Value",
+          "needs": "These must happen first"
+        },
+        "any": "Any",
+        "nobody": "Nobody yet",
+        "takeOut": "Take out {name}",
+        "remove": "Remove",
+        "addRule": "+ Add rule",
+        "moreTeams": "Need another team?",
+        "noFields": "Add a detail first, then add a rule for it.",
+        "ours": "{names}: protected. Only this app can change {it}.",
+        "jira": "{names}: Jira's own field. If anyone changes it outside this app, the ticket is flagged and you can put it back.",
+        "itOne": "it",
+        "itMany": "them",
+        "add": "+ Add",
+        "rest": "Not covered above",
+        "free": "Nobody: saves right away",
+        "default": "A detail with no matching rule waits until the person asking confirms it, so every change is on record. To let a detail save right away, give it an \"any other change\" rule with nobody in it."
+      },
+      "op": {
+        "changes": "changes",
+        "above": "is above",
+        "below": "is below",
+        "is": "is",
+        "other": "any other change"
+      },
+      "issue": {
+        "duplicate": "Same as a rule above. Add the teams to that rule instead.",
+        "value": "Add a value.",
+        "number": "This needs a number.",
+        "nobody": "Pick at least one. Right now this rule does nothing.",
+        "covered": "Already covered by \"{rule}\"."
+      },
+      "teams": {
+        "title": "Teams",
+        "hint": "Who can be asked. Click a team to change its icon or color.",
+        "none": "None yet",
+        "icon": "Icon for {name}",
+        "color": "Color",
+        "remove": "Remove {name}",
+        "addGroup": "+ Add a Jira group",
+        "groupSearch": "Search Jira groups",
+        "groupNone": "No groups found.",
+        "groupPick": "Pick a group to add",
+        "busy": "A change on {ticket} is waiting for {name}. Finish or cancel it first.",
+        "removeYes": "Remove team",
+        "keep": "Keep it",
+        "close": "Close",
+        "closeEdit": "Done",
+        "usedOne": "{name} is used in 1 rule. Removing it takes it out of that rule too.",
+        "usedMany": "{name} is used in {count} rules. Removing it takes it out of those rules too.",
+        "icons": {
+          "food": "Food",
+          "chair": "Building",
+          "music": "Music",
+          "test": "Test flask",
+          "help": "Question",
+          "horn": "Megaphone",
+          "shield": "Shield",
+          "truck": "Vehicle",
+          "cash": "Money",
+          "user": "Person",
+          "home": "Home",
+          "bell": "Bell",
+          "clock": "Clock",
+          "cal": "Calendar",
+          "server": "Database",
+          "eye": "Eye",
+          "tag": "Tag",
+          "link": "Link"
+        },
+        "colors": {
+          "blue": "Blue",
+          "teal": "Teal",
+          "green": "Green",
+          "lime": "Lime",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red",
+          "magenta": "Magenta",
+          "purple": "Purple",
+          "gray": "Gray"
+        }
+      },
+      "message": {
+        "title": "Message to teams",
+        "hint": "The email a team gets when a change needs them.",
+        "closedHint": "Sent every time a change needs a team",
+        "label": "Opening line (you can edit this)",
+        "words": "Words in { } are filled in for each email. Only the words in this list work.",
+        "example": "Example of the finished email",
+        "added": "The subject, reason and button are added for you.",
+        "subject": "Please check a change to {fields}",
+        "reason": "Reason: {reason}",
+        "open": "Open the ticket",
+        "person": "A teammate",
+        "ticket": "this ticket",
+        "oldValue": "the old value",
+        "newValue": "the new value",
+        "sampleReason": "Why the change is needed",
+        "insert": "+ Insert a word",
+        "unknown": "{words} cannot be filled in. Fix the spelling or pick from Insert a word. Changes are not saved until then.",
+        "word": {
+          "person": "the person asking",
+          "field": "the detail",
+          "old": "the value now",
+          "new": "the new value",
+          "ticket": "the ticket key and title"
+        }
+      },
+      "buttons": {
+        "title": "Button names",
+        "hint": "Use the words your team uses.",
+        "yesLabel": "Confirm button",
+        "noLabel": "Decline button",
+        "yesDefault": "Confirm",
+        "noDefault": "Decline",
+        "note": "Everything else shows in each person's own Jira language."
+      },
+      "details": {
+        "title": "Details on the ticket panel",
+        "add": "+ Add a detail",
+        "remove": "Remove {name}",
+        "newTitle": "Make a new protected detail",
+        "newHint": "Best choice. Only Ok to Change can change it, so nobody can go around your rules.",
+        "newName": "The name",
+        "placeholder": "For example, Guests",
+        "make": "Make it",
+        "jiraTitle": "Or watch a detail Jira already has",
+        "jiraHint": "If anyone changes it outside this app, the ticket is flagged and you can put it back.",
+        "none": "No other details to add.",
+        "pick": "+ Pick a Jira detail",
+        "search": "Search Jira details",
+        "usedOne": "Remove {name} and its rule?",
+        "usedMany": "Remove {name} and its {count} rules?",
+        "removeYes": "Remove",
+        "keep": "Keep it",
+        "icon": "Icon for {name}"
+      },
+      "asker": "The person asking"
+    },
+    "history": {
+      "title": "History",
+      "search": "Search history",
+      "allStatuses": "All statuses",
+      "byAny": "Started by anyone",
+      "by": "Started by {name}",
+      "answeredAny": "Answered by anyone",
+      "answered": "Answered by {name}",
+      "clear": "Clear",
+      "count": "{shown} of {total}",
+      "col": {
+        "when": "When",
+        "ticket": "Ticket",
+        "change": "Change",
+        "status": "Status",
+        "by": "Started by",
+        "answered": "Answered by",
+        "note": "Note"
+      },
+      "status": {
+        "saved": "Saved right away",
+        "changed": "Changed",
+        "waiting": "Waiting",
+        "declined": "Declined",
+        "cancelled": "Cancelled",
+        "outside": "Without asking",
+        "putback": "Put back"
+      },
+      "step": {
+        "asked": "Asked",
+        "confirmed": "Confirmed",
+        "declined": "Declined",
+        "saved": "Saved right away",
+        "changed": "Changed",
+        "waiting": "Waiting",
+        "cancelled": "Cancelled",
+        "outside": "Without asking",
+        "putback": "Put back"
+      },
+      "nobody": {
+        "waiting": "Nobody yet",
+        "saved": "Nobody needed",
+        "other": "Nobody"
+      },
+      "showSteps": "Show {count} steps",
+      "hideSteps": "Hide {count} steps",
+      "noMatch": "No matching changes.",
+      "none": "No changes yet."
+    },
+    "when": {
+      "today": "Today"
+    },
+    "tips": {
+      "overview": {
+        "step1": "Each row is one waiting change. Click it to open the ticket.",
+        "step2": "Pick a name next to \"Act as\". You can then confirm or decline right here."
+      },
+      "rules": {
+        "step1": "Each row says when a change needs a check, and who must confirm.",
+        "step2": "Open Teams to add a Jira group, or to change its icon and color."
+      },
+      "history": {
+        "step1": "Each row shows what changed, who started it and who answered.",
+        "step2": "Use the filters to find one person or one status."
+      }
+    },
+    "note": {
+      "team-managed-screens": "You can use the new details in the Ok to Change panel now. To also see them in the ticket's own Details list, add them in Project settings, Work types.",
+      "screens-failed": "You can use the new details in the Ok to Change panel now. Jira did not let us add them to the ticket's own Details list. A Jira admin can add them to the screens."
+    },
+    "samples": {
+      "title": "Sample tickets",
+      "hint": "Add a sample set to try the app, or remove it",
+      "text": "Sample tickets show every step without bothering anyone: no emails are sent, and Act as lets you answer for each team.",
+      "added": "Sample tickets added. See them on the Overview."
+    }
+  }
+}

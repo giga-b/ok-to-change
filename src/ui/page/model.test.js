@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as m from './model.js';
+import { actAsLabel } from '../shared/people.js';
+
+const config = () => ({
+  version: 3,
+  fields: [
+    { id: 'customfield_1', name: 'Guests', icon: 'user', source: 'ours' },
+    { id: 'duedate', name: 'Due date', icon: 'cal', source: 'jira' },
+  ],
+  teams: [
+    { id: 'a', name: 'Catering', groupId: 'g1', icon: 'food', color: 'orange' },
+    { id: 'b', name: 'Room', groupId: 'g2', icon: 'chair', color: 'teal' },
+  ],
+  rules: [
+    { id: 'r1', field: 'customfield_1', op: 'above', value: '30', needs: ['a', 'blockers'] },
+    { id: 'r2', field: 'duedate', op: 'changes', value: '', needs: ['b'] },
+  ],
+  message: 'Hi {person}',
+  buttons: { yes: 'Confirm', no: 'Decline' },
+});
+
+const row = (state, canAnswer, leftIds) => ({ issue: { key: 'X-1' }, state, canAnswer, left: leftIds.map((id) => ({ id, label: id })), changes: [] });
+
+test('overview: filters and counts use only open teams the person may answer', () => {
+  const rows = [row('waiting', ['a'], ['a']), row('waiting', ['a'], ['b']), row('declined', ['a'], ['a']), row('waiting', [], ['a'])];
+  assert.deepEqual(m.overviewCounts(rows), { all: 4, mine: 1 });
+  assert.equal(m.filterOverview(rows, 'mine').length, 1);
+  assert.equal(m.filterOverview(rows, 'all').length, 4);
+  assert.deepEqual(m.answerTeams(rows[0]), ['a']);
+  assert.deepEqual(m.answerTeams(rows[2]), []);
+});
+
+test('overview: empty card only without samples and rows', () => {
+  assert.equal(m.showEmptyCard({ rows: [], hasSamples: false }), true);
+  assert.equal(m.showEmptyCard({ rows: [], hasSamples: true }), false);
+  assert.equal(m.showEmptyCard({ rows: [row('waiting', [], ['a'])], hasSamples: false }), false);
+});
+
+test('tips: next skips the ticket screen and seen screens', () => {
+  assert.equal(m.nextTip('overview', []), 'rules');
+  assert.equal(m.nextTip('overview', ['rules']), 'history');
+  assert.equal(m.nextTip('rules', ['history']), 'overview');
+  assert.equal(m.nextTip('history', ['overview', 'rules']), null);
+});
+
+test('rules: edit helpers do not change the original', () => {
+  const c = config();
+  const added = m.addRule(c);
+  assert.equal(c.rules.length, 2);
+  assert.equal(added.rules.length, 3);
+  assert.equal(added.rules[2].field, 'customfield_1');
+  assert.equal(added.rules[2].id, 'rule-3');
+  const changed = m.setRule(c, 0, { op: 'changes' });
+  assert.equal(changed.rules[0].value, '');
+  assert.equal(c.rules[0].value, '30');
+  assert.deepEqual(m.addNeed(c, 1, 'a').rules[1].needs, ['b', 'a']);
+  assert.deepEqual(m.addNeed(c, 1, 'b').rules[1].needs, ['b']);
+  assert.deepEqual(m.removeNeed(c, 0, 'a').rules[0].needs, ['blockers']);
+  assert.equal(m.removeRule(c, 0).rules.length, 1);
+});
+
+test('rules: Add menu offers teams and blockers not yet chosen', () => {
+  assert.deepEqual(m.needChoices(config(), 0), ['b', 'asker']);
+  assert.deepEqual(m.needChoices(config(), 1), ['a', 'asker', 'blockers']);
+});
+
+test('rules: problems come from the engine', () => {
+  const c = m.addRule(config());
+  const p = m.ruleProblems(c);
+  assert.equal(p[0], null);
+  assert.equal(p[2].code, 'nobody');
+  assert.equal(m.hasErrors(c), false);
+  const bad = m.setRule(c, 2, { op: 'above', value: '' });
+  assert.equal(m.ruleProblems(bad)[2].code, 'value');
+  assert.equal(m.hasErrors(bad), true);
+  const dup = m.addRule(m.addRule(config()));
+  assert.equal(m.ruleProblems(dup)[3].code, 'duplicate');
+});
+
+test('rules: used fields are split by owner', () => {
+  assert.deepEqual(m.usedFields(config()), { ours: ['Guests'], jira: ['Due date'] });
+  assert.equal(m.fieldName(config(), 'duedate'), 'Due date');
+  assert.equal(m.fieldName(config(), 'nope'), 'nope');
+});
+
+test('teams: add picks a free color and ignores a group already there', () => {
+  const c = config();
+  const next = m.addTeam(c, { id: 'z', groupId: 'g9', name: 'Legal' });
+  assert.equal(next.teams.length, 3);
+  assert.equal(next.teams[2].color, 'blue');
+  assert.equal(next.teams[2].icon, 'user');
+  assert.equal(m.addTeam(c, { id: 'q', groupId: 'g1', name: 'Again' }).teams.length, 2);
+  assert.equal(m.setTeam(c, 'a', { icon: 'cash', color: 'red' }).teams[0].icon, 'cash');
+});
+
+test('teams: remove is blocked while busy, warned while used', () => {
+  const c = config();
+  assert.equal(m.removeBlock(c, { a: 'X-1' }, 'a'), 'busy');
+  assert.equal(m.removeBlock(c, {}, 'a'), 'used');
+  assert.equal(m.removeBlock(m.removeTeam(c, {}, 'b'), {}, 'b'), null);
+  assert.equal(m.teamUse(c, 'a'), 1);
+  assert.equal(m.removeTeam(c, { a: 'X-1' }, 'a').teams.length, 2);
+  const gone = m.removeTeam(c, {}, 'a');
+  assert.equal(gone.teams.length, 1);
+  assert.deepEqual(gone.rules[0].needs, ['blockers']);
+  assert.deepEqual(m.groupChoices(c, [{ groupId: 'g1', name: 'x' }, { groupId: 'g3', name: 'y' }]), [{ groupId: 'g3', name: 'y' }]);
+});
+
+test('message and buttons', () => {
+  assert.equal(m.fillMessage('{person} to {new} {oops}', { person: 'Ann', new: '5' }), 'Ann to 5 {oops}');
+  const c = m.setButton(config(), 'yes', '   ');
+  assert.equal(m.buttonText(c, 'yes', 'Confirm'), 'Confirm');
+  assert.equal(m.buttonText(m.setButton(config(), 'no', 'Not ok'), 'no', 'Decline'), 'Not ok');
+  const clean = m.cleanConfig(m.setMessage(m.setButton(c, 'no', ' Stop '), ' '), { yes: 'Confirm', no: 'Decline' });
+  assert.deepEqual(clean.buttons, { yes: 'Confirm', no: 'Stop' });
+  assert.equal(clean.message, m.DEFAULT_MESSAGE);
+  assert.equal(m.sameConfig(config(), config()), true);
+});
+
+const hrow = (id, status, by, answered, note = '') => ({
+  id,
+  at: 't',
+  issue: { key: 'EVT-' + id, url: '#' },
+  change: { field: 'Guests', from: '25', to: '36' },
+  status,
+  by,
+  answered,
+  note,
+  steps: [],
+});
+const ann = { accountId: 'u1', name: 'Ann' };
+const bob = { accountId: null, name: 'Bob' };
+const rows = [hrow(1, 'waiting', ann, []), hrow(2, 'declined', bob, [ann], 'too late'), hrow(3, 'saved', ann, [])];
+
+test('history: filters combine', () => {
+  assert.equal(m.filterHistory(rows, m.EMPTY_FILTERS).length, 3);
+  assert.equal(m.filterHistory(rows, { ...m.EMPTY_FILTERS, status: 'saved' }).length, 1);
+  assert.equal(m.filterHistory(rows, { ...m.EMPTY_FILTERS, by: 'u1' }).length, 2);
+  assert.equal(m.filterHistory(rows, { ...m.EMPTY_FILTERS, by: 'Bob' }).length, 1);
+  assert.equal(m.filterHistory(rows, { ...m.EMPTY_FILTERS, answered: 'u1' })[0].id, 2);
+  assert.equal(m.filterHistory(rows, { ...m.EMPTY_FILTERS, q: 'TOO LATE' })[0].id, 2);
+  assert.equal(m.filterHistory(rows, { ...m.EMPTY_FILTERS, q: 'evt-3' })[0].id, 3);
+  assert.equal(m.filterHistory(rows, { ...m.EMPTY_FILTERS, q: 'zzz' }).length, 0);
+  assert.equal(m.filterHistory(rows, { q: '', status: 'declined', by: 'u1', answered: '' }).length, 0);
+});
+
+test('history: choices, kinds and clear', () => {
+  const c = m.historyChoices(rows);
+  assert.deepEqual(c.statuses, ['waiting', 'declined', 'saved']);
+  assert.deepEqual(c.by, [{ value: 'u1', label: 'Ann' }, { value: 'Bob', label: 'Bob' }]);
+  assert.deepEqual(c.answered, [{ value: 'u1', label: 'Ann' }]);
+  assert.equal(m.hasFilters(m.EMPTY_FILTERS), false);
+  assert.equal(m.hasFilters({ ...m.EMPTY_FILTERS, q: 'a' }), true);
+  assert.equal(m.statusKind('declined'), 'bad');
+  assert.equal(m.statusKind('waiting'), 'wait');
+  assert.equal(m.statusKind('putback'), 'idle');
+  assert.equal(m.statusKind('saved'), 'done');
+  assert.equal(m.nobodyKey('waiting'), 'waiting');
+  assert.equal(m.nobodyKey('saved'), 'saved');
+  assert.equal(m.nobodyKey('declined'), 'other');
+  assert.equal(m.hasSteps({ steps: [1] }), false);
+  assert.equal(m.hasSteps({ steps: [1, 2] }), true);
+});
+
+test('errors', () => {
+  assert.equal(m.errorOf({ ok: true, data: 1 }), null);
+  assert.deepEqual(m.errorOf({ ok: false, error: { code: 'conflict' } }), { code: 'conflict', params: {} });
+  assert.equal(m.errorOf({ ok: false }).code, 'jira-failed');
+});
+
+test('act-as label', () => {
+  assert.equal(actAsLabel({ as: 'a', name: 'Sam', label: 'Catering' }), 'Sam (Catering)');
+  assert.equal(actAsLabel({ as: '', name: 'Dana' }), 'Dana');
+  assert.equal(actAsLabel({ as: '', name: 'Dana', label: 'asks' }), 'Dana asks');
+  assert.equal(actAsLabel({ as: 'x', name: 'Mobile Dev lead', label: 'Mobile Dev' }), 'Mobile Dev lead');
+});
+
+test('when text', () => {
+  const now = new Date(2026, 11, 21, 15, 0);
+  assert.match(m.whenText(new Date(2026, 11, 21, 9, 5).toISOString(), 'Today', now, 'en-US'), /^Today 9:05/);
+  assert.match(m.whenText(new Date(2026, 11, 19, 11, 20).toISOString(), 'Today', now, 'en-US'), /^Dec 19 11:20/);
+  assert.equal(m.whenText('not a date', 'Today', now), 'not a date');
+  assert.equal(m.whenText(null, 'Today', now), '');
+});
+
+test('details: add once with an "any other change" rule, offer only what is missing, remove with its rules, pick an icon', () => {
+  const start = { fields: [{ id: 'a', name: 'Guests', source: 'ours', icon: 'user' }], rules: [{ id: 'r', field: 'a', op: 'changes', value: '', needs: [] }], teams: [] };
+  const two = m.addField(start, { id: 'b', name: 'Room', source: 'jira', type: 'string' });
+  assert.deepEqual(two.fields[1], { id: 'b', name: 'Room', source: 'jira', icon: 'tag' });
+  assert.equal(m.addField(two, { id: 'b', name: 'Room', source: 'jira' }), two);
+  assert.deepEqual(m.fieldChoices(two, [{ id: 'a' }, { id: 'c' }]), [{ id: 'c' }]);
+  assert.deepEqual(two.rules[1], { id: 'rule-2', field: 'b', op: 'other', value: '', needs: ['asker'] });
+  assert.equal(m.fieldUse(two, 'a'), 1);
+  assert.deepEqual(m.removeField(two, 'b'), start);
+  assert.deepEqual(m.removeField(two, 'a').rules.map((r) => r.field), ['b']);
+  assert.equal(m.setField(two, 'b', { icon: 'cash' }).fields[1].icon, 'cash');
+});
+
+test('message: only known words, and Insert a word adds one at the end', () => {
+  assert.deepEqual(m.unknownWords('{person} moved {tickets} and {ticket} {}'), ['tickets', '']);
+  assert.deepEqual(m.unknownWords(m.DEFAULT_MESSAGE), []);
+  assert.equal(m.addWord({ message: 'Hi ' }, 'person').message, 'Hi {person}');
+  assert.equal(m.hasErrors({ rules: [], message: 'Hi {name}' }), true);
+});

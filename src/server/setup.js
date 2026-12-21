@@ -1,0 +1,208 @@
+// Rules for a project: the two starting templates, our own fields, screens, and saving what the Rules screen sends.
+import { ASKER, BLOCKERS, OPS, ruleIssue } from '../engine/engine.js';
+import { fail } from './jira.js';
+
+const ICONS = 'food chair music test help horn shield truck cash user home bell clock cal server eye tag link'.split(' ');
+const COLORS = 'blue teal green lime yellow orange red magenta purple gray'.split(' ');
+const MAX = { fields: 30, teams: 30, rules: 100 };
+
+/** The next time this month and day comes around, as Jira writes dates. */
+export function nextDate(month, day, from) {
+  const today = new Date(from).toISOString().slice(0, 10);
+  const year = Number(today.slice(0, 4));
+  const inYear = (y) => new Date(Date.UTC(y, month - 1, day)).toISOString().slice(0, 10);
+  return inYear(year) >= today ? inYear(year) : inYear(year + 1);
+}
+
+// kind: 'ours' = our protected field, 'text' = a normal Jira text field, 'duedate' = the field Jira already has.
+// Words live in the locale file under server.template.<name>. A value written as @key is looked up there, [month, day] is a date.
+export const TEMPLATES = {
+  event: {
+    fields: [{ key: 'guests', icon: 'user', kind: 'ours' }, { key: 'start', icon: 'clock', kind: 'ours' }, { key: 'room', icon: 'home', kind: 'text' }],
+    teams: [{ id: 'catering', icon: 'food', color: 'orange' }, { id: 'room-setup', icon: 'chair', color: 'teal' }, { id: 'entertainment', icon: 'music', color: 'purple' }],
+    rules: [
+      { field: 'guests', op: 'above', value: '30', needs: ['catering', 'room-setup', BLOCKERS] },
+      { field: 'start', op: 'changes', value: '', needs: ['catering', 'entertainment'] },
+      { field: 'room', op: 'changes', value: '', needs: ['room-setup'] },
+      { field: 'guests', op: 'other', value: '', needs: [ASKER] },
+    ],
+    outside: { field: 'room', value: '@terrace' },
+    tickets: [
+      {
+        key: 'dinner', main: true, asker: 'dana', values: { guests: '25', start: '18:00', room: '@garden' },
+        past: [
+          { field: 'start', from: '17:30', to: '18:00', team: 'catering', yes: true, days: 3 },
+          { field: 'room', from: '@garden', to: '@terrace', team: 'room-setup', yes: false, days: 4 },
+        ],
+      },
+      { key: 'awards', asker: 'nora', values: { guests: '80', start: '19:00', room: '@hallA' }, pending: { field: 'room', to: '@hallB', hours: 48 } },
+      { key: 'lunch', asker: 'ian', values: { guests: '14', start: '12:00', room: '@cafe' }, past: [{ field: 'guests', from: '12', to: '14', days: 1 }] },
+    ],
+  },
+  release: {
+    fields: [{ key: 'version', icon: 'tag', kind: 'ours' }, { key: 'day', icon: 'cal', kind: 'duedate' }, { key: 'server', icon: 'server', kind: 'ours' }],
+    teams: [{ id: 'testing', icon: 'test', color: 'green' }, { id: 'support', icon: 'help', color: 'blue' }, { id: 'marketing', icon: 'horn', color: 'magenta' }],
+    rules: [
+      { field: 'version', op: 'changes', value: '', needs: ['testing', BLOCKERS] },
+      { field: 'day', op: 'changes', value: '', needs: ['support', 'marketing'] },
+    ],
+    outside: { field: 'day', value: [1, 19] },
+    tickets: [
+      {
+        key: 'mobile', main: true, asker: 'dana', values: { version: '2.4', day: [1, 12], server: 'staging-1' },
+        past: [
+          { field: 'day', from: [1, 5], to: [1, 12], team: 'testing', yes: true, days: 3 },
+          { field: 'version', from: '2.4', to: '2.5', team: 'support', yes: false, days: 4 },
+        ],
+      },
+      { key: 'web', asker: 'nora', values: { version: '5.1', day: [1, 20], server: 'staging-2' }, pending: { field: 'version', to: '5.2', hours: 5 }, blockerDone: true },
+      { key: 'billing', asker: 'ian', values: { version: '3.0', day: [1, 9], server: 'staging-1' }, past: [{ field: 'server', from: 'staging-2', to: 'staging-1', days: 1 }] },
+    ],
+  },
+};
+
+const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const words = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+/** Ids become object keys in the engine, so names that every object already has are refused too. */
+const isId = (v) => typeof v === 'string' && /^[A-Za-z0-9][\w-]{0,63}$/.test(v) && !(v in {}) && v !== BLOCKERS;
+
+export function createSetup({ store, jira, text, changes, syncScreen, now = Date.now }) {
+  async function mustAdmin(projectId) {
+    if (!(await jira.isAdmin(projectId))) fail('not-admin');
+  }
+
+  /** A value from a template, as text. */
+  function valueOf(template, value) {
+    if (Array.isArray(value)) return nextDate(value[0], value[1], now());
+    return value.startsWith('@') ? text(`server.template.${template}.value.${value.slice(1)}`) : value;
+  }
+
+  /** Puts fields on the project's screens. Returns notes for what could not be done, because the app works without it. */
+  async function showFields(project, fieldIds) {
+    if (project.teamManaged) return ['team-managed-screens'];
+    try {
+      // Other projects can share these screens. Jira lets only its own admins change them, so the app does too.
+      if (!(await jira.can('ADMINISTER', { projectId: project.id }))) return ['screens-failed'];
+      await jira.addToScreens(project.id, fieldIds);
+      return [];
+    } catch (error) {
+      console.error(`Adding fields to screens failed: ${error.message}`);
+      return ['screens-failed'];
+    }
+  }
+
+  /**
+   * Makes sure the project can use a template. Adds what is missing, and keeps every rule and team that is there.
+   * Returns { config, fieldIds: { templateKey: fieldId }, notes }.
+   */
+  async function ensureTemplate(project, name) {
+    const template = TEMPLATES[name];
+    const word = (key) => text(`server.template.${name}.${key}`);
+    const fields = [];
+    for (const f of template.fields) {
+      // A team-managed project cannot use a shared Jira text field, so ours takes its place there.
+      const kind = f.kind === 'text' && project.teamManaged ? 'ours' : f.kind;
+      const made = kind === 'ours' || kind === 'text';
+      const label = word(`field.${f.key}`);
+      const id = made ? await jira.ensureField(label, kind, text('server.fieldHelp')) : kind;
+      fields.push({ key: f.key, made, field: { id, name: label, icon: f.icon, source: kind === 'ours' ? 'ours' : 'jira', type: made ? 'string' : 'date' } });
+    }
+    const fieldIds = Object.fromEntries(fields.map((f) => [f.key, f.field.id]));
+    const notes = await showFields(project, fields.filter((f) => f.made).map((f) => f.field.id));
+
+    const old = await changes.getConfig(project.id);
+    const added = fields.map((f) => f.field).filter((f) => !old.fields.some((o) => o.id === f.id));
+    if (!added.length) return { config: old, fieldIds, notes };
+    const teams = template.teams.filter((t) => !old.teams.some((o) => o.id === t.id))
+      .map((t) => ({ ...t, name: word(`team.${t.id}`), groupId: null, sampleName: word(`person.${t.id}`) }));
+    const rules = template.rules.map((r, i) => ({ ...r, id: `${name}-${i + 1}`, field: fieldIds[r.field] }))
+      .filter((r) => added.some((f) => f.id === r.field) && !old.rules.some((o) => o.id === r.id));
+    const config = await store.saveConfig(project.id, { ...old, fields: [...old.fields, ...added], teams: [...old.teams, ...teams], rules: [...old.rules, ...rules] });
+    if (!config) fail('conflict');
+    return { config, fieldIds, notes };
+  }
+
+  /** One of our own fields for the Rules screen: made or reused, and shown on the ticket. Does not touch the rules. */
+  async function addField(projectId, name) {
+    await mustAdmin(projectId);
+    const label = words(name, 100);
+    if (!label) fail('empty');
+    const project = await jira.getProject(projectId);
+    const id = await jira.ensureField(label, 'ours', text('server.fieldHelp'));
+    const notes = await showFields(project, [id]);
+    return { field: { id, name: label, icon: 'tag', source: 'ours', type: 'string' }, notes };
+  }
+
+  /** Rebuilds the config from what the screen sent. What the screen may not decide comes from Jira or the old config. */
+  async function cleanConfig(projectId, input, old) {
+    for (const k of Object.keys(MAX)) {
+      const list = input[k];
+      if (!Array.isArray(list) || list.length > MAX[k] || !list.every((x) => isObject(x) && isId(x.id))) fail('not-found', { what: k });
+      if (new Set(list.map((x) => x.id)).size !== list.length) fail('not-found', { what: k });
+    }
+
+    const live = await jira.listFields(projectId);
+    const offered = [...live, ...(await jira.findOurs(input.fields.map((f) => f.id).filter((id) => !live.some((l) => l.id === id))))];
+    const fields = input.fields.map((f) => {
+      const known = old.fields.find((o) => o.id === f.id);
+      const field = offered.find((l) => l.id === f.id) ?? known;
+      if (!field) fail('not-found', { field: f.id });
+      return { id: field.id, name: known?.name ?? field.name, icon: ICONS.includes(f.icon) ? f.icon : 'tag', source: field.source, type: field.type };
+    });
+    const teams = input.teams.map((t) => {
+      const sampleName = old.teams.find((o) => o.id === t.id)?.sampleName;
+      const name = words(t.name, 100);
+      if (!name) fail('empty', { field: t.id });
+      return {
+        id: t.id, name, groupId: words(t.groupId, 200) || null,
+        icon: ICONS.includes(t.icon) ? t.icon : 'user', color: COLORS.includes(t.color) ? t.color : 'blue', ...(sampleName ? { sampleName } : {}),
+      };
+    });
+    const rules = input.rules.map((r) => {
+      const known = fields.some((f) => f.id === r.field) && OPS.includes(r.op) && Array.isArray(r.needs);
+      if (!known || !r.needs.every((n) => n === BLOCKERS || n === ASKER || teams.some((t) => t.id === n))) fail('not-found', { rule: r.id });
+      return { id: r.id, field: r.field, op: r.op, value: r.op === 'changes' || r.op === 'other' ? '' : words(String(r.value ?? ''), 255), needs: [...new Set(r.needs)] };
+    });
+    rules.forEach((r, i) => {
+      const issue = ruleIssue(rules, i);
+      if (issue?.level === 'error') fail({ duplicate: 'same', value: 'empty', number: 'number' }[issue.code], { rule: r.id, field: fields.find((f) => f.id === r.field).name });
+    });
+    return {
+      version: old.version, fields, teams, rules,
+      message: words(input.message, 1000) || text('server.message'),
+      buttons: { yes: words(input.buttons?.yes, 40) || text('server.yes'), no: words(input.buttons?.no, 40) || text('server.no') },
+    };
+  }
+
+  async function saveRules(projectId, input) {
+    await mustAdmin(projectId);
+    if (!isObject(input)) fail('not-found');
+    const old = await changes.getConfig(projectId);
+    if (input.version !== old.version) fail('conflict');
+    const next = await cleanConfig(projectId, input, old);
+
+    // A waiting change still needs its teams and fields.
+    const used = await changes.inUse(projectId);
+    const team = Object.keys(used.teams).find((id) => !next.teams.some((t) => t.id === id));
+    const field = Object.keys(used.fields).find((id) => !next.fields.some((f) => f.id === id));
+    if (team || field) {
+      const issueId = team ? used.teams[team] : used.fields[field];
+      const issue = (await jira.getIssues('user', [issueId])).get(issueId);
+      fail('busy', { name: (team ? old.teams.find((t) => t.id === team) : old.fields.find((f) => f.id === field))?.name ?? '', ticket: issue?.key ?? '' });
+    }
+
+    const config = await store.saveConfig(projectId, next);
+    if (!config) fail('conflict');
+    await syncScreen(projectId, config.fields);
+    return { config };
+  }
+
+  async function getRules(projectId) {
+    const [config, canEdit, used] = await Promise.all([changes.getConfig(projectId), jira.isAdmin(projectId), changes.inUse(projectId)]);
+    const seen = await jira.getIssues('user', Object.values(used.teams));
+    // A team stays marked as busy even when the ticket is hidden from this person. The key is then empty.
+    return { config, canEdit, busyTeams: Object.fromEntries(Object.entries(used.teams).map(([id, issue]) => [id, seen.get(issue)?.key ?? ''])) };
+  }
+
+  return { ensureTemplate, addField, saveRules, getRules, mustAdmin, valueOf };
+}
