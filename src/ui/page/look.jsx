@@ -29,15 +29,16 @@ const Choice = ({ on, look, label, onPress }) => (
 
 /**
  * item = { name, icon, color? }. kind 'team' or 'detail' decides the icons offered and whether "No color" is one of the colors.
- * onChange(patch) gets { icon } or { color } (color null means no color).
+ * onChange(patch) gets { icon } or { color } (color null means no color). top is shown under the title, above the icons.
  */
-export function LookPicker({ item, kind, onChange, onClose }) {
+export function LookPicker({ item, kind, onChange, onClose, top }) {
   const icons = m.lookIcons(kind);
   const hasColor = m.COLORS.includes(item.color);
   return (
     <Box xcss={box} padding="space.200">
       <Stack space="space.150">
         <Text weight="bold">{t('page.rules.look.title', { name: item.name })}</Text>
+        {top ?? null}
         <Text size="small" weight="bold">{t('page.rules.look.icon')}</Text>
         <Inline space="space.050" shouldWrap>
           {icons.map((icon) => (

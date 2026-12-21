@@ -147,6 +147,12 @@ export function addTeam(config, { id, groupId, name }) {
   return edit(config, (c) => c.teams.push({ id, name, groupId, icon: 'user', color }));
 }
 
+/** Gives a team a Jira group, or none (null). A group another team already has is refused, as in addTeam. The team keeps its name. */
+export function setTeamGroup(config, id, groupId) {
+  if (groupId && config.teams.some((t) => t.id !== id && t.groupId === groupId)) return config;
+  return setTeam(config, id, { groupId: groupId || null });
+}
+
 export function setTeam(config, id, patch) {
   return edit(config, (c) => {
     const team = c.teams.find((t) => t.id === id);

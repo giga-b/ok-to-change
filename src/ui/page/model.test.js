@@ -214,3 +214,14 @@ test('the look picker: teams get every icon and always a color; details get no l
   assert.equal(m.lookIcons('detail').length, m.ICONS.length - 1);
   assert.deepEqual([m.lookNone('team'), m.lookNone('detail')], [false, true]);
 });
+
+test('teams: an existing team gets a group, keeps its name, and never takes a group another team has', () => {
+  const c = config();
+  const [a, b] = c.teams;
+  const free = m.setTeamGroup(c, a.id, 'g9');
+  assert.deepEqual([free.teams[0].groupId, free.teams[0].name, c.teams[0].groupId], ['g9', a.name, a.groupId]);
+  assert.equal(m.setTeamGroup(c, a.id, b.groupId), c, 'a group another team has is refused');
+  assert.equal(m.setTeamGroup(c, a.id, a.groupId).teams[0].groupId, a.groupId, 'its own group is fine');
+  assert.equal(m.setTeamGroup(c, a.id, null).teams[0].groupId, null);
+  assert.equal(m.setTeamGroup(c, a.id, '').teams[0].groupId, null);
+});

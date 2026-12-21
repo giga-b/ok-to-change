@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Heading, Icon, Inline, Select, Stack, TextArea, Textfield, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
-import { ActionButton, ErrorNote, Panel, PanelBody, TeamTile } from '../shared/ui.jsx';
+import { ActionButton, ErrorNote, Panel, PanelBody, TeamTile, WarningNote } from '../shared/ui.jsx';
 import { Menu } from '../shared/Menu.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
@@ -26,6 +26,18 @@ const askerTeam = () => ({ id: m.ASKER, name: t('page.rules.asker'), icon: ASKER
 const find = (config, id) => (id === m.BLOCKERS ? blockersTeam() : id === m.ASKER ? askerTeam() : m.teamOf(config.teams, id) || { id, name: id, icon: 'user', color: 'gray' });
 const opt = (value, label) => ({ value, label });
 
+/** The Jira group search, for adding a team and for giving a team its group. choices = groups no team has yet. */
+function GroupMenu({ label, isOpen, onOpen, choices, query, onQuery, onPick }) {
+  return (
+    <Menu
+      label={label} isOpen={isOpen} onOpen={onOpen} empty={t('page.rules.teams.groupNone')}
+      items={choices.map((g) => ({ id: g.groupId, name: g.name }))}
+      top={<Textfield isCompact placeholder={t('page.rules.teams.groupSearch')} defaultValue={query} onChange={(e) => onQuery(e.target.value)} />}
+      onPick={onPick}
+    />
+  );
+}
+
 export default function Rules({ goTo }) {
   const [state, setState] = useState(null); // { config, canEdit, busyTeams }
   const [error, setError] = useState(null);
@@ -33,9 +45,11 @@ export default function Rules({ goTo }) {
   const [open, setOpen] = useState({ check: true, teams: false, message: false, buttons: false, samples: false });
   const [pick, setPick] = useState(null); // team id being styled
   const [removing, setRemoving] = useState(null); // team id waiting for a decision
-  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [groupsFor, setGroupsFor] = useState(null); // whose group search is open: 'add' or a team id
   const [query, setQuery] = useState('');
   const [groups, setGroups] = useState([]);
+  const [groupNames, setGroupNames] = useState({}); // groupId -> name, for groups picked on this page
+  const groupsOpen = groupsFor !== null;
   const [rev, setRev] = useState(0); // bumps when the config is replaced from the server
   const [words, setWords] = useState(0); // bumps when a word is added, so the box shows it
 
@@ -122,6 +136,28 @@ export default function Rules({ goTo }) {
   const teamBlock = removing ? m.removeBlock(config, busyTeams, removing) : null;
   const removingTeam = removing ? m.teamOf(config.teams, removing) : null;
   const picked = pick ? m.teamOf(config.teams, pick) : null;
+
+  const groupMenu = (key, label, onPick) => (
+    <GroupMenu
+      label={label} isOpen={groupsFor === key} onOpen={(isOpen) => setGroupsFor(isOpen ? key : null)} choices={m.groupChoices(config, groups)}
+      query={query} onQuery={setQuery}
+      onPick={(groupId) => { setGroupNames((n) => ({ ...n, [groupId]: groups.find((g) => g.groupId === groupId)?.name })); onPick(groupId); }}
+    />
+  );
+  // Jira only names a group when we search for it, so a group linked earlier may show without its name.
+  const groupName = (groupId) => groupNames[groupId] ?? groups.find((g) => g.groupId === groupId)?.name;
+  const groupRow = (team) => (
+    <Stack space="space.100">
+      <Text size="small" weight="bold">{t('page.rules.teams.group.title')}</Text>
+      {team.groupId
+        ? <Text>{groupName(team.groupId) ?? t('page.rules.teams.group.some')}</Text>
+        : <WarningNote>{t('page.rules.teams.group.none')}</WarningNote>}
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        {groupMenu(team.id, t(team.groupId ? 'page.rules.teams.group.change' : 'page.rules.teams.group.pick'), (groupId) => update((c) => m.setTeamGroup(c, team.id, groupId)))}
+        {team.groupId ? <ActionButton kind="plain" onPress={() => update((c) => m.setTeamGroup(c, team.id, null))}>{t('page.rules.teams.group.remove')}</ActionButton> : null}
+      </Inline>
+    </Stack>
+  );
 
   const tryRemoveTeam = (id) => {
     setPick(null);
@@ -217,7 +253,7 @@ export default function Rules({ goTo }) {
           {!ro ? (
             <Inline space="space.100" alignBlock="center">
               {config.fields.length ? <ActionButton kind="add" onPress={() => update((c) => m.addRule(c))}>{t('page.rules.check.addRule')}</ActionButton> : <Text color="color.text.subtle">{t('page.rules.check.noFields')}</Text>}
-              <ActionButton kind="quiet" onPress={() => { setOpen((o) => ({ ...o, teams: true })); setGroupsOpen(true); }}>{t('page.rules.check.moreTeams')}</ActionButton>
+              <ActionButton kind="quiet" onPress={() => { setOpen((o) => ({ ...o, teams: true })); setGroupsFor('add'); }}>{t('page.rules.check.moreTeams')}</ActionButton>
             </Inline>
           ) : null}
           <Text size="small" color="color.text.subtle">{t('page.rules.check.default')}</Text>
@@ -235,20 +271,14 @@ export default function Rules({ goTo }) {
                 key={team.id} picture={<TeamTile team={team} size={24} />} name={team.name} on={pick === team.id}
                 onPress={ro ? undefined : () => setPick(pick === team.id ? null : team.id)}
                 onRemove={ro ? undefined : () => tryRemoveTeam(team.id)} removeLabel={t('page.rules.teams.remove', { name: team.name })}
+                flag={team.groupId ? undefined : t('page.rules.teams.group.flag', { name: team.name })}
               />
             ))}
-            {ro ? null : (
-              <Menu
-                label={t('page.rules.teams.addGroup')} isOpen={groupsOpen} onOpen={setGroupsOpen} empty={t('page.rules.teams.groupNone')}
-                items={m.groupChoices(config, groups).map((g) => ({ id: g.groupId, name: g.name }))}
-                top={<Textfield isCompact placeholder={t('page.rules.teams.groupSearch')} defaultValue={query} onChange={(e) => setQuery(e.target.value)} />}
-                onPick={(groupId) => {
-                  const id = `team-${Date.now().toString(36)}`;
-                  update((c) => m.addTeam(c, { id, groupId, name: groups.find((g) => g.groupId === groupId).name }));
-                  setPick(id);
-                }}
-              />
-            )}
+            {ro ? null : groupMenu('add', t('page.rules.teams.addGroup'), (groupId) => {
+              const id = `team-${Date.now().toString(36)}`;
+              update((c) => m.addTeam(c, { id, groupId, name: groups.find((g) => g.groupId === groupId).name }));
+              setPick(id);
+            })}
           </Inline>
           {/* Emails go out when a change is asked, so a group picked later reaches only new changes. */}
           {ro ? null : <Text size="small" color="color.text.subtle">{t('page.rules.teams.groupLater')}</Text>}
@@ -267,7 +297,7 @@ export default function Rules({ goTo }) {
               </Stack>
             </PanelBody></Panel>
           ) : null}
-          {picked ? <LookPicker item={picked} kind="team" onChange={(patch) => update((c) => m.setTeam(c, picked.id, patch))} onClose={() => setPick(null)} /> : null}
+          {picked ? <LookPicker item={picked} kind="team" top={groupRow(picked)} onChange={(patch) => update((c) => m.setTeam(c, picked.id, patch))} onClose={() => setPick(null)} /> : null}
         </Stack>
       </Fold>
 

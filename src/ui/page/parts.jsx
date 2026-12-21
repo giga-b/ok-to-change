@@ -1,6 +1,6 @@
 // Small layout pieces for the page: aligned columns, gray header row, fold-out card.
 import React from 'react';
-import { Box, Inline, Pressable, Stack, xcss } from '@forge/react';
+import { Box, Icon, Inline, Pressable, Stack, xcss } from '@forge/react';
 import { CloseButton, TitleRow } from '../shared/ui.jsx';
 import { Text } from '../shared/Text.jsx';
 
@@ -67,9 +67,14 @@ const chip = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWid
 const chipOn = xcss({ borderColor: 'color.border.selected', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 const chipPress = xcss({ borderRadius: 'radius.small' });
 
-/** A picture and a name in a thin box. onPress opens it, onRemove adds the x. */
-export function Chip({ picture, name, on, onPress, onRemove, removeLabel }) {
-  const body = <Inline space="space.100" alignBlock="center">{picture}<Text>{name}</Text></Inline>;
+/** A picture and a name in a thin box. onPress opens it, onRemove adds the x. flag adds a small warning icon; it is the icon's label. */
+export function Chip({ picture, name, on, onPress, onRemove, removeLabel, flag }) {
+  const body = (
+    <Inline space="space.100" alignBlock="center">
+      {picture}<Text>{name}</Text>
+      {flag ? <Icon glyph="warning" label={flag} size="small" color="color.icon.warning" /> : null}
+    </Inline>
+  );
   return (
     <Box xcss={on ? chipOn : chip} paddingBlock="space.050" paddingInline="space.075" backgroundColor={on ? 'color.background.selected' : 'elevation.surface'}>
       <Inline space="space.050" alignBlock="center">

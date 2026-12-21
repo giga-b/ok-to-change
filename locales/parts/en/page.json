@@ -109,7 +109,16 @@
         "groupSearch": "Search Jira groups",
         "groupNone": "No groups found.",
         "groupPick": "Pick a group to add",
-        "groupLater": "Picking a group now only affects new changes. Changes already waiting do not get a new email.",
+        "groupLater": "A group picked now only reaches new changes. Changes already waiting do not get a new email.",
+        "group": {
+          "title": "Jira group",
+          "none": "No group yet, so nobody gets an email",
+          "some": "Linked to a Jira group",
+          "pick": "Pick a group",
+          "change": "Change group",
+          "remove": "Remove group",
+          "flag": "{name} has no Jira group"
+        },
         "busy": "A change on {ticket} is waiting for {name}. Finish or cancel it first.",
         "removeYes": "Remove team",
         "keep": "Keep it",
