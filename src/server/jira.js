@@ -230,7 +230,7 @@ export function createJira({ request, typeId }) {
     notify(issueId, to, { subject, html, body }) {
       const users = to.accountId ? { users: [{ accountId: to.accountId }] } : { groupIds: to.groupIds };
       return send('app', route`/rest/api/3/issue/${issueId}/notify`, 'POST', {
-        subject, textBody: body, htmlBody: html, to: users, restrict: { permissions: [{ key: 'BROWSE_PROJECTS' }] },
+        subject, textBody: body, htmlBody: html, to: users, restrict: { permissions: [{ key: 'BROWSE' }] },
       });
     },
 

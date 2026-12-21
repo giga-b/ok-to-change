@@ -183,7 +183,12 @@ export function world() {
         for (const [field, to] of Object.entries(body.fields)) w.log.push({ issue: issue.id, field, to });
         return reply(204);
       }
-      if (rest === '/notify') { w.mails.push({ issue: issue.id, ...body }); return reply(204); }
+      if (rest === '/notify') {
+        // Jira takes only the old permission names here: BROWSE, not BROWSE_PROJECTS.
+        if ((body.restrict?.permissions ?? []).some((p) => p.key !== 'BROWSE')) return reply(400, { errorMessages: ['adhoc.notification.error.unknown.permission'] });
+        w.mails.push({ issue: issue.id, ...body });
+        return reply(204);
+      }
       if (rest === '/transitions' && method === 'GET') return reply(200, { transitions: [{ id: '5', to: { statusCategory: { key: 'done' } } }] });
       if (rest === '/transitions') { issue.status = 'done'; return reply(204); }
       if (rest.startsWith('/properties/')) {
