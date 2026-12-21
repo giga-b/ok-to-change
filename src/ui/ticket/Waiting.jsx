@@ -4,6 +4,7 @@ import { Box, Heading, Icon, Inline, Label, ProgressBar, Stack, TextArea, xcss }
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ChangeLine, ErrorNote, PanelBody, PersonChip, Rule, StatusTag, TeamTile } from '../shared/ui.jsx';
 import { names, t } from '../shared/text.js';
+import { ASKER } from '../../engine/engine.js';
 import { changedFields, fieldName, rowStatus, teamOf, waitingModel, whoRow } from './model.js';
 import { say } from './say.js';
 import { Links } from './Links.jsx';
@@ -24,13 +25,14 @@ function MyTurn({ id, view, declining, why, busy, onWhy, onDecline, onBack, onAn
             <TeamTile team={row.team} />
             <Stack>
               <Text weight="semibold">{say(row.label)}</Text>
-              <Text size="small" color="color.text.subtle">{t('ticket.waiting.teamOnly')}</Text>
+              <Text size="small" color="color.text.subtle">{t(id === ASKER ? 'ticket.waiting.askerOnly' : 'ticket.waiting.teamOnly')}</Text>
             </Stack>
           </Inline>
           {open ? null : (
             <Inline space="space.100">
               <ActionButton kind="yes" onPress={() => onAnswer(id, true)} isLoading={busy === `answer:${id}:yes`} isDisabled={!idle}>{buttons.yes || t('ticket.answer.yes')}</ActionButton>
-              <ActionButton kind="no" onPress={() => onDecline(id)} isDisabled={!idle}>{buttons.no || t('ticket.answer.no')}</ActionButton>
+              {/* The person asking stops their own change with Cancel, so no Decline here. */}
+              {id === ASKER ? null : <ActionButton kind="no" onPress={() => onDecline(id)} isDisabled={!idle}>{buttons.no || t('ticket.answer.no')}</ActionButton>}
             </Inline>
           )}
         </Inline>

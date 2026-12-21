@@ -30,7 +30,8 @@ export function buttonKey(view, draft) {
   if (draftProblem(view, draft)) return 'save';
   const ids = Object.keys(check(view.config.rules, view.values, draft, openBlockers(view).length > 0));
   if (!ids.length) return 'save';
-  return ids.every((id) => id === BLOCKERS) ? 'saveWhenUnblocked' : 'ask';
+  if (ids.every((id) => id === BLOCKERS)) return 'saveWhenUnblocked';
+  return ids.every((id) => id === BLOCKERS || id === ASKER) ? 'hold' : 'ask';
 }
 
 /** The small line under a field: what is allowed without asking. { key, params }. */

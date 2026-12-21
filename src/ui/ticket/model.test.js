@@ -41,6 +41,8 @@ test('button text follows the values', () => {
   const v = base();
   assert.equal(buttonKey(v, { ...v.values, guests: '29' }), 'save');
   assert.equal(buttonKey(v, { ...v.values, guests: '36' }), 'ask');
+  assert.equal(buttonKey(v, { ...v.values, room: 'Hall' }), 'ask');
+  assert.equal(buttonKey({ ...v, config: { ...v.config, rules: [] } }, { ...v.values, guests: '29' }), 'hold');
   assert.equal(buttonKey(v, v.values), 'save');
   assert.equal(buttonKey(v, { ...v.values, guests: 'x' }), 'save');
 });

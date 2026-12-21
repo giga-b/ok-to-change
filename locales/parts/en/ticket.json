@@ -26,14 +26,15 @@
       "preview": "What would happen?",
       "save": "Save",
       "ask": "Ask the teams",
-      "saveWhenUnblocked": "Save when unblocked"
+      "saveWhenUnblocked": "Save when unblocked",
+      "hold": "Hold for my OK"
     },
     "reason": {
       "changes": "{field} changes",
       "above": "{field} would be above {value}",
       "below": "{field} would be below {value}",
       "is": "{field} would be {value}",
-      "other": "No rule covers this change to {field}"
+      "other": "no rule covers this change to {field}"
     },
     "because": "Because {why}",
     "blockers": {
@@ -71,7 +72,8 @@
       "one": "One change at a time. Cancel this one to ask for something else.",
       "cancel": "Cancel this change",
       "mailFailed": "The email did not reach {teams}. Please tell them yourself.",
-      "ownChange": "You asked for this, so someone else on the team must confirm it."
+      "ownChange": "You asked for this, so someone else on the team must confirm it.",
+      "askerOnly": "No rule covers this change. Confirm it to save it, with your name on record."
     },
     "answer": {
       "yes": "Confirm",
