@@ -207,3 +207,10 @@ test('message: only known words, and Insert a word adds one at the end', () => {
   assert.equal(m.addWord({ message: 'Hi ' }, 'person').message, 'Hi {person}');
   assert.equal(m.hasErrors({ rules: [], message: 'Hi {name}' }), true);
 });
+
+test('the look picker: teams get every icon and always a color; details get no link icon and may have no color', () => {
+  assert.deepEqual(m.lookIcons('team'), m.ICONS);
+  assert.ok(m.ICONS.includes('link') && !m.lookIcons('detail').includes('link'));
+  assert.equal(m.lookIcons('detail').length, m.ICONS.length - 1);
+  assert.deepEqual([m.lookNone('team'), m.lookNone('detail')], [false, true]);
+});

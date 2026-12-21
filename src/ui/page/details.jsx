@@ -1,13 +1,13 @@
 // The details people can change on the ticket panel. Add one Jira already has, or make a new protected one.
 import React, { useState } from 'react';
-import { Box, Icon, Inline, Pressable, Spinner, Stack, Textfield, xcss } from '@forge/react';
+import { Box, Inline, Spinner, Stack, Textfield, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
-import { ActionButton, ErrorNote, FieldIcon, Panel, PanelBody, TeamTile } from '../shared/ui.jsx';
-import { glyph } from '../shared/icons.js';
+import { ActionButton, ErrorNote, FieldIcon, Panel, PanelBody } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
 import { Menu } from '../shared/Menu.jsx';
-import { Chip, Pick } from './parts.jsx';
+import { Chip } from './parts.jsx';
+import { LookPicker } from './look.jsx';
 import * as m from './model.js';
 
 const box = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
@@ -21,7 +21,7 @@ export default function Details({ config, ro, update }) {
   const [error, setError] = useState(null);
   const [note, setNote] = useState('');
   const [query, setQuery] = useState('');
-  const [pick, setPick] = useState(null); // detail whose icon is being chosen
+  const [pick, setPick] = useState(null); // detail whose look is being chosen
   const [removing, setRemoving] = useState(null); // detail waiting for "remove its rules too?"
 
   const toggle = async () => {
@@ -78,39 +78,7 @@ export default function Details({ config, ro, update }) {
           </Stack>
         </PanelBody></Panel>
       ) : null}
-      {picked && !ro ? (
-        <Box xcss={box} padding="space.200">
-          <Stack space="space.150">
-            <Text weight="bold">{t('page.rules.details.look', { name: picked.name })}</Text>
-            <Text size="small" weight="bold">{t('page.rules.teams.color')}</Text>
-            <Inline space="space.050" shouldWrap>
-              <Pick on={!m.COLORS.includes(picked.color)}>
-                <Pressable onClick={() => update((c) => m.setField(c, picked.id, { color: null }))} padding="space.075" backgroundColor="color.background.neutral.subtle">
-                  <Icon glyph={glyph(picked.icon)} label={t('page.rules.details.noColor')} />
-                </Pressable>
-              </Pick>
-              {m.COLORS.map((color) => (
-                <Pick key={color} on={picked.color === color}>
-                  <Pressable onClick={() => update((c) => m.setField(c, picked.id, { color }))} padding="space.050" backgroundColor="color.background.neutral.subtle">
-                    <TeamTile team={{ ...picked, color }} label={t(`page.rules.teams.colors.${color}`)} />
-                  </Pressable>
-                </Pick>
-              ))}
-            </Inline>
-            <Text size="small" weight="bold">{t('page.rules.details.iconLabel')}</Text>
-            <Inline space="space.050" shouldWrap>
-              {m.ICONS.filter((icon) => icon !== 'link').map((icon) => (
-                <Pick key={icon} on={picked.icon === icon}>
-                  <Pressable onClick={() => update((c) => m.setField(c, picked.id, { icon }))} padding="space.075" backgroundColor="color.background.neutral.subtle">
-                    <Icon glyph={glyph(icon)} label={t(`page.rules.teams.icons.${icon}`)} />
-                  </Pressable>
-                </Pick>
-              ))}
-            </Inline>
-            <Inline><ActionButton kind="plain" onPress={() => setPick(null)}>{t('page.rules.teams.closeEdit')}</ActionButton></Inline>
-          </Stack>
-        </Box>
-      ) : null}
+      {picked && !ro ? <LookPicker item={picked} kind="detail" onChange={(patch) => update((c) => m.setField(c, picked.id, patch))} onClose={() => setPick(null)} /> : null}
       {open && !ro ? (
         <Box xcss={box} padding="space.200">
           <Stack space="space.150">

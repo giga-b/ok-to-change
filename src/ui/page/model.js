@@ -6,6 +6,11 @@ export { OPS, BLOCKERS, ASKER };
 
 export { COLORS, ICON_NAMES as ICONS };
 
+/** Icons in the look picker. A detail never gets 'link': Forge's checker reads icon: 'link' as a web address. */
+export const lookIcons = (kind) => (kind === 'detail' ? ICON_NAMES.filter((icon) => icon !== 'link') : ICON_NAMES);
+/** Only a detail may have no color. A team always has one. */
+export const lookNone = (kind) => kind === 'detail';
+
 // Order of the tip cards. The ticket screen cannot be reached from the page.
 export const TIP_ORDER = ['overview', 'ticket', 'rules', 'history'];
 export const TIP_SKIP = ['ticket'];

@@ -104,8 +104,6 @@
         "title": "Teams",
         "hint": "Who can be asked. Click a team to change its icon or color.",
         "none": "None yet",
-        "icon": "Icon for {name}",
-        "color": "Color",
         "remove": "Remove {name}",
         "addGroup": "+ Add a Jira group",
         "groupSearch": "Search Jira groups",
@@ -215,10 +213,13 @@
         "usedOne": "Remove {name} and its rule?",
         "usedMany": "Remove {name} and its {count} rules?",
         "removeYes": "Remove",
-        "keep": "Keep it",
-        "look": "Look of {name}",
-        "iconLabel": "Icon",
-        "noColor": "No color"
+        "keep": "Keep it"
+      },
+      "look": {
+        "title": "Look of {name}",
+        "icon": "Icon",
+        "color": "Color",
+        "none": "No color"
       },
       "asker": "The person asking"
     },

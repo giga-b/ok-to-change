@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Heading, Icon, Inline, Pressable, Select, Stack, TextArea, Textfield, xcss } from '@forge/react';
+import { Box, Heading, Icon, Inline, Select, Stack, TextArea, Textfield, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote, Panel, PanelBody, TeamTile } from '../shared/ui.jsx';
 import { Menu } from '../shared/Menu.jsx';
@@ -8,7 +8,8 @@ import { run } from './api.js';
 import PageTip from './tip.jsx';
 import Details from './details.jsx';
 import { SampleTools } from './empty.jsx';
-import { Cell, Chip, Fold, HeaderRow, Page, Pick, Row, Table } from './parts.jsx';
+import { Cell, Chip, Fold, HeaderRow, Page, Row, Table } from './parts.jsx';
+import { LookPicker } from './look.jsx';
 import * as m from './model.js';
 
 const SAVE_DELAY = 900;
@@ -264,29 +265,7 @@ export default function Rules({ goTo }) {
               </Stack>
             </PanelBody></Panel>
           ) : null}
-          {picked ? (
-            <Box xcss={mailBox} padding="space.200">
-              <Stack space="space.150">
-                <Text weight="bold">{t('page.rules.teams.icon', { name: picked.name })}</Text>
-                <Inline space="space.050" shouldWrap>
-                  {m.ICONS.map((icon) => (
-                    <Pick key={icon} on={picked.icon === icon}>
-                      <Pressable onClick={() => update((c) => m.setTeam(c, picked.id, { icon }))} padding="space.050" backgroundColor="color.background.neutral.subtle"><TeamTile team={{ ...picked, icon }} label={t(`page.rules.teams.icons.${icon}`)} /></Pressable>
-                    </Pick>
-                  ))}
-                </Inline>
-                <Text weight="bold">{t('page.rules.teams.color')}</Text>
-                <Inline space="space.050" shouldWrap>
-                  {m.COLORS.map((color) => (
-                    <Pick key={color} on={picked.color === color}>
-                      <Pressable onClick={() => update((c) => m.setTeam(c, picked.id, { color }))} padding="space.050" backgroundColor="color.background.neutral.subtle"><TeamTile team={{ ...picked, color }} label={t(`page.rules.teams.colors.${color}`)} /></Pressable>
-                    </Pick>
-                  ))}
-                </Inline>
-                <Inline><ActionButton kind="plain" onPress={() => setPick(null)}>{t('page.rules.teams.closeEdit')}</ActionButton></Inline>
-              </Stack>
-            </Box>
-          ) : null}
+          {picked ? <LookPicker item={picked} kind="team" onChange={(patch) => update((c) => m.setTeam(c, picked.id, patch))} onClose={() => setPick(null)} /> : null}
         </Stack>
       </Fold>
 
