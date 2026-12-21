@@ -63,22 +63,35 @@ modules:
   rovo:agent:
     - key: okay-agent
       name: Ok to Change
-      description: Tells you what a change would need, and what is waiting. It never
-        changes a ticket.
+      description: Tells you what a change would need and what is waiting. Project
+        admins can also set up details, teams and rules by chat. It never changes a
+        ticket.
       icon: resource:icons;ok.svg
       prompt: resource:agent;agent-prompt.txt
       conversationStarters:
         - What would happen if Guests became 36?
         - What is waiting on this ticket?
+        - Show me the rules for this project
+        - Tell Catering when Guests go over 30
       actions:
         - what-if-change
         - whats-waiting
+        - get-setup
+        - add-rule
+        - change-rule
+        - remove-item
+        - add-team
+        - change-team
+        - add-detail
+        - change-detail
+        - change-message
   rovo:mcp:
     - key: okay-mcp
       name: Ok to Change
       tools:
         - what-if-change
         - whats-waiting
+        - get-setup
   action:
     - key: what-if-change
       name: What would happen
@@ -117,6 +130,278 @@ modules:
           required: false
           description: A ticket key such as EVT-12 or a project key such as EVT. Leave out
             to use what is on screen.
+    - key: get-setup
+      name: Show the setup
+      function: getSetup
+      actionVerb: GET
+      description: Shows how Ok to Change is set up in a project, the watched details,
+        the teams, every rule in plain words with its id and number, and the email
+        words. Use it before any change, to find the real names and ids. Changes
+        nothing.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+    - key: add-rule
+      name: Add a rule
+      function: addRule
+      actionVerb: CREATE
+      description: Adds one rule to a project. When the watched detail meets the
+        condition, the change waits until the named teams confirm. Only project
+        admins can do this.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        detail:
+          title: Watched detail
+          type: string
+          required: true
+          description: The name of a watched detail exactly as get-setup shows it, such
+            as Guests.
+        condition:
+          title: Condition
+          type: string
+          required: true
+          description: One of changes, above, below, is, or any other change.
+        value:
+          title: Value
+          type: string
+          required: false
+          description: The value for above, below or is, such as 30. Leave out for changes
+            and any other change.
+        teams:
+          title: Who must confirm
+          type: string
+          required: true
+          description: Team names exactly as get-setup shows them, split by commas. Can also
+            hold blocking tickets or the person asking. Use nobody to let the change
+            save right away.
+    - key: change-rule
+      name: Change a rule
+      function: changeRule
+      actionVerb: UPDATE
+      description: Changes one rule in a project. Only the parts given change. Only
+        project admins can do this.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        rule:
+          title: Rule
+          type: string
+          required: true
+          description: The rule id from get-setup, such as rule-4. Its number, such as 2,
+            also works.
+        detail:
+          title: New watched detail
+          type: string
+          required: false
+          description: A watched detail name to move the rule to.
+        condition:
+          title: New condition
+          type: string
+          required: false
+          description: One of changes, above, below, is, or any other change.
+        value:
+          title: New value
+          type: string
+          required: false
+          description: The new value for above, below or is.
+        teams:
+          title: Who must confirm
+          type: string
+          required: false
+          description: The full new list of team names, split by commas. It replaces the
+            old list.
+    - key: remove-item
+      name: Remove a rule, team or detail
+      function: removeItem
+      actionVerb: DELETE
+      description: Removes one rule, one team, or one watched detail from a project. A
+        removed team leaves every rule. A removed detail takes its rules with it.
+        Only project admins can do this.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        kind:
+          title: What to remove
+          type: string
+          required: true
+          description: One of rule, team or detail.
+        which:
+          title: Which one
+          type: string
+          required: true
+          description: The rule id or number, the team name, or the detail name, as
+            get-setup shows it.
+    - key: add-team
+      name: Add a team
+      function: addTeam
+      actionVerb: CREATE
+      description: Adds a team that rules can name. Its members come from a Jira group.
+        Only project admins can do this.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        name:
+          title: Team name
+          type: string
+          required: true
+          description: The team name people will see, such as Catering.
+        group:
+          title: Jira group
+          type: string
+          required: false
+          description: The exact name of the Jira group whose members confirm for this
+            team.
+        icon:
+          title: Icon
+          type: string
+          required: false
+          description: One icon name from the list get-setup gives, such as food.
+        color:
+          title: Color
+          type: string
+          required: false
+          description: One color name from the list get-setup gives, such as orange.
+    - key: change-team
+      name: Change a team
+      function: changeTeam
+      actionVerb: UPDATE
+      description: Renames a team, or changes its Jira group, icon or color. Only the
+        parts given change. Only project admins can do this.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        team:
+          title: Team
+          type: string
+          required: true
+          description: The team name as get-setup shows it.
+        newName:
+          title: New name
+          type: string
+          required: false
+          description: The new team name.
+        group:
+          title: Jira group
+          type: string
+          required: false
+          description: The exact name of the new Jira group.
+        icon:
+          title: Icon
+          type: string
+          required: false
+          description: One icon name from the list get-setup gives.
+        color:
+          title: Color
+          type: string
+          required: false
+          description: One color name from the list get-setup gives.
+    - key: add-detail
+      name: Watch a detail
+      function: addDetail
+      actionVerb: CREATE
+      description: Starts watching a ticket detail in a project, using a Jira field
+        with that name. Only project admins can do this.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        name:
+          title: Detail name
+          type: string
+          required: true
+          description: The Jira field name, such as Budget.
+        makeNew:
+          title: Make a new field
+          type: boolean
+          required: false
+          description: True only when the person asked for a new field because no Jira
+            field has that name.
+        icon:
+          title: Icon
+          type: string
+          required: false
+          description: One icon name from the list get-setup gives, such as cash.
+        color:
+          title: Color
+          type: string
+          required: false
+          description: One color name from the list get-setup gives.
+    - key: change-detail
+      name: Change a detail
+      function: changeDetail
+      actionVerb: UPDATE
+      description: Changes the icon or color of a watched detail. Only project admins
+        can do this.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        detail:
+          title: Watched detail
+          type: string
+          required: true
+          description: The detail name as get-setup shows it.
+        icon:
+          title: Icon
+          type: string
+          required: false
+          description: One icon name from the list get-setup gives.
+        color:
+          title: Color
+          type: string
+          required: false
+          description: One color name from the list get-setup gives, or none.
+    - key: change-message
+      name: Change the email words
+      function: changeMessage
+      actionVerb: UPDATE
+      description: Changes the first line of the email teams get, and the words on its
+        two buttons. Only project admins can do this.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        message:
+          title: First line
+          type: string
+          required: false
+          description: The new first line. It can use {person}, {field}, {old}, {new} and
+            {ticket}.
+        yesButton:
+          title: Yes button
+          type: string
+          required: false
+          description: The words on the button that confirms.
+        noButton:
+          title: No button
+          type: string
+          required: false
+          description: The words on the button that declines.
   function:
     - key: resolver
       handler: index.resolver
@@ -130,6 +415,24 @@ modules:
       handler: index.whatIf
     - key: whatsWaiting
       handler: index.whatsWaiting
+    - key: getSetup
+      handler: index.getSetup
+    - key: addRule
+      handler: index.addRule
+    - key: changeRule
+      handler: index.changeRule
+    - key: addTeam
+      handler: index.addTeam
+    - key: changeTeam
+      handler: index.changeTeam
+    - key: addDetail
+      handler: index.addDetail
+    - key: changeDetail
+      handler: index.changeDetail
+    - key: removeItem
+      handler: index.removeItem
+    - key: changeMessage
+      handler: index.changeMessage
 resources:
   - key: ticket
     path: src/ui/ticket.jsx
@@ -167,11 +470,12 @@ app:
       required: false
   rovo:
     tag: oktochg
-    description: Check what a Jira change would need, and see what is waiting to be
-      confirmed.
+    description: Check what a Jira change would need, see what is waiting to be
+      confirmed, and set up the rules by chat.
     keywords:
       - approval
       - change
       - confirm
       - waiting
+      - rules
   id: ari:cloud:ecosystem::app/2d05e321-340d-43d1-a169-10a1584f072a

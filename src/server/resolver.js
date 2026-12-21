@@ -6,6 +6,7 @@ import { createChanges } from './changes.js';
 import { createDone } from './done.js';
 import { AppError, createJira, fail } from './jira.js';
 import { findLinks, forgeApi } from './links.js';
+import { answerSetup, createRovoSetup } from './rovo-setup.js';
 import { createSample } from './sample.js';
 import { moduleId, syncScreen } from './screen.js';
 import { createSetup } from './setup.js';
@@ -121,6 +122,8 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
       return { ...view, isBlocked };
     },
     getOverview: async ({ accountId, projectKey }) => changes.getOverview({ accountId, projectId: (await jira.getProject(projectKey)).id, act: false }),
+    // For Rovo: reads and changes a project's setup. Changes go through setup.saveRules, like the Rules page.
+    rovoSetup: createRovoSetup({ setup, jira, changes, newId }),
   };
 }
 
@@ -169,3 +172,4 @@ export const ticketChanged = async (event) => (await live()).ticketChanged(event
 export const checkDone = async (args) => (await live()).checkDone(args);
 export const getTicketView = async (question) => (await live()).getTicketView(question);
 export const getOverview = async (question) => (await live()).getOverview(question);
+export const runSetup = async (name, payload, context) => answerSetup((await live()).rovoSetup, name, payload, context);

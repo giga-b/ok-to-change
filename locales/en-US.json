@@ -356,7 +356,97 @@
       "more": "{count} more are not listed. Open the Overview page in Ok to Change to see them.",
       "next": "To answer, open the Ok to Change panel on the ticket."
     },
-    "asker": "the person asking"
+    "asker": "the person asking",
+    "setup": {
+      "more": "and {count} more",
+      "noColor": "no color",
+      "hiddenTicket": "a ticket you cannot see",
+      "what": {
+        "detail": "watched detail",
+        "team": "team",
+        "rule": "rule",
+        "condition": "condition",
+        "icon": "icon",
+        "color": "color",
+        "kind": "thing to remove",
+        "field": "Jira field",
+        "teamName": "team name",
+        "detailName": "detail name"
+      },
+      "op": {
+        "changes": "changes",
+        "above": "above",
+        "below": "below",
+        "is": "is",
+        "other": "any other change"
+      },
+      "rule": {
+        "line": "Rule {number}: {text}",
+        "waits": "when {when}, the change waits for {who}.",
+        "nobody": "when {when}, nobody is named, so this rule does nothing yet.",
+        "otherWaits": "any other change to {field} waits for {who}.",
+        "otherFree": "any other change to {field} saves right away."
+      },
+      "team": {
+        "hasGroup": "Its members come from a Jira group.",
+        "noGroup": "It has no Jira group yet, so nobody can confirm for {name}. Name a Jira group to fix that."
+      },
+      "warn": {
+        "covered": "Note: Rule {number} already covers this."
+      },
+      "read": {
+        "summary": "In {project}, the watched details are {details}. The teams are {teams}. There are {count} rules.",
+        "none": "none yet",
+        "canEdit": "You can change these.",
+        "readOnly": "Only a project admin can change these."
+      },
+      "saved": {
+        "ruleAdded": "Saved in {project}. {rule}",
+        "ruleChanged": "Saved in {project}. Now {rule}",
+        "ruleRemoved": "Saved in {project}. This rule is gone: {rule} Rules left: {count}.",
+        "teamAdded": "Saved in {project}. Team {name} is added, with icon {icon} and color {color}. {group}",
+        "teamChanged": "Saved in {project}. Team {name} now has icon {icon} and color {color}. {group}",
+        "teamRemoved": "Saved in {project}. Team {name} is gone.",
+        "detailAdded": "Saved in {project}. {name} is now watched, with icon {icon} and {color}. {rules}",
+        "detailChanged": "Saved in {project}. {name} now has icon {icon} and {color}.",
+        "detailRemoved": "Saved in {project}. {name} is no longer watched.",
+        "message": "Saved in {project}. The email now opens with: \"{message}\" The buttons say {yes} and {no}.",
+        "lost": "I saved the change, but could not read it back in {project}. Open Rules in Ok to Change to check it.",
+        "outOfOne": "It was taken out of 1 rule.",
+        "outOfMany": "It was taken out of {count} rules.",
+        "rulesGoneOne": "Its 1 rule was removed too.",
+        "rulesGoneMany": "Its {count} rules were removed too."
+      },
+      "error": {
+        "missing": "I need the {what}. Nothing was changed.",
+        "noChoices": "There is no {what} in {project} yet. Nothing was changed.",
+        "unknown": "There is no {what} called \"{name}\" in {project}. Choices: {choices}. Nothing was changed.",
+        "ambiguous": "\"{name}\" could be more than one {what} in {project}: {choices}. Say which one. Nothing was changed.",
+        "badChoice": "\"{name}\" is not a {what} Ok to Change knows. Choices: {choices}. Nothing was changed.",
+        "needTeams": "Say which teams must confirm, such as Catering. Say nobody to let the change save right away. Nothing was changed.",
+        "badProject": "I need a project key such as EVT. Open a ticket or the project, or tell me the key.",
+        "noProject": "I cannot find the project {project}, or you cannot see it.",
+        "noPermission": "You do not have access to the project {project}.",
+        "notAdmin": "Only a project admin can change the rules in {project}. Nothing was changed. You can still ask me what the rules are.",
+        "conflict": "Someone else saved the rules in {project} just now. Nothing was changed. Ask me again to try once more.",
+        "busy": "{name} is used by a change waiting on {ticket}. Finish or cancel that change first. Nothing was changed.",
+        "number": "A rule about going above or below needs a number for {field}, such as 30. Nothing was changed.",
+        "empty": "That rule needs a value for {field}. Nothing was changed.",
+        "emptyName": "A name is needed. Nothing was changed.",
+        "same": "{project} already has that rule. {rule} Nothing was changed.",
+        "invalid": "That does not fit the rules in {project}. Nothing was changed.",
+        "nothing": "That is already how {project} is set up. Nothing was changed.",
+        "teamExists": "{project} already has a team called {name}. Nothing was changed.",
+        "detailExists": "{name} is already watched in {project}. Nothing was changed.",
+        "noGroup": "I cannot find a Jira group called \"{name}\". Nothing was changed.",
+        "unknownGroup": "There is no Jira group called exactly \"{name}\". Groups that match: {choices}. Nothing was changed.",
+        "groupUsed": "That Jira group already belongs to team {team}. Nothing was changed.",
+        "noField": "There is no Jira field called \"{name}\" that Ok to Change can watch. Fields you can pick: {choices}. Or ask me to make a new detail called {name}. Nothing was changed.",
+        "unknownWords": "The email can only fill in {words}. {bad} cannot be filled in. Nothing was changed.",
+        "failed": "Something went wrong, so I could not finish. Open Rules in Ok to Change to see what is saved."
+      },
+      "color": "color {color}"
+    }
   },
   "server": {
     "message": "{person} wants to change {field} from {old} to {new} on {ticket}.",

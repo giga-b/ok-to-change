@@ -20,7 +20,7 @@ export function say(path, params = {}) {
   return text.replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? ''));
 }
 
-const list = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${say('and')} ${items.at(-1)}`);
+export const list = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${say('and')} ${items.at(-1)}`);
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
 const text = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
@@ -44,7 +44,7 @@ async function read(call, target) {
   }
 }
 
-const accountOf = (context) => context?.principal?.accountId ?? context?.accountId ?? null;
+export const accountOf = (context) => context?.principal?.accountId ?? context?.accountId ?? null;
 
 const fieldName = (view, id) => view.config.fields.find((f) => f.id === id)?.name ?? id;
 const teamName = (view, id) => (id === 'asker' ? say('asker') : view.config.teams.find((t) => t.id === id)?.name ?? id);
