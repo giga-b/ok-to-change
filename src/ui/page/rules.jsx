@@ -250,6 +250,8 @@ export default function Rules({ goTo }) {
               />
             )}
           </Inline>
+          {/* Emails go out when a change is asked, so a group picked later reaches only new changes. */}
+          {ro ? null : <Text size="small" color="color.text.subtle">{t('page.rules.teams.groupLater')}</Text>}
           {removingTeam ? (
             <Panel tone={teamBlock === 'busy' ? 'wait' : 'bad'}><PanelBody>
               <Stack space="space.100">

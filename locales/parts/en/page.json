@@ -109,6 +109,7 @@
         "groupSearch": "Search Jira groups",
         "groupNone": "No groups found.",
         "groupPick": "Pick a group to add",
+        "groupLater": "Picking a group now only affects new changes. Changes already waiting do not get a new email.",
         "busy": "A change on {ticket} is waiting for {name}. Finish or cancel it first.",
         "removeYes": "Remove team",
         "keep": "Keep it",
