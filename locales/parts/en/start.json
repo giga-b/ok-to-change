@@ -20,10 +20,10 @@
       "rules": "{count} rules"
     },
     "paths": {
-      "title": "How to start",
-      "ai": { "title": "Set it up with AI" },
-      "walk": { "title": "Walk me through it" },
-      "demo": { "title": "Try it with sample data", "text": "A demo project. Your real projects stay untouched." }
+      "title": "How do you want to start?",
+      "ai": { "title": "Set it up with AI", "text": "Rovo asks. You answer." },
+      "walk": { "title": "Walk me through it", "text": "Five quick steps." },
+      "demo": { "title": "Try it with sample data", "text": "Real projects stay untouched." }
     },
     "steps": {
       "project": { "label": "Pick a project", "title": "Pick a project" },
@@ -49,7 +49,7 @@
       "ruleMissing": "Pick a detail, a condition and a team.",
       "needDetails": "Choose a detail and add a team first.",
       "try": "Open a ticket in {project} and change a watched detail. The Ok to Change panel holds the new value and asks the right team.",
-      "tryDemo": "Rather play first? Try it with sample data",
+      "tryDemoAsk": "Rather play first?",
       "ops": {
         "changes": "changes",
         "above": "goes over",
@@ -79,10 +79,8 @@
       "fill": "Change this to fit, then send",
       "example": "Set up {project} with the Event booking template. Teams: Catering (catering-team), Rooms (rooms-team). Rule: Guests above 30 needs Catering.",
       "send": "Send to Rovo",
-      "working": "Rovo is setting up {project}",
-      "workingHint": "The list fills in as it goes.",
+      "asked": "Rovo is open on the right. This list updates as it saves.",
       "openRovo": "Open Rovo",
-      "updates": "Updates as Rovo works",
       "noRovo": "Rovo is not turned on for this site. Walk me through it does the same setup by hand.",
       "prompt": "Set up Ok to Change for project {project}"
     },

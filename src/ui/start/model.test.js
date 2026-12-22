@@ -26,8 +26,7 @@ test('walk: the first step not done opens; done ones fold to a line; a picked pr
   assert.equal(firstOpen({ project: true, details: true, teams: true, rules: true, try: true }), 4);
   assert.deepEqual(walkRows({ details: true }, 2, true).map((r) => r.state), ['done', 'done', 'open', 'todo', 'todo']);
   assert.deepEqual(walkRows({}, 0, true).map((r) => r.state), ['open', 'todo', 'todo', 'todo', 'todo']);
-  assert.deepEqual(checklistRows({ project: true }, true).map((r) => r.state), ['done', 'working', 'todo', 'todo', 'todo']);
-  assert.deepEqual(checklistRows({ project: true }, false).map((r) => r.state), ['done', 'todo', 'todo', 'todo', 'todo']);
+  assert.deepEqual(checklistRows({ project: true, teams: true }).map((r) => r.state), ['done', 'todo', 'done', 'todo', 'todo']);
 });
 
 test('details: exactly the picked ones, each new one with its standard rule; teams and rules refuse what is missing or taken', () => {

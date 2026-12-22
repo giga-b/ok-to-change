@@ -1,5 +1,5 @@
 // Get started: Jira's Get started page for the app, also listed under Apps in the Jira settings sidebar (okay-admin).
-// The name and tagline, how far the picked project is, and three ways to start: with Rovo, step by step, or on a
+// The mark and tagline, how far the picked project is, and three ways to start: with Rovo, step by step, or on a
 // demo project with sample tickets. It has no project on screen, so it lists the projects the person can see.
 import React, { useCallback, useEffect, useState } from 'react';
 import ForgeReconciler, { Box, Inline, Stack, xcss } from '@forge/react';
@@ -9,7 +9,7 @@ import { ErrorNote } from './shared/ui.jsx';
 import { addStrings, t } from './shared/text.js';
 import { call } from './shared/call.js';
 import { useProgress } from './shared/Steps.jsx';
-import { firstPick, pickable } from './shared/steps.js';
+import { POLL_AFTER_ASK_MS, firstPick, pickable } from './shared/steps.js';
 import { run } from './page/api.js';
 import { AGENT, PAGE_MODULE, WALK, doneCount, doneLine, stepsDone } from './start/model.js';
 import { Checklist, DoneView, Foot, Header, Strip, Ways } from './start/parts.jsx';
@@ -50,7 +50,7 @@ function App() {
   const [picked, setPicked] = useState(null);
   const [hasRovo, setHasRovo] = useState(false);
   const [path, setPath] = useState(null);
-  const [asked, setAsked] = useState(false);
+  const [asked, setAsked] = useState(0);
   const [finished, setFinished] = useState(false);
   const [again, setAgain] = useState(false);
 
@@ -69,16 +69,22 @@ function App() {
   const [setup, reloadSetup, setSetup] = useSetupOf(key);
   // Rovo saved something: read the setup again, so the checklist shows what it made.
   useEffect(() => { if (server) reloadSetup(); }, [JSON.stringify(server)]);
+  // The "Rovo is open" note goes when the list stops reading again, as Rovo may have stopped long before.
+  useEffect(() => {
+    if (!asked) return undefined;
+    const timer = setTimeout(() => setAsked(0), POLL_AFTER_ASK_MS);
+    return () => clearTimeout(timer);
+  }, [asked]);
 
   const done = stepsDone(setup?.config, server);
   const allDone = doneCount(done) === WALK.length;
   const ask = (prompt) => {
     rovo.open({ ...AGENT, prompt });
     keepReading();
-    setAsked(true);
+    setAsked(Date.now());
   };
-  const pick = (o) => { setPicked(o); setAsked(false); setFinished(false); };
-  const choose = (p) => { setPath(p); setFinished(false); };
+  const pick = (o) => { setPicked(o); setAsked(0); setFinished(false); };
+  const choose = (p) => { setPath(p); setFinished(false); setAsked(0); };
   const counts = (n) => (n === 1 ? t('start.count.ruleOne') : t('start.count.rules', { count: n }));
   const lines = Object.fromEntries(WALK.map((k) => [k, doneLine(k, setup?.config, chosen, counts)]));
 
@@ -103,14 +109,14 @@ function App() {
     <Box xcss={PAGE}>
       <Stack space="space.300">
         <Header />
-        {key && path !== 'demo' && path !== 'ai' ? <Box xcss={NARROW}><Strip project={key} done={done} /></Box> : null}
+        {key ? <Box xcss={NARROW}><Strip project={key} done={done} /></Box> : null}
         {options.length ? null : <Text color="color.text.warning">{t('start.noProjects')}</Text>}
         <Ways chosen={path} onChoose={choose} />
         {path === 'ai' ? (
           <Inline space="space.300" alignBlock="start" shouldWrap>
-            <Box xcss={SIDE}><Checklist done={done} working={asked && !allDone} lines={lines} /></Box>
+            <Box xcss={SIDE}><Checklist done={done} lines={lines} /></Box>
             <Box xcss={MAIN}>
-              <WithAi project={chosen} options={options} onPick={pick} hasRovo={hasRovo} ask={ask} openRovo={() => rovo.open(AGENT)} working={asked && !allDone} />
+              <WithAi project={chosen} options={options} onPick={pick} hasRovo={hasRovo} ask={ask} openRovo={() => rovo.open(AGENT)} asked={Boolean(asked) && !allDone} />
             </Box>
           </Inline>
         ) : null}

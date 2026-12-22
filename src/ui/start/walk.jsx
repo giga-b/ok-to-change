@@ -1,7 +1,7 @@
 // "Walk me through it": the five steps in one column. The open step shows its form; done ones fold to one line with a
 // green check and Change; later ones wait. Each step saves through the same calls as the Rules page, by project key.
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, Heading, Inline, Label, SectionMessage, Select, Stack, Textfield } from '@forge/react';
+import { Box, Button, Heading, Inline, Label, SectionMessage, Select, Stack, Textfield } from '@forge/react';
 import { router } from '@forge/bridge';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote } from '../shared/ui.jsx';
@@ -178,9 +178,10 @@ export function Walk({ projectKey, project, options, onPick, setup, server, onSa
     return (
       <Stack space="space.150">
         <Text>{t('start.walk.try', { project: projectKey })}</Text>
-        <Inline space="space.100" shouldWrap>
-          <ActionButton kind="plain" onPress={() => router.navigate(`/browse/${projectKey}`)}>{t('start.open', { project: projectKey })}</ActionButton>
-          <ActionButton kind="quiet" onPress={onDemo}>{t('start.walk.tryDemo')}</ActionButton>
+        <Box><ActionButton kind="plain" onPress={() => router.navigate(`/browse/${projectKey}`)}>{t('start.open', { project: projectKey })}</ActionButton></Box>
+        <Inline space="space.050" alignBlock="center" shouldWrap>
+          <Text size="small" color="color.text.subtlest">{t('start.walk.tryDemoAsk')}</Text>
+          <Button appearance="subtle" spacing="compact" iconAfter="arrow-right" onClick={onDemo}>{t('start.paths.demo.title')}</Button>
         </Inline>
       </Stack>
     );
@@ -194,7 +195,7 @@ export function Walk({ projectKey, project, options, onPick, setup, server, onSa
             <Panel key={key} tone="open">
               <Stack space="space.200">
                 <Inline space="space.100" alignBlock="center">
-                  <StepMark state="open" />
+                  <StepMark state={done[key] || (key === 'project' && project) ? 'done' : 'open'} />
                   <Heading as="h3" size="small">{t(`start.steps.${key}.title`)}</Heading>
                 </Inline>
                 {ro && i > 0 && i < WALK.length - 1 ? <SectionMessage appearance="warning"><Text>{t('start.walk.readOnly', { project: projectKey })}</Text></SectionMessage> : null}

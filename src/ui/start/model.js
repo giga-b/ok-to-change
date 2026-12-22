@@ -46,10 +46,9 @@ export function walkRows(done, open, picked) {
   return WALK.map((key, i) => ({ key, i, state: i === open ? 'open' : done[key] || (key === 'project' && picked && open > 0) ? 'done' : 'todo' }));
 }
 
-/** How each row of the AI checklist looks: done, working (Rovo is on it) or todo. */
-export function checklistRows(done, working) {
-  const next = WALK.find((k) => !done[k]);
-  return WALK.map((key) => ({ key, state: done[key] ? 'done' : working && key === next ? 'working' : 'todo' }));
+/** How each row of the AI checklist looks: done or todo. No spinner: Rovo may be waiting for an answer, not working. */
+export function checklistRows(done) {
+  return WALK.map((key) => ({ key, state: done[key] ? 'done' : 'todo' }));
 }
 
 /** The short line after a done step, such as "Guests, Due date". counts(n, kind) gives "2 rules". */

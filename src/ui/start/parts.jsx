@@ -1,13 +1,13 @@
 // The small pieces of the Get started page: the header, the progress strip, the three ways to start, the checklist,
 // and the All done view. Colors are design tokens only, so dark mode works.
 import React from 'react';
-import { Box, Heading, Icon, Image, Inline, Lozenge, ProgressBar, Pressable, Spinner, Stack, xcss } from '@forge/react';
+import { Box, Heading, Icon, Image, Inline, Lozenge, ProgressBar, Pressable, Stack, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { DONE_PROMPTS, WALK, checklistRows, doneCount } from './model.js';
 
-// The app's mark, the same as its icon. The name sits beside it as text, so it reads in light and dark mode.
+// The app's mark, the same as its icon. Jira shows the page title above it, so the mark needs no name beside it.
 const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#0B4F5C"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M50 16A34 34 0 1 1 50 84A34 34 0 1 1 50 16" stroke="#F5B83D" stroke-width="8"/><path d="M34.5 50L45 60.5L65.5 40" stroke="#FFFFFF" stroke-width="12"/></g></svg>`;
 const MARK_SRC = `data:image/svg+xml;utf8,${encodeURIComponent(MARK)}`;
 
@@ -15,12 +15,13 @@ const BOX = xcss({ borderRadius: 'radius.large', borderWidth: 'border.width', bo
 const OPEN = xcss({ borderRadius: 'radius.large', borderWidth: '2px', borderStyle: 'solid', borderColor: 'color.border.selected' });
 const DOT = xcss({ width: '16px', height: '16px', minWidth: '16px', borderRadius: 'radius.full', borderWidth: '2px', borderStyle: 'solid', borderColor: 'color.border.bold' });
 const DOT_NOW = xcss({ width: '16px', height: '16px', minWidth: '16px', borderRadius: 'radius.full', borderWidth: '2px', borderStyle: 'solid', borderColor: 'color.border.selected' });
+const LOGO = xcss({ width: '32px', height: '32px', minWidth: '32px' });
 const TILE = xcss({ borderRadius: 'radius.large', width: '40px', height: '40px' });
 const SMALL_TILE = xcss({ borderRadius: 'radius.medium' });
 export const GROW = xcss({ flexGrow: 1, minWidth: '0px' });
 const CARD = {
-  off: xcss({ borderRadius: 'radius.large', borderWidth: 'border.width', borderStyle: 'solid', borderColor: 'color.border', backgroundColor: 'elevation.surface.raised', width: '200px', minHeight: '112px', ':hover': { backgroundColor: 'elevation.surface.raised.hovered' } }),
-  on: xcss({ borderRadius: 'radius.large', borderWidth: '2px', borderStyle: 'solid', borderColor: 'color.border.selected', backgroundColor: 'color.background.selected', width: '200px', minHeight: '112px' }),
+  off: xcss({ borderRadius: 'radius.large', borderWidth: 'border.width', borderStyle: 'solid', borderColor: 'color.border', backgroundColor: 'elevation.surface.raised', width: '200px', ':hover': { backgroundColor: 'elevation.surface.raised.hovered' } }),
+  on: xcss({ borderRadius: 'radius.large', borderWidth: '2px', borderStyle: 'solid', borderColor: 'color.border.selected', backgroundColor: 'color.background.selected', width: '200px' }),
 };
 const CARDS = {
   ai: { glyph: 'premium', tile: 'color.background.discovery', icon: 'color.icon.discovery' },
@@ -33,23 +34,19 @@ export const Panel = ({ tone = 'plain', padding = 'space.200', children }) => (
   <Box xcss={tone === 'open' ? OPEN : BOX} backgroundColor="elevation.surface.raised" padding={padding}>{children}</Box>
 );
 
-/** A step's mark: a green check when done, a spinner while Rovo works on it, else a gray circle (blue for the open one). */
+/** A step's mark: a green check when done, else a gray circle (blue for the open one). */
 export function StepMark({ state }) {
   if (state === 'done') return <Icon glyph="check-circle" label={t('start.done.title')} size="small" color="color.icon.success" />;
-  if (state === 'working') return <Spinner size="small" label={t('start.ai.updates')} />;
   return <Box xcss={state === 'open' ? DOT_NOW : DOT} />;
 }
 
-/** The mark, the name and the tagline. */
+/** One left-aligned row: the mark and the tagline. Jira's own heading above it already names the app. */
 export function Header() {
   return (
-    <Stack space="space.150">
-      <Inline space="space.150" alignBlock="center">
-        <Image src={MARK_SRC} alt="" width={36} height={36} />
-        <Heading as="h1" size="large">{t('start.name')}</Heading>
-      </Inline>
-      <Text color="color.text.subtle">{t('start.tagline')}</Text>
-    </Stack>
+    <Inline space="space.150" alignBlock="center">
+      <Box xcss={LOGO}><Image src={MARK_SRC} alt={t('start.name')} width={32} height={32} /></Box>
+      <Text weight="medium" color="color.text.subtle">{t('start.tagline')}</Text>
+    </Inline>
   );
 }
 
@@ -67,7 +64,7 @@ export function Strip({ project, done }) {
   );
 }
 
-/** One mini card: an icon on top, its title, and for the demo one line. */
+/** One mini card: an icon on top, its title and one line. */
 function Way({ path, chosen, onChoose }) {
   const on = chosen === path;
   const look = CARDS[path];
@@ -78,35 +75,35 @@ function Way({ path, chosen, onChoose }) {
           <Inline alignInline="center"><Icon glyph={look.glyph} label="" color={look.icon} /></Inline>
         </Box>
         <Text weight="bold" color={on ? 'color.text.selected' : undefined} align="center">{t(`start.paths.${path}.title`)}</Text>
-        {path === 'demo' ? <Text size="small" color="color.text.subtlest" align="center">{t('start.paths.demo.text')}</Text> : null}
+        <Text size="small" color="color.text.subtlest" align="center">{t(`start.paths.${path}.text`)}</Text>
       </Stack>
     </Pressable>
   );
 }
 
-/** The three ways to start. The chosen one is highlighted; the others stay, to switch. */
+/** The question and the three ways to start, all the same height. The chosen one is highlighted; the others stay, to switch. */
 export function Ways({ chosen, onChoose }) {
   return (
-    <Inline space="space.200" shouldWrap>
-      {['ai', 'walk', 'demo'].map((path) => <Way key={path} path={path} chosen={chosen} onChoose={onChoose} />)}
-    </Inline>
+    <Stack space="space.150">
+      <Heading as="h2" size="small">{t('start.paths.title')}</Heading>
+      <Inline space="space.200" alignBlock="stretch" shouldWrap>
+        {['ai', 'walk', 'demo'].map((path) => <Way key={path} path={path} chosen={chosen} onChoose={onChoose} />)}
+      </Inline>
+    </Stack>
   );
 }
 
 /** The AI way's checklist: the five steps, ticked as Rovo saves. lines: { [step]: short text } for the done ones. */
-export function Checklist({ done, working, lines }) {
+export function Checklist({ done, lines }) {
   const count = doneCount(done ?? {});
   const words = t('start.progressNone', { done: count });
   return (
     <Panel>
       <Stack space="space.150">
-        <Inline spread="space-between" alignBlock="center" shouldWrap>
-          <Text weight="bold">{words}</Text>
-          {working ? <Text size="small" color="color.text.subtlest">{t('start.ai.updates')}</Text> : null}
-        </Inline>
+        <Text weight="bold">{words}</Text>
         <ProgressBar value={count / WALK.length} appearance="success" ariaLabel={words} />
         <Stack space="space.100">
-          {checklistRows(done ?? {}, working).map(({ key, state }) => (
+          {checklistRows(done ?? {}).map(({ key, state }) => (
             <Inline key={key} space="space.100" alignBlock="start">
               <StepMark state={state} />
               <Stack space="space.0">
