@@ -189,3 +189,18 @@ test('a rule added while a change waits reads an untouched detail as it is on th
   await w.ok('cat', 'answer', { teamId: 'catering', yes: true });
   assert.equal(w.guests(), '40');
 });
+
+test('saveRules: "is not" and "is empty" are kept, "is empty" with a value is refused, old rules save unchanged', async () => {
+  const w = ready();
+  const before = rules();
+  const added = [
+    { id: 'n1', field: 'customfield_2', op: 'isnot', value: 'Hall A', needs: ['rooms'] },
+    { id: 'n2', field: 'customfield_1', op: 'above', value: '40', needs: ['catering'], join: 'or', more: [{ field: 'duedate', op: 'empty', value: '' }] },
+  ];
+  await page(w, 'adam', 'saveRules', { config: rules({ rules: [...before.rules, ...added] }) });
+  assert.deepEqual(w.config().rules, [...before.rules, ...added], 'old rules read back exactly, new ones too');
+  const bad = await page(w, 'adam', 'saveRules', { config: rules({ version: w.config().version, rules: [...before.rules, { id: 'n3', field: 'customfield_2', op: 'empty', value: 'x', needs: ['rooms'] }] }) });
+  assert.deepEqual([bad.error.code, bad.error.params.field], ['no-value', 'Room']);
+  const noValue = await page(w, 'adam', 'saveRules', { config: rules({ version: w.config().version, rules: [{ id: 'n4', field: 'customfield_2', op: 'isnot', value: ' ', needs: ['rooms'] }] }) });
+  assert.equal(noValue.error.code, 'empty');
+});

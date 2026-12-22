@@ -201,3 +201,58 @@ test('ruleIssue checks every condition', () => {
   // A rule with more is never "covered" by a one-condition rule, because it can count when another detail changes.
   assert.equal(ruleIssue([{ field: 'guests', op: 'changes', value: '', needs: ['catering'] }, a], 1), null);
 });
+
+// ---- "is not" and "is empty" ------------------------------------------------------------------------------------
+
+const room = (op, value = '', needs = ['rooms']) => ({ field: 'room', op, value, needs });
+const asks = (rs, from, to) => Object.keys(check(rs, from, { ...from, ...to }, false));
+
+test('"is not" matches as "is" does: any other value counts, case and spaces do not', () => {
+  const rs = [room('isnot', 'Hall A')];
+  assert.deepEqual(asks(rs, { room: 'Hall A' }, { room: 'Garden' }), ['rooms']);
+  assert.deepEqual(asks(rs, { room: 'Garden' }, { room: ' hall a ' }), [ASKER], 'becoming Hall A is not covered, so the person asking confirms it');
+  assert.deepEqual(asks([{ field: 'guests', op: 'isnot', value: '30', needs: ['c'] }], { guests: '25' }, { guests: '30.0' }), [ASKER], 'numbers compare as numbers');
+});
+
+test('"is empty" counts when a detail is cleared, and clearing is allowed only when a rule says what it needs', () => {
+  const rs = [room('empty')];
+  assert.deepEqual(asks(rs, { room: 'Hall A' }, { room: '  ' }), ['rooms']);
+  assert.deepEqual(asks(rs, { room: 'Hall A' }, { room: 'Garden' }), [ASKER]);
+  assert.equal(propose({ rules: rs, now: { room: 'Hall A' }, next: { room: '' }, by: 'dana' }).kind, 'wait');
+  // Without an "is empty" rule on that detail, clearing is refused as before.
+  assert.deepEqual(propose({ rules: [room('changes')], now: { room: 'Hall A' }, next: { room: '' }, by: 'dana' }).problems, [{ field: 'room', code: 'empty' }]);
+  // An "is empty" rule on another detail does not make this one clearable.
+  assert.equal(propose({ rules: [{ field: 'budget', op: 'empty', value: '', needs: ['x'] }], now: { room: 'A' }, next: { room: '' }, by: 'd' }).kind, 'invalid');
+});
+
+test('as an extra condition, an untouched detail reads its value now, and alone it never makes a rule count', () => {
+  const rule = { field: 'guests', op: 'above', value: '30', needs: ['catering'], join: 'and', more: [{ field: 'budget', op: 'empty', value: '' }] };
+  assert.deepEqual(asks([rule], { guests: '25', budget: '' }, { guests: '40' }), ['catering']);
+  assert.deepEqual(asks([rule], { guests: '25', budget: '500' }, { guests: '40' }), [ASKER]);
+  const not = { ...rule, more: [{ field: 'room', op: 'isnot', value: 'Hall A' }] };
+  assert.deepEqual(asks([not], { guests: '25', room: 'Garden' }, { guests: '40' }), ['catering']);
+  assert.deepEqual(asks([not], { guests: '25', room: 'Hall A' }, { guests: '40' }), [ASKER]);
+  // "Room is empty" on its own detail, untouched: changing Guests alone never fires it.
+  assert.deepEqual(asks([room('empty')], { guests: '25', room: '' }, { guests: '40' }), [ASKER]);
+  assert.deepEqual(asks([room('isnot', 'Hall A')], { guests: '25', room: 'Garden' }, { guests: '40' }), [ASKER]);
+});
+
+test('validation: "is empty" refuses a value, "is not" needs one, and both work as extra conditions', () => {
+  assert.deepEqual(ruleIssue([room('empty', 'x')], 0), { level: 'error', code: 'noValue', at: 0, field: 'room' });
+  assert.equal(ruleIssue([room('empty')], 0), null);
+  assert.equal(ruleIssue([room('isnot')], 0).code, 'value');
+  assert.equal(ruleIssue([room('isnot', 'Hall A')], 0), null);
+  const extra = (c) => ruleIssue([{ field: 'guests', op: 'changes', value: '', needs: ['a'], more: [c] }], 0);
+  assert.equal(extra({ field: 'room', op: 'empty', value: '' }), null);
+  assert.equal(extra({ field: 'room', op: 'empty', value: 'x' }).code, 'noValue');
+  assert.equal(extra({ field: 'room', op: 'isnot', value: '' }).code, 'value');
+  assert.equal(ruleIssue([room('empty'), room('empty', '', ['other'])], 1).code, 'duplicate');
+});
+
+test('old rules read the same: the first condition and its answers are unchanged', () => {
+  const old = [{ field: 'guests', op: 'above', value: '30', needs: ['c'] }, { field: 'room', op: 'is', value: 'Hall A', needs: ['r'] }];
+  assert.deepEqual(check(old, { guests: '25', room: 'x' }, { guests: '36', room: 'hall a' }, false), {
+    c: [{ field: 'guests', op: 'above', value: '30' }], r: [{ field: 'room', op: 'is', value: 'Hall A' }],
+  });
+  assert.deepEqual(propose({ rules: old, now: { room: 'x' }, next: { room: '' }, by: 'd' }).problems, [{ field: 'room', code: 'empty' }]);
+});

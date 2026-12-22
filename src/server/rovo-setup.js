@@ -21,6 +21,8 @@ const CONDITIONS = {
   above: ['above', 'over', 'goes over', 'goes above', 'is above', 'is over', 'more than', 'greater than', 'higher than', 'bigger than', 'exceeds', '>'],
   below: ['below', 'under', 'goes under', 'goes below', 'is below', 'is under', 'less than', 'fewer than', 'lower than', 'smaller than', '<'],
   is: ['is', 'equals', 'is equal to', 'becomes', 'set to', '='],
+  isnot: ['is not', 'isnot', 'not', 'is anything but', 'anything but', 'is other than', 'is not equal to', 'not equal to', 'does not equal', 'is no longer', '!='],
+  empty: ['is empty', 'empty', 'is blank', 'blank', 'is cleared', 'cleared', 'becomes empty', 'has no value'],
   changes: ['changes', 'change', 'any change', 'changed', 'is changed', 'edited'],
   other: ['other', 'any other change', 'anything else', 'not covered', 'everything else'],
 };
@@ -123,7 +125,8 @@ export function moreOf(config, wanted, project) {
     if (!word) refuse('badChoice', { what: say('setup.what.condition'), name: rest || part, choices: list(MORE_OPS.map((o) => say(`setup.op.${o}`))) });
     const value = clean(rest.slice(word.w.length));
     if (word.op === 'changes' && value) refuse('unclearCondition', { name: part });
-    if (word.op !== 'changes' && !value) refuse('empty', { field: field.name });
+    if (word.op === 'empty' && value) refuse('noValue', { field: field.name });
+    if (word.op !== 'changes' && word.op !== 'empty' && !value) refuse('empty', { field: field.name });
     // "Room is Hall A and Budget above 5000" in one part could mean two conditions. Ask for a semicolon instead.
     const spaced = ` ${norm(value)} `;
     if (config.fields.some((f) => ['and', 'or'].some((j) => spaced.includes(` ${j} ${norm(f.name)} `)))) refuse('unclearCondition', { name: part });
@@ -227,6 +230,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       case 'busy': return new Refusal('busy', { name: p.name, ticket: p.ticket || say('setup.hiddenTicket') });
       case 'number': return new Refusal('number', { field: p.field ?? '' });
       case 'empty': return rule ? new Refusal('empty', { field: p.field ?? '' }) : new Refusal('emptyName');
+      case 'no-value': return new Refusal('noValue', { field: p.field ?? '' });
       case 'same': {
         const twin = rule ? ruleIssue(next.rules, next.rules.indexOf(rule))?.other : undefined;
         return new Refusal('same', { project: project.key, rule: twin === undefined ? '' : ruleLine(next, next.rules[twin]) });
@@ -321,14 +325,17 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
     return { join: given(payload.andOr) ? joinWord(payload.andOr) : oldJoin === 'or' ? 'or' : 'and', more };
   }
 
-  /** The value a rule keeps: none for "changes" and "any other change". */
-  const ruleValue = (op, value) => (op === 'changes' || op === 'other' ? '' : clean(value));
+  /** The value a rule keeps: none for "changes", "is empty" and "any other change". "Is empty" with a value is refused. */
+  const ruleValue = (op, value, field = '') => {
+    if (op === 'empty' && given(value)) refuse('noValue', { field });
+    return model.takesValue(op) ? clean(value) : '';
+  };
 
   async function addRule(payload) {
     return write(payload, (config, project) => {
       const field = pick(config.fields, payload.detail, 'detail', project.key);
       const op = conditionOf(payload.condition);
-      const rule = { id: model.newRuleId(config.rules), field: field.id, op, value: ruleValue(op, payload.value), needs: teamIds(config, payload.teams, project.key), ...extraOf(config, payload, project.key, op) };
+      const rule = { id: model.newRuleId(config.rules), field: field.id, op, value: ruleValue(op, payload.value, field.name), needs: teamIds(config, payload.teams, project.key), ...extraOf(config, payload, project.key, op) };
       return {
         config: { ...config, rules: [...config.rules, rule] },
         after: (saved, p) => {
@@ -349,6 +356,8 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       if (given(payload.teams)) patch.needs = teamIds(config, payload.teams, project.key);
       let next = model.setRule(config, config.rules.indexOf(rule), patch);
       const now = next.rules[config.rules.indexOf(rule)];
+      // "Is empty" has nothing to compare with, so a value given with it is refused, not quietly dropped.
+      if (now.op === 'empty' && given(payload.value)) refuse('noValue', { field: config.fields.find((f) => f.id === now.field)?.name ?? '' });
       if (given(payload.more)) {
         const extra = extraOf(config, payload, project.key, now.op, rule.more?.length ? rule.join : 'and');
         const { more, join, ...plain } = now;
@@ -421,7 +430,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
   function ruleInputs(config, payload, project) {
     if (!given(payload.condition) && !given(payload.teams) && !given(payload.value)) return null;
     const op = given(payload.condition) ? conditionOf(payload.condition) : 'changes';
-    const rule = { op, value: ruleValue(op, payload.value), needs: teamIds(config, payload.teams, project) };
+    const rule = { op, value: ruleValue(op, payload.value, clean(payload.name)), needs: teamIds(config, payload.teams, project) };
     // The value checks the Rules page makes, done now, before a new Jira field could be made for nothing.
     const issue = ruleIssue([{ field: 'new', ...rule }], 0);
     if (issue?.code === 'number') refuse('number', { field: clean(payload.name) });

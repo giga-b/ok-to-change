@@ -252,3 +252,22 @@ test('rules: at most 3 extra lines; "any other change" has none; a detail goes w
   assert.deepEqual(m.removeField(c, 'duedate').rules, []);
   assert.equal(m.setJoin(config(), 0, 'or').rules[0].join, undefined, 'no join without more');
 });
+
+test('"is not" and "is empty" are in the pickers, and "is empty" keeps no value', () => {
+  assert.deepEqual(m.OPS, ['changes', 'above', 'below', 'is', 'isnot', 'empty', 'other']);
+  assert.ok(m.MORE_OPS.includes('isnot') && m.MORE_OPS.includes('empty') && !m.MORE_OPS.includes('other'));
+  assert.deepEqual(['changes', 'above', 'isnot', 'empty', 'other'].map(m.takesValue), [false, true, true, false, false]);
+  const c = config();
+  const empty = m.setRule(c, 0, { op: 'empty' });
+  assert.deepEqual(empty.rules[0], { id: 'r1', field: 'customfield_1', op: 'empty', value: '', needs: ['a', 'blockers'] });
+  assert.equal(m.ruleProblems(empty)[0], null);
+  // A value typed into the box anyway is an error the page shows.
+  assert.equal(m.ruleProblems({ ...empty, rules: [{ ...empty.rules[0], value: 'x' }, empty.rules[1]] })[0].code, 'noValue');
+  const not = m.setRule(c, 0, { op: 'isnot' });
+  assert.equal(not.rules[0].value, '30', '"is not" keeps the value');
+  const withMore = m.setCondition(m.addCondition(c, 0), 0, 0, { op: 'empty', value: 'x' });
+  assert.equal(withMore.rules[0].more[0].value, '');
+  const words = { above: 'is above', isnot: 'is not', empty: 'is empty' };
+  assert.equal(m.ruleSummary(withMore, withMore.rules[0], (op) => words[op]), 'Guests is above 30 and Due date is empty');
+  assert.equal(m.ruleSummary(not, { ...not.rules[0], value: 'x' }, (op) => words[op]), 'Guests is not x');
+});

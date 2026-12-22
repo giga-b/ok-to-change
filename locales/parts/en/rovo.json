@@ -9,6 +9,8 @@
       "above": "{field} goes above {value}",
       "below": "{field} goes below {value}",
       "is": "{field} becomes {value}",
+      "isnot": "{field} is not {value}",
+      "empty": "{field} is empty",
       "other": "no rule covers {field}, so the person asking confirms it"
     },
     "error": {
@@ -59,6 +61,8 @@
         "above": "above",
         "below": "below",
         "is": "is",
+        "isnot": "is not",
+        "empty": "is empty",
         "other": "any other change"
       },
       "rule": {
@@ -100,6 +104,7 @@
         "busy": "{name} is used by a change waiting on {ticket}. Finish or cancel that change first.",
         "number": "A rule about going above or below needs a number for {field}, such as 30.",
         "empty": "That rule needs a value for {field}.",
+        "noValue": "\"Is empty\" takes no value, so leave the value out for {field}.",
         "emptyName": "A name is needed.",
         "same": "{project} already has that rule. {rule}",
         "invalid": "That does not fit the rules in {project}.",
@@ -309,7 +314,9 @@
       "changes": "{field} changes",
       "above": "{field} is above {value}",
       "below": "{field} is below {value}",
-      "is": "{field} is {value}"
+      "is": "{field} is {value}",
+      "isnot": "{field} is not {value}",
+      "empty": "{field} is empty"
     },
     "join": {
       "and": "and",

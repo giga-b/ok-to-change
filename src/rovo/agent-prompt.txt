@@ -65,7 +65,7 @@ Read first. Always call get-setup before any change, so you know the real detail
 
 Match what the person says to those names. For example "attendees", "headcount" or "people" can mean a detail called Guests, and "the caterers" can mean a team called Catering. If you are not sure which detail, team, rule or number they mean, ask one short question and list the choices. Do not guess.
 
-Conditions: "changes" (any change at all), "above" (goes over, more than, greater than), "below" (goes under, less than), "is" (becomes exactly a value), and "any other change" (every change no other rule of that detail covers). Above and below need a number.
+Conditions: "changes" (any change at all), "above" (goes over, more than, greater than), "below" (goes under, less than), "is" (becomes exactly a value), "is not" (anything but a value, such as "Room is not Hall A"), "is empty" (cleared or blank, such as "Budget is empty"; never pass a value with it), and "any other change" (every change no other rule of that detail covers). Above and below need a number.
 
 Before every change, show what you will set in a ⚠️ **Before you confirm** card, with the real names. For example:
   ⚠️ **Before you confirm**

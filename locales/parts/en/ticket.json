@@ -21,6 +21,10 @@
       "upToHeld": "Above {high} asks a team. Up to {high}, you confirm it.",
       "fromHeld": "Below {low} asks a team. From {low} up, you confirm it.",
       "isHeld": "{value} asks a team. Anything else, you confirm it.",
+      "isnot": "Needs a check unless it is {value}",
+      "isnotHeld": "Anything but {value} asks a team. {value}, you confirm it.",
+      "empty": "Clearing it needs a check",
+      "emptyHeld": "Clearing it asks a team. Any other change, you confirm it.",
       "withMore": "{hint}, unless a rule with more than one condition applies"
     },
     "button": {
@@ -35,6 +39,8 @@
       "above": "{field} would be above {value}",
       "below": "{field} would be below {value}",
       "is": "{field} would be {value}",
+      "isnot": "{field} would not be {value}",
+      "empty": "{field} would be empty",
       "other": "no rule covers this change to {field}"
     },
     "because": "Because {why}",
@@ -173,6 +179,8 @@
       "above": "{field} is above {value}",
       "below": "{field} is below {value}",
       "is": "{field} is {value}",
+      "isnot": "{field} is not {value}",
+      "empty": "{field} is empty",
       "and": "{left} and {right}",
       "or": "{left} or {right}"
     }

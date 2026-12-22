@@ -120,8 +120,20 @@ modules:
         - what-if-change
         - whats-waiting
         - get-setup
+        - add-rule
+        - change-rule
+        - remove-item
+        - add-team
+        - change-team
+        - add-detail
+        - change-detail
+        - change-message
         - list-changes
+        - propose-change
+        - answer-change
+        - cancel-change
         - can-finish
+        - finish-ticket
   action:
     - key: what-if-change
       name: What would happen
@@ -198,13 +210,12 @@ modules:
           title: Condition
           type: string
           required: true
-          description: One of changes, above, below, is, or any other change.
+          description: One of changes, above, below, is, is not, is empty, or any other change.
         value:
           title: Value
           type: string
           required: false
-          description: The value for above, below or is, such as 30. Leave out for changes
-            and any other change.
+          description: The value for above, below, is or is not, such as 30. Leave out for the rest.
         teams:
           title: Who confirms
           type: string
@@ -247,12 +258,12 @@ modules:
           title: New condition
           type: string
           required: false
-          description: One of changes, above, below, is, or any other change.
+          description: One of changes, above, below, is, is not, is empty, or any other change.
         value:
           title: New value
           type: string
           required: false
-          description: The new value for above, below or is.
+          description: The new value for above, below, is or is not. Never for is empty.
         teams:
           title: Who confirms
           type: string
@@ -400,12 +411,12 @@ modules:
           title: Rule condition
           type: string
           required: false
-          description: "Optional first rule: changes, above, below, is, or any other change."
+          description: "Optional first rule: changes, above, below, is, is not, is empty, or any other change."
         value:
           title: Rule value
           type: string
           required: false
-          description: The value for above, below or is, such as 500. Leave out otherwise.
+          description: The value for above, below, is or is not, such as 500. Leave out otherwise.
         teams:
           title: Rule confirmed by
           type: string

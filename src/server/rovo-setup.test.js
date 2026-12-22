@@ -88,7 +88,7 @@ test('add-rule: an unknown detail or team is refused with the real choices, and 
   assert.match(b.summary, /no team called "Security" in EVT\.\n- \*\*Choices:\*\* Catering, Rooms and Nobody$/);
   const c = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'roughly', value: '40', teams: 'Catering' });
   assert.equal(c.code, 'badChoice');
-  assert.match(c.summary, /- \*\*Choices:\*\* changes, above, below, is and any other change/);
+  assert.match(c.summary, /- \*\*Choices:\*\* changes, above, below, is, is not, is empty and any other change/);
   assert.equal((await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '40', teams: '' })).code, 'needTeams');
   assert.equal(version(w), 1);
 });
@@ -395,4 +395,39 @@ test('the manifest offers every setup action to the agent, and every write asks 
     assert.match(manifest, new RegExp(`handler: index\\.${handler}\\n`));
     assert.match(index, new RegExp(`export const ${handler} = `));
   }
+});
+
+test('"is not" and "is empty": add-rule and change-rule read the plain words, and "is empty" takes no value', async () => {
+  const w = ready();
+  assert.equal(conditionOf('is not'), 'isnot');
+  assert.equal(conditionOf('anything but'), 'isnot');
+  assert.equal(conditionOf('is empty'), 'empty');
+  assert.equal(conditionOf('when cleared'), 'empty');
+  const not = await run(w, 'adam', 'addRule', { detail: 'Room', condition: 'is not', value: 'Hall A', teams: 'Rooms' });
+  assert.equal(not.outcome, 'saved');
+  assert.deepEqual(w.config().rules.at(-1), { id: 'rule-4', field: 'customfield_2', op: 'isnot', value: 'Hall A', needs: ['rooms'] });
+  assert.match(not.summary, /- \*\*Rule 4:\*\* when Room is not Hall A, the change waits for Rooms\./);
+  const empty = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'is empty', teams: 'Catering' });
+  assert.deepEqual(w.config().rules.at(-1), { id: 'rule-5', field: 'customfield_1', op: 'empty', value: '', needs: ['catering'] });
+  assert.match(empty.summary, /when Guests is empty, the change waits for Catering\./);
+  // Extra conditions, in the words the person uses.
+  const both = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '50', teams: 'Catering', andOr: 'and', more: 'Room is not Hall A; Day is empty' });
+  assert.deepEqual(w.config().rules.at(-1).more, [{ field: 'customfield_2', op: 'isnot', value: 'Hall A' }, { field: 'duedate', op: 'empty', value: '' }]);
+  assert.match(both.summary, /when Guests is above 50 and Room is not Hall A and Day is empty, the change waits for Catering\./);
+  assert.equal((await run(w, 'ann', 'getSetup')).rules.at(-1).text, 'when Guests is above 50 and Room is not Hall A and Day is empty, the change waits for Catering.');
+  // "is empty" with a value, and "is not" without one, are refused and nothing is saved.
+  const before = version(w);
+  const withValue = await run(w, 'adam', 'addRule', { detail: 'Room', condition: 'is empty', value: 'Hall A', teams: 'Rooms' });
+  assert.equal(withValue.code, 'noValue');
+  assert.match(withValue.summary, /"Is empty" takes no value, so leave the value out for Room\./);
+  assert.equal((await run(w, 'adam', 'addRule', { detail: 'Room', condition: 'is not', teams: 'Rooms' })).code, 'empty');
+  assert.equal((await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '9', teams: 'Rooms', more: 'Day is empty today' })).code, 'noValue');
+  assert.equal((await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '9', teams: 'Rooms', more: 'Room is not' })).code, 'empty');
+  assert.equal(version(w), before);
+  // change-rule: to "is empty" drops the old value; a value given with it is refused.
+  assert.equal((await run(w, 'adam', 'changeRule', { rule: 'rule-4', condition: 'is empty', value: 'x' })).code, 'noValue');
+  const changed = await run(w, 'adam', 'changeRule', { rule: 'rule-4', condition: 'is empty' });
+  assert.equal(changed.outcome, 'saved');
+  assert.deepEqual(w.config().rules.find((r) => r.id === 'rule-4'), { id: 'rule-4', field: 'customfield_2', op: 'empty', value: '', needs: ['rooms'] });
+  assert.match((await run(w, 'ann', 'getSetup')).summary, /- \*\*Rule 4:\*\* when Room is empty, the change waits for Rooms\./);
 });

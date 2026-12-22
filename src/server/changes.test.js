@@ -413,3 +413,17 @@ test('the person asking cannot decline their own change, from the panel or the o
   assert.deepEqual([w.keys('declined:'), w.keys('answer:')], [[], []]);
   assert.equal((await w.ok('ann', 'cancel')).waiting, null);
 });
+
+test('"Room is empty": clearing Room waits for Rooms, then Jira gets an empty value; without such a rule it is refused', async () => {
+  const w = ready();
+  // Without an "is empty" rule, clearing is refused as before.
+  assert.equal((await w.call('ann', 'propose', { next: { customfield_2: '' } })).error.code, 'empty');
+  const config = w.config();
+  w.kvs.data.set('config:100', { ...config, rules: [...config.rules, { id: 'rule-9', field: 'customfield_2', op: 'empty', value: '', needs: ['rooms'] }] });
+  const view = await w.ok('ann', 'propose', { next: { customfield_2: '  ' }, reason: 'No room yet' });
+  assert.deepEqual(view.waiting.left, ['rooms'], 'the "Room changes" rule also asks Rooms, once');
+  assert.deepEqual(view.waiting.needs.rooms.map((r) => r.op), ['changes', 'empty']);
+  const done = await w.ok('rob', 'answer', yes('rooms'));
+  assert.equal(done.saved.kind, 'confirmed');
+  assert.equal(w.issues.get('1').fields.customfield_2 ?? null, null);
+});

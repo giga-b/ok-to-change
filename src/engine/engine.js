@@ -4,15 +4,16 @@
 //   more holds up to MAX_MORE extra conditions, joined to the first by join ('and' when missing).
 //   A condition on a detail this change touches reads its new value. One on an untouched detail reads its value now.
 //   A rule counts for a change only when its whole condition holds and it looks at a detail the change touches.
+// op 'isnot' = the value is anything but value, matched as 'is' matches. op 'empty' = the value is blank; it takes no value.
 // op 'other' = any change no other rule of that detail matched. With no 'other' rule, the person asking must confirm.
 // An 'other' rule that needs nobody lets those changes save at once. It never has more conditions.
 // change = { by, from: {field: old}, to: {field: new}, needs: {id: [reason]}, answers: {teamId: accountId} }
 
 export const BLOCKERS = 'blockers';
 export const ASKER = 'asker';
-export const OPS = ['changes', 'above', 'below', 'is', 'other'];
+export const OPS = ['changes', 'above', 'below', 'is', 'isnot', 'empty', 'other'];
 /** Ops an extra condition may use. 'other' only makes sense on its own. */
-export const MORE_OPS = ['changes', 'above', 'below', 'is'];
+export const MORE_OPS = ['changes', 'above', 'below', 'is', 'isnot', 'empty'];
 export const JOINS = ['and', 'or'];
 export const MAX_MORE = 3;
 
@@ -24,7 +25,15 @@ const same = (a, b) => {
   return Number.isNaN(x) || Number.isNaN(y) ? text(a).toLowerCase() === text(b).toLowerCase() : x === y;
 };
 const isLimit = (op) => op === 'above' || op === 'below';
-const noValue = (op) => op === 'changes' || op === 'other';
+/** Ops with no value of their own. 'empty' looks at the value, but has nothing to compare it with. */
+const noValue = (op) => op === 'changes' || op === 'other' || op === 'empty';
+/** Ops that compare text, so they also hold on a detail that is empty or not a number. */
+function compares(op, value, wanted) {
+  if (op === 'is') return same(value, wanted);
+  if (op === 'isnot') return !same(value, wanted);
+  return text(value) === ''; // empty
+}
+const isCompare = (op) => op === 'is' || op === 'isnot' || op === 'empty';
 
 /** Only the fields that really differ, as [{ field, from, to }]. */
 export function diff(now, next) {
@@ -44,15 +53,16 @@ const hasMore = (rule) => conditionsOf(rule).length > 1;
 /** Problems with the typed values, as [{ field, code }]. */
 export function problems(rules, now, next) {
   return diff(now, next).flatMap(({ field, to }) => {
-    if (!to) return [{ field, code: 'empty' }];
+    // Clearing a detail is refused, unless one of its rules says what an empty value needs.
+    if (!to) return rules.some((r) => conditionsOf(r).some((c) => c.field === field && c.op === 'empty')) ? [] : [{ field, code: 'empty' }];
     const limited = rules.some((r) => conditionsOf(r).some((c) => c.field === field && isLimit(c.op)));
     return limited && Number.isNaN(number(to)) ? [{ field, code: 'number' }] : [];
   });
 }
 
 function matches(rule, to) {
+  if (isCompare(rule.op)) return compares(rule.op, to, rule.value);
   if (noValue(rule.op)) return true;
-  if (rule.op === 'is') return same(to, rule.value);
   const value = number(to);
   const limit = number(rule.value);
   // A limit that cannot be read must never let a change slip through.
@@ -68,7 +78,7 @@ function matches(rule, to) {
 function holds(cond, touched, values) {
   if (touched.has(cond.field)) return matches(cond, values[cond.field]);
   if (cond.op === 'changes') return false;
-  if (cond.op === 'is') return same(values[cond.field], cond.value);
+  if (isCompare(cond.op)) return compares(cond.op, values[cond.field], cond.value);
   const value = number(values[cond.field]);
   const limit = number(cond.value);
   if (Number.isNaN(value) || Number.isNaN(limit)) return false;
@@ -195,7 +205,8 @@ export function ruleIssue(rules, i) {
   const conds = conditionsOf(rule);
   for (const [at, c] of conds.entries()) {
     if (at > 0 && !MORE_OPS.includes(c.op)) return { level: 'error', code: 'otherMore', at };
-    if (c.op !== 'changes' && !text(c.value)) return { level: 'error', code: 'value', at, field: c.field };
+    if (!noValue(c.op) && !text(c.value)) return { level: 'error', code: 'value', at, field: c.field };
+    if (c.op === 'empty' && text(c.value)) return { level: 'error', code: 'noValue', at, field: c.field };
     if (isLimit(c.op) && Number.isNaN(number(c.value))) return { level: 'error', code: 'number', at, field: c.field };
     if (conds.findIndex((d) => sameCond(c, d)) < at) return { level: 'error', code: 'repeat', at };
   }

@@ -131,6 +131,8 @@
         "above": "is above",
         "below": "is below",
         "is": "is",
+        "isnot": "is not",
+        "empty": "is empty",
         "other": "any other change"
       },
       "issue": {
@@ -141,6 +143,8 @@
         "covered": "Already covered by \"{rule}\".",
         "valueOn": "Add a value for {field}.",
         "numberOn": "{field} needs a number here.",
+        "noValue": "\"Is empty\" takes no value. Clear this box.",
+        "noValueOn": "\"Is empty\" for {field} takes no value. Clear its box.",
         "repeat": "This condition is in the rule twice.",
         "otherMore": "\"Any other change\" works on its own, without more conditions.",
         "tooMany": "A rule can have at most 3 extra conditions.",
@@ -384,6 +388,8 @@
       "above": "{field} goes above {value}",
       "below": "{field} goes below {value}",
       "is": "{field} becomes {value}",
+      "isnot": "{field} is not {value}",
+      "empty": "{field} is empty",
       "other": "no rule covers {field}, so the person asking confirms it"
     },
     "error": {
@@ -434,6 +440,8 @@
         "above": "above",
         "below": "below",
         "is": "is",
+        "isnot": "is not",
+        "empty": "is empty",
         "other": "any other change"
       },
       "rule": {
@@ -475,6 +483,7 @@
         "busy": "{name} is used by a change waiting on {ticket}. Finish or cancel that change first.",
         "number": "A rule about going above or below needs a number for {field}, such as 30.",
         "empty": "That rule needs a value for {field}.",
+        "noValue": "\"Is empty\" takes no value, so leave the value out for {field}.",
         "emptyName": "A name is needed.",
         "same": "{project} already has that rule. {rule}",
         "invalid": "That does not fit the rules in {project}.",
@@ -684,7 +693,9 @@
       "changes": "{field} changes",
       "above": "{field} is above {value}",
       "below": "{field} is below {value}",
-      "is": "{field} is {value}"
+      "is": "{field} is {value}",
+      "isnot": "{field} is not {value}",
+      "empty": "{field} is empty"
     },
     "join": {
       "and": "and",
@@ -860,6 +871,7 @@
       "same": "Nothing has changed yet.",
       "empty": "{field} cannot be empty.",
       "number": "{field} needs a number.",
+      "no-value": "\"Is empty\" takes no value. Clear the value for {field}.",
       "not-needed": "This team does not need to answer this change.",
       "already": "This team has already answered.",
       "own-change": "You cannot answer a change you asked for.",
@@ -920,6 +932,10 @@
       "upToHeld": "Above {high} asks a team. Up to {high}, you confirm it.",
       "fromHeld": "Below {low} asks a team. From {low} up, you confirm it.",
       "isHeld": "{value} asks a team. Anything else, you confirm it.",
+      "isnot": "Needs a check unless it is {value}",
+      "isnotHeld": "Anything but {value} asks a team. {value}, you confirm it.",
+      "empty": "Clearing it needs a check",
+      "emptyHeld": "Clearing it asks a team. Any other change, you confirm it.",
       "withMore": "{hint}, unless a rule with more than one condition applies"
     },
     "button": {
@@ -934,6 +950,8 @@
       "above": "{field} would be above {value}",
       "below": "{field} would be below {value}",
       "is": "{field} would be {value}",
+      "isnot": "{field} would not be {value}",
+      "empty": "{field} would be empty",
       "other": "no rule covers this change to {field}"
     },
     "because": "Because {why}",
@@ -1072,6 +1090,8 @@
       "above": "{field} is above {value}",
       "below": "{field} is below {value}",
       "is": "{field} is {value}",
+      "isnot": "{field} is not {value}",
+      "empty": "{field} is empty",
       "and": "{left} and {right}",
       "or": "{left} or {right}"
     }

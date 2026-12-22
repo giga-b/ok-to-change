@@ -277,3 +277,18 @@ test('a rule with several conditions: the reason names each one, and the hint sa
   const needs = { cat: [reason], set: [reason] };
   assert.equal(groupNeeds(needs, fields).length, 1);
 });
+
+test('"is not" and "is empty": hints and reasons in plain words', () => {
+  const not = [{ field: 'room', op: 'isnot', value: 'Hall A', needs: ['set'] }];
+  assert.deepEqual(fieldHint(not, 'room'), { key: 'ticket.hint.isnotHeld', params: { value: 'Hall A' } });
+  assert.deepEqual(fieldHint([...not, { field: 'room', op: 'other', value: '', needs: [] }], 'room'), { key: 'ticket.hint.isnot', params: { value: 'Hall A' } });
+  const empty = [{ field: 'room', op: 'empty', value: '', needs: ['set'] }];
+  assert.deepEqual(fieldHint(empty, 'room'), { key: 'ticket.hint.emptyHeld' });
+  assert.deepEqual(fieldHint([...empty, { field: 'room', op: 'other', value: '', needs: [] }], 'room'), { key: 'ticket.hint.empty' });
+  assert.deepEqual(reasonLine({ field: 'room', op: 'isnot', value: 'Hall A' }, fields), { key: 'ticket.reason.isnot', params: { field: 'Room', value: 'Hall A' } });
+  assert.deepEqual(reasonLine({ field: 'room', op: 'empty', value: '' }, fields), { key: 'ticket.reason.empty', params: { field: 'Room', value: '' } });
+  const joined = reasonLine({ field: 'guests', op: 'above', value: '30', join: 'and', more: [{ field: 'room', op: 'empty', value: '' }] }, fields);
+  assert.deepEqual(joined.params.right, { key: 'ticket.cond.empty', params: { field: 'Room', value: '' } });
+  // Clearing is a problem only when no rule says what an empty value needs.
+  assert.equal(draftProblem({ ...base(), config: { ...base().config, rules: empty } }, { room: '' }), null);
+});

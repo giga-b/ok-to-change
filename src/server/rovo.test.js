@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRovoActions, say } from './rovo.js';
+import { createRovoActions, say, whenText } from './rovo.js';
 
 const config = {
   fields: [{ id: 'guests', name: 'Guests' }, { id: 'start', name: 'Start time' }],
@@ -232,4 +232,12 @@ test('every reply starts with one bold status line, then labelled bullets', asyn
 
 test('missing text keys fail loudly', () => {
   assert.throws(() => say('nope.nothing'));
+});
+
+test('"is not" and "is empty" in plain words, alone and as extra conditions', () => {
+  const name = (id) => ({ room: 'Room', budget: 'Budget', guests: 'Guests' })[id];
+  assert.equal(whenText({ field: 'room', op: 'isnot', value: 'Hall A' }, name), 'Room is not Hall A');
+  assert.equal(whenText({ field: 'budget', op: 'empty', value: '' }, name), 'Budget is empty');
+  assert.equal(whenText({ field: 'guests', op: 'above', value: '30', join: 'or', more: [{ field: 'room', op: 'isnot', value: 'Hall A' }, { field: 'budget', op: 'empty', value: '' }] }, name),
+    'Guests is above 30 or Room is not Hall A or Budget is empty');
 });

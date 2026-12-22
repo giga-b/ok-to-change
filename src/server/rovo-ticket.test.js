@@ -354,3 +354,22 @@ test('the manifest offers every ticket action to the agent, and every write asks
   assert.doesNotMatch(manifest, /It never changes a\s+ticket/);
   assert.match(manifest, /- What is waiting for me\?\n\s+- Change Guests on EVT-12 to 30\n/);
 });
+
+test('MCP: outside AI tools get every agent action, and skill.md explains each one and the safe order', () => {
+  const manifest = readFileSync(new URL('../../manifest.yml', import.meta.url), 'utf8');
+  const listAfter = (start) => manifest.slice(manifest.indexOf(start)).split('\n').slice(1).filter((l, i, all) => all.slice(0, i + 1).every((x) => /^\s+- [a-z-]+$/.test(x))).map((l) => l.trim().slice(2));
+  const agent = listAfter('      actions:');
+  const tools = listAfter('      tools:');
+  assert.equal(agent.length, 17);
+  assert.deepEqual(tools, agent, 'the MCP server offers exactly what the agent has');
+  assert.match(manifest, /rovo:mcp:\n    - key: okay-mcp\n      name: Ok to Change\n/);
+  const skill = readFileSync(new URL('../../skill.md', import.meta.url), 'utf8');
+  for (const key of tools) assert.match(skill, new RegExp(`\`${key}\``), `${key} is in skill.md`);
+  assert.match(skill, /A ⛔ card means stop/);
+  assert.match(skill, /before `propose-change`: call `what-if-change`/);
+  assert.match(skill, /before `finish-ticket`: call `can-finish`/);
+  assert.match(skill, /https:\/\/mcp\.atlassian\.com\/forge\/2d05e321-340d-43d1-a169-10a1584f072a/);
+  assert.match(manifest, /id: ari:cloud:ecosystem::app\/2d05e321-340d-43d1-a169-10a1584f072a/, 'the address uses this app');
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+  for (const text of [skill, readme]) assert.doesNotMatch(text, /—/, 'no em dashes');
+});

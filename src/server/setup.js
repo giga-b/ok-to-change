@@ -211,7 +211,7 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
     rules.forEach((r, i) => {
       const issue = ruleIssue(rules, i);
       const field = fields.find((f) => f.id === (issue?.field ?? r.field)).name;
-      if (issue?.level === 'error') fail({ duplicate: 'same', repeat: 'same', value: 'empty', number: 'number' }[issue.code] ?? 'not-found', { rule: r.id, field });
+      if (issue?.level === 'error') fail({ duplicate: 'same', repeat: 'same', value: 'empty', number: 'number', noValue: 'no-value' }[issue.code] ?? 'not-found', { rule: r.id, field });
     });
     return {
       version: old.version, fields, teams, rules,

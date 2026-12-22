@@ -61,10 +61,14 @@ function plainHint(rules, fieldId) {
   // Without an "any other change" rule that needs nobody, the rest waits for the person asking.
   const held = free ? '' : 'Held';
   if (own.some((r) => r.op === 'changes')) return { key: 'ticket.hint.any' };
+  // "Is not" counts for almost every value, so it says so before any limit.
+  const not = own.find((r) => r.op === 'isnot');
+  if (not) return { key: `ticket.hint.isnot${held}`, params: { value: clean(not.value) } };
   if (hi !== null && lo !== null) return { key: `ticket.hint.between${held}`, params: { low: lo, high: hi } };
   if (hi !== null) return { key: `ticket.hint.upTo${held}`, params: { high: hi } };
   if (lo !== null) return { key: `ticket.hint.from${held}`, params: { low: lo } };
   if (exact) return { key: `ticket.hint.is${held}`, params: { value: clean(exact.value) } };
+  if (own.some((r) => r.op === 'empty')) return { key: `ticket.hint.empty${held}` };
   return { key: free ? 'ticket.hint.none' : 'ticket.hint.held' };
 }
 

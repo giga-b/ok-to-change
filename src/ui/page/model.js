@@ -72,6 +72,8 @@ const edit = (config, fn) => {
 };
 
 export const opLabelKey = (op) => `page.rules.op.${op}`;
+/** Does a condition with this op have a value of its own? "changes", "is empty" and "any other change" do not. */
+export const takesValue = (op) => op !== 'changes' && op !== 'other' && op !== 'empty';
 
 export function addRule(config) {
   const field = config.fields[0];
@@ -95,7 +97,7 @@ const plainRule = (rule) => {
 export function setRule(config, index, patch) {
   return edit(config, (c) => {
     let rule = { ...c.rules[index], ...patch };
-    if (rule.op === 'changes' || rule.op === 'other') rule.value = '';
+    if (!takesValue(rule.op)) rule.value = '';
     // "Any other change" stands alone, so its extra conditions go.
     if (rule.op === 'other') rule = plainRule(rule);
     c.rules[index] = rule;
@@ -122,7 +124,7 @@ export function addCondition(config, index) {
 export function setCondition(config, index, at, patch) {
   return edit(config, (c) => {
     const cond = { ...c.rules[index].more[at], ...patch };
-    if (cond.op === 'changes') cond.value = '';
+    if (!takesValue(cond.op)) cond.value = '';
     c.rules[index].more[at] = cond;
   });
 }
@@ -180,7 +182,7 @@ export function fieldName(config, id) {
 
 /** "Guests is above 30", or "Guests is above 30 and Room is Hall A", for the notes. joinText('and') gives the word. */
 export function ruleSummary(config, rule, opText, joinText = (j) => j) {
-  const one = (c) => [fieldName(config, c.field), opText(c.op), c.op === 'changes' || c.op === 'other' ? '' : c.value].filter((x) => x !== '' && x != null).join(' ');
+  const one = (c) => [fieldName(config, c.field), opText(c.op), takesValue(c.op) ? c.value : ''].filter((x) => x !== '' && x != null).join(' ');
   return conditionsOf(rule).map(one).join(` ${joinText(joinOf(rule))} `);
 }
 

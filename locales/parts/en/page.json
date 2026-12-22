@@ -94,6 +94,8 @@
         "above": "is above",
         "below": "is below",
         "is": "is",
+        "isnot": "is not",
+        "empty": "is empty",
         "other": "any other change"
       },
       "issue": {
@@ -104,6 +106,8 @@
         "covered": "Already covered by \"{rule}\".",
         "valueOn": "Add a value for {field}.",
         "numberOn": "{field} needs a number here.",
+        "noValue": "\"Is empty\" takes no value. Clear this box.",
+        "noValueOn": "\"Is empty\" for {field} takes no value. Clear its box.",
         "repeat": "This condition is in the rule twice.",
         "otherMore": "\"Any other change\" works on its own, without more conditions.",
         "tooMany": "A rule can have at most 3 extra conditions.",
