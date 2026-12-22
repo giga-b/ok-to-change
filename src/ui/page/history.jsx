@@ -15,12 +15,12 @@ import { EMPTY_FILTERS, filterHistory, hasFilters, hasSteps, historyChoices, nob
 // Eight columns, so a slightly tighter gap than the other tables.
 const COLS = {
   when: { w: '112px' },
-  ticket: { w: '64px' },
-  change: { grow: 3, min: '124px' },
+  ticket: { w: '100px' }, // a 10-character key such as OKDEMO2-12 on one line
+  change: { grow: 3, min: '108px' },
   status: { grow: 2, min: '112px' },
   by: { grow: 2, min: '100px' },
   answered: { grow: 2, min: '100px' },
-  note: { grow: 4, min: '92px' },
+  note: { grow: 4, min: '72px' },
   steps: { w: '112px', isEnd: true },
 };
 const HGAP = 'space.150';

@@ -11,15 +11,19 @@ import { ASKER, BLOCKERS, answerTeams, fieldName, filterOverview, overviewCounts
 import { actAsLabel } from '../shared/people.js';
 import { useSetup } from './setup.js';
 
-// Shares of the full width, with floors that fit a page about 800px wide. The buttons end at the far right.
+// Shares of the full width, with floors that fit a page about 720px wide (Jira at 1100px leaves about 780).
+// Waiting for fits a team called Entertainment with its icon. Confirm and Decline stack when the column is narrow.
+// Floors 96 + 112 + 136 + 96 + 78 + 96 = 614, five 12px gaps, 16px padding each side: 706px.
 const COLS = {
-  ticket: { grow: 3, min: '120px' },
-  change: { grow: 3, min: '120px' },
-  waitingFor: { grow: 3, min: '110px' },
-  askedBy: { grow: 2, min: '100px' },
+  ticket: { grow: 3, min: '96px' },
+  change: { grow: 3, min: '112px' },
+  waitingFor: { grow: 3, min: '136px' },
+  askedBy: { grow: 2, min: '96px' },
   status: { grow: 2, min: '78px' },
-  act: { grow: 2, min: '160px', isEnd: true },
+  act: { grow: 2, min: '96px', isEnd: true },
 };
+const GAP_O = 'space.150';
+const TABLE_MIN = '720px';
 // Words are read at render time, after the strings are added.
 const header = () => Object.entries(COLS).map(([k, c]) => ({ ...c, label: k === 'act' ? '' : t(`page.overview.col.${k}`) }));
 
@@ -159,14 +163,14 @@ export default function Overview({ goTo }) {
       </Inline>
       {shown.length ? (
         <Card>
-          <Table>
-            <HeaderRow cols={header()} />
+          <Table min={TABLE_MIN}>
+            <HeaderRow cols={header()} gap={GAP_O} />
             {shown.map((row, n) => {
               const mine = answerTeams(row);
               const open = declining && declining.issueId === row.issue.id;
               return (
                 <Stack key={row.issue.id}>
-                  <Row isLast={!open && n === shown.length - 1}>
+                  <Row gap={GAP_O} isLast={!open && n === shown.length - 1}>
                     <Cell {...COLS.ticket}>
                       <Stack>
                         <Link href={row.issue.url}>{row.issue.key}</Link>
@@ -199,7 +203,7 @@ export default function Overview({ goTo }) {
                       {mine.length ? (
                         <Stack space="space.100" alignInline="end">
                           {mine.map((id) => (
-                            <Inline key={id} space="space.100" alignBlock="center" shouldWrap>
+                            <Inline key={id} space="space.100" rowSpace="space.050" alignBlock="center" alignInline="end" shouldWrap>
                               {mine.length > 1 ? <Text size="small">{id === ASKER ? t('page.rules.asker') : (teamOf(row.teams, id) || {}).name}</Text> : null}
                               <ActionButton kind="yes" onPress={() => answer(row, id, true)} isDisabled={busy}>{labels.yes}</ActionButton>
                               {/* The person asking cannot decline their own change. They cancel it on the ticket. */}

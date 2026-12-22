@@ -308,3 +308,28 @@ test('rules page: the condition block, its boxes and the header add up, so every
   assert.match(ui, /<Box xcss=\{boxed\} backgroundColor=\{plain \? undefined : 'color\.background\.neutral'\} paddingInline="space\.200"/);
   assert.match(ui, /<Cell w=\{BLOCK\}>\{conditionBlock\(rule, i, issue\)\}<\/Cell>/);
 });
+
+test('the three tables fit Jira at 1100px (about 780px of content): Rules and Overview without scrolling', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
+  const px = (s) => Number(s.replace('px', ''));
+  // Rules: no column for Add and Remove; they sit under the rule. 16 + 576 + 16 + 140 + 16 = 764.
+  const rules = src('rules.jsx');
+  assert.doesNotMatch(rules, /const ACT =/);
+  assert.match(rules, /const TABLE_MIN = '764px'/);
+  assert.equal(16 + px(/const BLOCK = '(\d+px)'/.exec(rules)[1]) + 16 + 140 + 16, 764);
+  assert.match(rules, /<Table min=\{TABLE_MIN\}>/);
+  assert.match(rules, /below=\{ruleLinks\(rule, i, choices\)\}/);
+  // Overview: the floors, five 12px gaps and the padding come to 706, under its 720 floor.
+  const overview = src('overview.jsx');
+  const mins = [...overview.slice(overview.indexOf('const COLS'), overview.indexOf('};')).matchAll(/min: '(\d+)px'/g)].map((x) => Number(x[1]));
+  assert.equal(mins.length, 6);
+  assert.ok(mins.reduce((a, b) => a + b) + 5 * 12 + 32 <= 720 && 720 <= 780);
+  assert.ok(mins[2] >= 136, 'Waiting for fits Entertainment and its icon');
+  // History: a 10-character key fits, and the floor stays 932.
+  const history = src('history.jsx');
+  assert.ok(px(/ticket: \{ w: '(\d+px)' \}/.exec(history)[1]) >= 96);
+  const fixed = [...history.matchAll(/: \{ w: '(\d+)px'/g)].map((x) => Number(x[1]));
+  const floors = [...history.slice(history.indexOf('const COLS'), history.indexOf('};')).matchAll(/min: '(\d+)px'/g)].map((x) => Number(x[1]));
+  assert.equal([...fixed, ...floors].reduce((a, b) => a + b) + 7 * 12 + 32, 932);
+});

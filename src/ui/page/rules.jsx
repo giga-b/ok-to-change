@@ -14,14 +14,13 @@ import * as m from './model.js';
 
 const SAVE_DELAY = 900;
 // Fixed widths for the three pickers, so they stay snug at the left and "any other change" fits.
-// "Must confirm first" takes the rest and its teams wrap. Add and Remove sit side by side at the far right.
+// "Must confirm first" takes the rest and its teams wrap. Add and Remove sit in the link row under each rule.
 const COLS = {
   detail: { w: '152px' },
   op: { w: '176px' },
   value: { w: '144px' },
   needs: {},
 };
-const ACT = { w: '148px', isEnd: true };
 // A rule's conditions sit in one block of fixed width. Each and-group is a gray box with rounded corners, 16px of
 // padding at the sides and 8px at top and bottom; groups are split by an "—— OR ——" line. A rule with one condition
 // gets the same padding with no gray, so every picker lines up. Inside, a line is detail, check and value at the
@@ -33,12 +32,14 @@ const BLOCK = '576px';
 const boxed = xcss({ borderRadius: 'radius.small' });
 const xSlot = xcss({ width: X_SLOT, minWidth: X_SLOT });
 const orLine = xcss({ flexGrow: 1, borderBottomWidth: 'border.width', borderBottomStyle: 'solid', borderBottomColor: 'color.border' });
-const header = (ro) => [
+// Row padding 16 + block 576 + gap 16 + at least 140 for the teams + padding 16: the table fits 764px, then scrolls.
+const TABLE_MIN = '764px';
+const header = () => [
   { w: '0px', label: '' },
   ...['detail', 'op', 'value'].map((k) => ({ ...COLS[k], label: t(`page.rules.check.col.${k}`) })),
   { w: '40px', label: '' },
   { ...COLS.needs, label: t('page.rules.check.col.needs') },
-].concat(ro ? [] : [{ ...ACT, label: '' }]);
+];
 const mailBox = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 const fakeButton = xcss({ borderRadius: 'radius.small' });
 const textLink = xcss({ borderRadius: 'radius.small', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' } });
@@ -168,7 +169,7 @@ export default function Rules({ goTo }) {
     const word = joinText(join).toUpperCase();
     if (ro) return <Text size="small" weight="bold" color="color.text.subtle">{word}</Text>;
     return (
-      <Tooltip content={t('page.rules.check.flipJoin', { join: joinText(join), other: joinText(other) })}>
+      <Tooltip position="top" content={t('page.rules.check.flipJoin', { join: joinText(join), other: joinText(other) })}>
         {textButton(word, 'color.text.subtle', () => update((c) => m.setJoin(c, i, other, j)))}
       </Tooltip>
     );
@@ -243,12 +244,26 @@ export default function Rules({ goTo }) {
     );
   };
 
-  /** Under a rule: "+ and" adds to the last group, "+ or" starts a new one. In line with the Detail column. */
-  const addLinks = (rule, i) => (ro || !m.canAddCondition(rule) ? undefined : (
+  /**
+   * The line under a rule, in line with the Detail column: "+ and" adds to the last group, "+ or" starts a new one.
+   * At the right, the rule's Add (a team) menu and Remove, so the table needs no column for them.
+   */
+  const ruleLinks = (rule, i, choices) => (ro ? undefined : (
     <Box paddingInlineStart="space.200">
-      <Inline space="space.200">
-        {textButton(t('page.rules.check.addAnd'), 'color.link', () => update((c) => m.addCondition(c, i, 'and')))}
-        {textButton(t('page.rules.check.addOr'), 'color.link', () => update((c) => m.addCondition(c, i, 'or')))}
+      <Inline spread="space-between" alignBlock="center" space="space.200" shouldWrap>
+        <Inline space="space.200" alignBlock="center">
+          {m.canAddCondition(rule) ? textButton(t('page.rules.check.addAnd'), 'color.link', () => update((c) => m.addCondition(c, i, 'and'))) : null}
+          {m.canAddCondition(rule) ? textButton(t('page.rules.check.addOr'), 'color.link', () => update((c) => m.addCondition(c, i, 'or'))) : null}
+        </Inline>
+        <Inline space="space.100" alignBlock="center">
+          {choices.length ? (
+            <Menu
+              hasArrow={false} label={t('page.rules.check.add')} onPick={(id) => update((c) => m.addNeed(c, i, id))}
+              items={choices.map((id) => ({ id, name: find(config, id).name, team: find(config, id) }))}
+            />
+          ) : null}
+          <ActionButton kind="no" onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
+        </Inline>
       </Inline>
     </Box>
   ));
@@ -318,13 +333,13 @@ export default function Rules({ goTo }) {
 
       <Fold title={t('page.rules.check.title')} hint={open.check ? t('page.rules.check.hint') : config.rules.length === 1 ? t('page.rules.check.countOne') : t('page.rules.check.countMany', { count: config.rules.length })} open={open.check} onToggle={() => toggle('check')} isFlush>
         <Stack>
-          <Table min="920px">
-              <HeaderRow cols={header(ro)} isPlain />
+          <Table min={TABLE_MIN}>
+              <HeaderRow cols={header()} isPlain />
               {config.rules.map((rule, i) => {
                 const issue = problems[i];
                 const choices = m.needChoices(config, i);
                 return (
-                  <Row key={`${rule.id}-${rev}`} tone={issue ? (issue.level === 'error' ? 'bad' : 'warn') : undefined} below={addLinks(rule, i)}>
+                  <Row key={`${rule.id}-${rev}`} tone={issue ? (issue.level === 'error' ? 'bad' : 'warn') : undefined} below={ruleLinks(rule, i, choices)}>
                     <Cell w={BLOCK}>{conditionBlock(rule, i, issue)}</Cell>
                     <Cell {...COLS.needs}>
                       <Stack space="space.050">
@@ -342,19 +357,6 @@ export default function Rules({ goTo }) {
                         {issue ? <Text size="small" color={issue.level === 'error' ? 'color.text.danger' : 'color.text.warning'}>{issueText(config, issue, opText, joinText)}</Text> : null}
                       </Stack>
                     </Cell>
-                    {ro ? null : (
-                      <Cell {...ACT}>
-                        <Inline space="space.100" alignBlock="center">
-                          {choices.length ? (
-                            <Menu
-                              hasArrow={false} label={t('page.rules.check.add')} onPick={(id) => update((c) => m.addNeed(c, i, id))}
-                              items={choices.map((id) => ({ id, name: find(config, id).name, team: find(config, id) }))}
-                            />
-                          ) : null}
-                          <ActionButton kind="no" onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
-                        </Inline>
-                      </Cell>
-                    )}
                   </Row>
                 );
               })}
