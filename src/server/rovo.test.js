@@ -221,6 +221,20 @@ test('prompt: a stop card ends the turn, Done is checked first, no rule numbers 
   assert.doesNotMatch(p, /makeNew to true/);
 });
 
+test('prompt: a new setup offers both ways first, lists the six things in order, and checks before it writes', () => {
+  const p = readFileSync(new URL('../rovo/agent-prompt.txt', import.meta.url), 'utf8');
+  assert.match(p, /Want to go one question at a time, or tell me everything in one message\? Here's what I need:/);
+  const items = ['1. Project (required)', '2. Starting template', '3. Details to watch', '4. Teams and their Jira groups', '5. Rules', '6. Sample tickets: yes or no'];
+  const at = items.map((i) => p.indexOf(i));
+  assert.ok(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1])), 'the six things, in order');
+  assert.match(p, /Example: "Set up EVT with the Event booking template\. Teams: Catering \(catering-team\)\. Rule: Guests above 30 needs Catering\. Add sample tickets: yes\."/);
+  assert.match(p, /ask ONE question per turn, in that order/);
+  assert.match(p, /"skip" or "use the template's"/);
+  assert.match(p, /can-set-up, then set-up-project after a yes/);
+  assert.ok(p.length < 9000, `prompt stays compact (${p.length})`);
+  assert.doesNotMatch(p, /—/);
+});
+
 test('every reply starts with one bold status line, then labelled bullets', async () => {
   const { whatIf, whatsWaiting } = setup();
   for (const r of [await whatIf({ issueKey: 'EVT-12', field: 'guests', value: '36' }, ctx), await whatsWaiting({ target: 'EVT-12' }, ctx), await whatIf({ field: 'x' }, ctx)]) {
