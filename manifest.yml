@@ -49,7 +49,7 @@ modules:
       resolver:
         function: resolver
       title:
-        i18n: start.title
+        i18n: start.menu
   jira:customFieldType:
     - key: protected-text
       name: Watched detail
@@ -165,17 +165,16 @@ modules:
         became a new value. Says which teams would need to confirm and why.
         Changes nothing.
       inputs:
-        issueKey:
+        ticket:
           title: Ticket
           type: string
           required: false
-          description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on
-            screen.
-        field:
-          title: Detail
+          description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
+        detail:
+          title: Watched detail
           type: string
           required: true
-          description: The name of the watched detail, such as Guests.
+          description: The name of the watched detail, such as Guests or Priority.
         value:
           title: New value
           type: string

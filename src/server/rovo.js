@@ -52,7 +52,7 @@ export function waitCount(ids) {
   return parts.length ? list(parts) : say('count.none');
 }
 
-const QUESTIONS = ['badTicket', 'badTarget', 'unknownField', 'empty', 'number', 'choice'];
+const QUESTIONS = ['badTicket', 'badTarget', 'unknownField', 'whichField', 'empty', 'number', 'choice'];
 const fail = (code, params = {}) => ({
   outcome: 'error', code, changed: false,
   summary: card(code === 'failed' ? 'error' : QUESTIONS.includes(code) ? 'question' : 'stopped', {}, [['why', say(`error.${code}`, params)], ['choices', params.fields]]),
@@ -133,6 +133,8 @@ export function busyCard(view, ticket) {
 }
 
 /** The ticket key from the model's input, or from the page the person is looking at. */
+/** A name as the person said it, without quotes round it. */
+const unquote = (v) => text(v).replace(/^["'\u201c\u2018](.*)["'\u201d\u2019]$/, '$1').trim();
 const keyFrom = (input, context) => text(input).toUpperCase() || text(context?.jira?.issueKey).toUpperCase();
 
 export function createRovoActions(services) {
@@ -148,18 +150,23 @@ export function createRovoActions(services) {
   async function whatIf(payload = {}, context = {}) {
     const accountId = accountOf(context);
     if (!accountId) return fail('noUser');
-    const issueKey = keyFrom(payload.issueKey ?? payload.context?.jira?.issueKey, context);
+    // ticket and detail, the names propose-change uses. issueKey and field are the names it had before; both work.
+    const issueKey = keyFrom(payload.ticket ?? payload.issueKey ?? payload.context?.jira?.issueKey, context);
     if (!KEY.test(issueKey)) return fail('badTicket');
 
     const got = await read(() => services.getTicketView({ accountId, issueKey }), issueKey);
     if (got.error) return got.error;
     const view = got.data;
 
-    const wanted = text(payload.field).toLowerCase();
-    const field = view.config.fields.find((f) => f.id.toLowerCase() === wanted || f.name.trim().toLowerCase() === wanted);
+    const said = unquote(payload.detail ?? payload.field);
+    const wanted = said.toLowerCase();
+    const field = wanted ? view.config.fields.find((f) => f.id.toLowerCase() === wanted || f.name.trim().toLowerCase() === wanted) : null;
     if (!field) {
       const names = view.config.fields.map((f) => f.name);
-      return names.length ? fail('unknownField', { field: text(payload.field), fields: list(names) }) : fail('noFields');
+      // Only the input names, never the values: enough to tell a missing detail from a wrong one.
+      console.log(`what-if on ${issueKey}: no watched detail for inputs ${Object.keys(payload).join(', ')}`);
+      if (!names.length) return fail('noFields');
+      return fail(wanted ? 'unknownField' : 'whichField', { field: said, fields: list(names) });
     }
 
     // A detail with a list, such as Priority, takes a name from it. Jira's own spelling is used from here on.

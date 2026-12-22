@@ -22,9 +22,9 @@ export function pickable({ setUp = [], others = [] } = {}) {
   return [...setUp, ...others].map((p) => ({ label: `${p.name} (${p.key})`, value: p.key })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/** The project to show first: one that is set up, so its progress means something, or else the first one. */
-export function firstPick({ setUp = [] } = {}, options = []) {
-  return options.find((o) => o.value === setUp[0]?.key) ?? options[0] ?? null;
+/** The project to show first: the one they came from, or one that is set up, so its progress means something, or else the first one. */
+export function firstPick({ setUp = [], from = null } = {}, options = []) {
+  return options.find((o) => o.value === from) ?? options.find((o) => o.value === setUp[0]?.key) ?? options[0] ?? null;
 }
 
 // While Rovo works in the side panel, the steps are read again every few seconds: for a few minutes after the page

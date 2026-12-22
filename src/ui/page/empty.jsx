@@ -34,14 +34,21 @@ function useTemplate() {
  */
 export function StartLink() {
   const [url, setUrl] = useState(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     run('startLink').then((res) => setUrl(res.data?.url ?? null));
   }, []);
   if (!url) return null;
+  // Noted first, so Get started opens on this project. It opens anyway if the note fails.
+  const open = async () => {
+    setBusy(true);
+    await run('startFrom');
+    router.navigate(url);
+  };
   return (
     <Inline space="space.100" alignBlock="center" shouldWrap>
       <Text size="small" color="color.text.subtle">{t('page.start.text')}</Text>
-      <ActionButton kind="plain" onPress={() => router.navigate(url)}>{t('page.start.open')}</ActionButton>
+      <ActionButton kind="plain" isLoading={busy} onPress={open}>{t('page.start.open')}</ActionButton>
     </Inline>
   );
 }

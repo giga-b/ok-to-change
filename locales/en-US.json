@@ -407,6 +407,7 @@
       "noPermission": "You do not have access to {target}.",
       "failed": "I could not read {target} just now.",
       "unknownField": "Ok to Change does not watch \"{field}\".",
+      "whichField": "Which watched detail do you mean?",
       "noFields": "Nothing is watched in this project yet.",
       "empty": "A new value is needed for {field}.",
       "number": "{field} needs a number.",
@@ -668,7 +669,8 @@
       "error": "⛔ **Something went wrong**",
       "lost": "⚠️ **Saved, but not read back**",
       "readyDone": "✅ **Ready for Done**",
-      "projectSetUp": "✅ **{project} is set up**"
+      "projectSetUp": "✅ **{project} is set up**",
+      "alreadySetUp": "ℹ️ **Already set up**"
     },
     "label": {
       "ticket": "Ticket",
@@ -988,6 +990,7 @@
   },
   "start": {
     "title": "Get started with Ok to Change",
+    "menu": "Ok to Change",
     "tagline": "Set the rules. Hold the change. Ask the right team.",
     "what": {
       "watch": "Pick the ticket details to watch, such as a guest count or a date.",

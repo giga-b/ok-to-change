@@ -22,6 +22,8 @@ test('Get started shows a set-up project first, so its progress means something'
   assert.equal(firstPick({ setUp: [{ key: 'ITS' }] }, options).value, 'ITS');
   assert.equal(firstPick({ setUp: [] }, options).value, 'EVT');
   assert.equal(firstPick({}, []), null);
+  assert.equal(firstPick({ setUp: [{ key: 'ITS' }], from: 'EVT' }, options).value, 'EVT', 'the project Get started was opened from');
+  assert.equal(firstPick({ setUp: [{ key: 'ITS' }], from: 'GONE' }, options).value, 'ITS');
 });
 
 test('the project picker lists every project once, by name, with its key', () => {
@@ -57,7 +59,7 @@ test('the manifest has one Get started page, and the same page again in the Jira
   assert.match(manifest, /jira:adminPage:\n    - key: okay-start\n      resource: start\n      render: native\n      resolver:\n        function: resolver\n      title:\n        i18n: start\.title\n      useAsGetStarted: true\n/);
   assert.match(manifest, /- key: start\n    path: src\/ui\/start\.jsx/);
   // Jira lists only an admin page without useAsGetStarted in the sidebar. One of each kind is allowed.
-  assert.match(manifest, /\n    - key: okay-admin\n      resource: start\n      render: native\n      resolver:\n        function: resolver\n      title:\n        i18n: start\.title\n  jira:customFieldType:/);
+  assert.match(manifest, /\n    - key: okay-admin\n      resource: start\n      render: native\n      resolver:\n        function: resolver\n      title:\n        i18n: start\.menu\n  jira:customFieldType:/);
   // The page opens the project page and the agent by these keys.
   const ui = readFileSync(new URL('../start.jsx', import.meta.url), 'utf8');
   assert.match(ui, /PAGE_MODULE = 'okay-page'/);
@@ -74,7 +76,7 @@ test('Get started: two ways to start, both always on screen; the AI way opens Ro
   assert.match(ui, /useProgress\(\(\) => call\('getProgress', \{ projectKey: key \}\), key\)/);
   assert.match(ui, /ask\(promptFor\('waiting', key\)\)/, 'step 5 asks about the picked project');
   assert.doesNotMatch(ui, /kind="quiet"/, 'every step button lines up');
-  assert.match(ui, /<Label labelFor=\{PICKER\}>\{t\('start\.pick'\)\}<\/Label>\n\s+<Box><Select inputId=\{PICKER\}/);
+  assert.match(ui, /<Label labelFor=\{PICKER\}>\{t\('start\.pick'\)\}<\/Label>\n\s+<Inline[^\n]*\n\s+<Box><Select inputId=\{PICKER\}/, 'the label sits above its picker');
   // The note about your own names comes before the prompts, so no Ask Rovo button sits on it.
   assert.ok(ui.indexOf("t('start.ai.yours')") < ui.indexOf('PROMPTS.map('));
   const empty = readFileSync(new URL('../page/empty.jsx', import.meta.url), 'utf8');

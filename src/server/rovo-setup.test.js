@@ -511,7 +511,7 @@ test('set-up-project: a project that is set up already is refused unless the per
   const before = JSON.stringify(w.config());
   const r = await run(w, 'adam', 'setUpProject', { template: 'it service desk' });
   assert.deepEqual([r.code, r.changed], ['alreadySetUp', false]);
-  assert.equal(r.summary, '❓ **I need one more thing**\n- **Why:** EVT is set up already, with 3 details, 3 teams and 3 rules. I can add to it or change it instead. Or say replace to start again: that removes every detail, team and rule it has now.');
+  assert.equal(r.summary, 'ℹ️ **Already set up**\n- **Why:** EVT is set up already, with 3 details, 3 teams and 3 rules. I can add to it or change it instead. Or say replace to start again: that removes every detail, team and rule it has now.');
   assert.equal(JSON.stringify(w.config()), before);
   const again = await run(w, 'adam', 'setUpProject', { template: 'software release', replace: 'yes' });
   assert.equal(again.outcome, 'saved');
@@ -560,7 +560,7 @@ test('B1: "Set up project EVT with the Event booking template" on a set up proje
   const before = JSON.stringify(w.config());
   const r = await call(w, 'adam', 'canSetUp', { template: 'Event booking' });
   assert.deepEqual([r.code, r.changed], ['alreadySetUp', false]);
-  assert.match(r.summary, /^❓ \*\*I need one more thing\*\*\n- \*\*Why:\*\* EVT is set up already/);
+  assert.match(r.summary, /^ℹ️ \*\*Already set up\*\*\n- \*\*Why:\*\* EVT is set up already/);
   assert.equal(w.keys('whatif:').length, 0, 'a refused check leaves no note');
   // Even if the agent skipped the check, the write says the same and saves nothing.
   assert.equal((await call(w, 'adam', 'setUpProject', { template: 'Event booking' })).code, 'alreadySetUp');

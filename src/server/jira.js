@@ -18,6 +18,8 @@ const SYSTEM_FIELDS = ['summary', 'duedate', 'priority'];
 const SAMPLE_TYPES = ['Task', 'Service request', 'IT help', 'Support', 'Incident'];
 const BULK = 100;
 const LOG_FIELDS = 10; // most fields one change log request takes
+/** How many projects one list asks for. A shorter list is every project the person can see. */
+export const PROJECT_PAGE = 50;
 
 const toText = (v) => {
   if (v === null || v === undefined) return '';
@@ -54,7 +56,8 @@ const isDone = (status) => status?.statusCategory?.key === 'done';
 
 /** request(who, path, { method, body }) -> Response, with who 'user' or 'app'. typeId = id of our own field type. */
 export function createJira({ request, typeId }) {
-  async function send(who, path, method = 'GET', body = undefined) {
+  /** quiet: statuses that are an answer here, not a fault, so they are not logged as errors. */
+  async function send(who, path, method = 'GET', body = undefined, { quiet = [] } = {}) {
     const headers = { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) };
     const res = await request(who, path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     if (res.ok) {
@@ -62,7 +65,8 @@ export function createJira({ request, typeId }) {
       return text ? JSON.parse(text) : null;
     }
     // Details go to the log only. They can name things this person may not see.
-    console.error(`Jira ${res.status} as ${who}: ${method} ${path.value.split('?')[0]} ${(await res.text()).slice(0, 500)}`);
+    if (quiet.includes(res.status)) await res.text();
+    else console.error(`Jira ${res.status} as ${who}: ${method} ${path.value.split('?')[0]} ${(await res.text()).slice(0, 500)}`);
     const code = who === 'user' ? { 401: 'no-permission', 403: 'no-permission', 404: 'not-found' }[res.status] : null;
     const error = new AppError(code ?? 'jira-failed', { status: res.status });
     error.refused = res.status >= 400 && res.status < 500;
@@ -173,9 +177,22 @@ export function createJira({ request, typeId }) {
       // type is Jira's projectTypeKey: software, business or service_desk.
       return { id: String(p.id), key: p.key, name: p.name ?? p.key, type: p.projectTypeKey ?? '', teamManaged: p.simplified === true, issueTypes: p.issueTypes ?? [] };
     },
-    /** The first 50 projects this person can see, by name: [{ id, key, name }]. Read as the user, so hidden ones never show. */
+    /**
+     * A project that may be gone, such as one in the trash, or hidden from this person: the project, or null.
+     * Jira says 404 for both, so null is the answer and nothing is logged as an error.
+     */
+    async findProject(idOrKey) {
+      try {
+        const p = await send('user', route`/rest/api/3/project/${idOrKey}`, 'GET', undefined, { quiet: [403, 404] });
+        return { id: String(p.id), key: p.key, name: p.name ?? p.key };
+      } catch (error) {
+        if (error instanceof AppError && ['not-found', 'no-permission'].includes(error.code)) return null;
+        throw error;
+      }
+    },
+    /** The first PROJECT_PAGE projects this person can see, by name: [{ id, key, name }]. Read as the user, so hidden ones never show. */
     async listProjects() {
-      const reply = await send('user', route`/rest/api/3/project/search?maxResults=50&orderBy=name`);
+      const reply = await send('user', route`/rest/api/3/project/search?maxResults=${PROJECT_PAGE}&orderBy=name`);
       return (reply?.values ?? []).map((p) => ({ id: String(p.id), key: p.key, name: p.name ?? p.key }));
     },
     /** Edits to these fields since a time, newest last, leaving out our app's own: [{ id, accountId, items }]. Other apps, like Automation, count. */

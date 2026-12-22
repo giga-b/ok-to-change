@@ -144,6 +144,11 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
       const url = startUrl(app);
       return { url: url && context.accountId && (await jira.isJiraAdmin()) ? url : null };
     },
+    // Open Get started was pressed on a project page: Get started opens on that project.
+    startFrom: async (req) => {
+      await store.noteCameFrom(req.context.accountId, await project(req));
+      return { noted: true };
+    },
     getTips: async ({ context }) => ({ hidden: context.accountId ? await store.getTips(context.accountId) : [] }),
     setTips: async ({ payload, context }) => {
       if (!context.accountId) fail('no-permission');
@@ -218,7 +223,7 @@ async function live() {
 export const CALLS = [
   'getTicket', 'catchUp', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
   'getOverview', 'getRules', 'saveRules', 'addField', 'findGroups', 'listFields', 'getHistory', 'addSamples', 'removeSamples', 'getTips', 'setTips',
-  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo', 'getStarted', 'getProgress', 'startLink',
+  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo', 'getStarted', 'getProgress', 'startLink', 'startFrom',
 ];
 
 /** defineCalls(new Resolver()).getDefinitions() is the resolver handler. */

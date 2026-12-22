@@ -1,6 +1,7 @@
 // Jira Service Management: a service project, the IT service desk template, and Priority as a watched detail.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { logSide } from './jira.js';
 import { createRovoActions } from './rovo.js';
 import { answerSetup } from './rovo-setup.js';
@@ -166,4 +167,35 @@ test('Rovo: a Priority not on the list is refused with the names to pick from, a
   const refused = await answerSetup(server.rovoTicket, 'proposeChange', { ticket: key, detail: 'Priority', value: 'Hight' }, { accountId: 'ann' }, 'ticket.error.failed');
   assert.deepEqual([refused.code, refused.changed], ['choice', false]);
   assert.match(refused.summary, /- \*\*Why:\*\* Pick Priority from the list for .+\.\n- \*\*Choices:\*\* Highest, High, Medium, Low and Lowest/);
+});
+
+test('Rovo: "Change Priority on ITH-2 to High" works with a system Priority field, by the names propose-change uses', async () => {
+  const w = service();
+  await w.ok('adam', 'addSamples', { template: 'itsm' }, null);
+  const issueId = mainId(w);
+  const key = w.issues.get(issueId).key;
+  w.issues.get(issueId).fields.priority = { name: 'Medium' };
+  const server = w.server('ann');
+  const whatIf = (payload) => createRovoActions({ getTicketView: server.getTicketView, getOverview: server.getOverview, noteWhatIf: server.noteWhatIf })
+    .whatIf(payload, { accountId: 'ann' });
+  assert.equal(w.config().fields[0].id, 'priority', 'the Jira system field, by its id');
+  // ticket and detail, as propose-change names them; issueKey and field, the old names; and a name in quotes.
+  for (const payload of [{ ticket: key, detail: 'Priority', value: 'High' }, { issueKey: key, field: 'priority', value: 'high' }, { ticket: key, detail: '"Priority"', value: 'High' }]) {
+    const r = await whatIf(payload);
+    assert.equal(r.canAsk, true, JSON.stringify(payload));
+    assert.match(r.summary, /Priority Medium → High/);
+  }
+  // The what-if note lets propose-change go ahead, with the same names.
+  const asked = await answerSetup(server.rovoTicket, 'proposeChange', { ticket: key, detail: 'Priority', value: 'High', reason: 'testing' }, { accountId: 'ann' }, 'ticket.error.failed');
+  assert.equal(asked.changed, true);
+  // No detail at all: a question with the choices, not "does not watch".
+  const none = await whatIf({ ticket: key, value: 'High' });
+  assert.deepEqual([none.code, none.summary], ['whichField', '❓ **I need one more thing**\n- **Why:** Which watched detail do you mean?\n- **Choices:** Priority, Due date and Affected users']);
+});
+
+test('what-if-change takes the same input names as propose-change', () => {
+  const manifest = readFileSync(new URL('../../manifest.yml', import.meta.url), 'utf8');
+  const inputs = (key) => manifest.split(/\n    - key: /).find((b) => b.startsWith(`${key}\n`)).match(/\n {8}(\w+):\n {10}title:/g).map((m) => m.trim().split(':')[0]);
+  assert.deepEqual(inputs('what-if-change'), ['ticket', 'detail', 'value']);
+  assert.deepEqual(inputs('propose-change').slice(0, 3), ['ticket', 'detail', 'value']);
 });

@@ -26,6 +26,7 @@ const key = {
   chainHead: (project) => `chain-head:${project}`,
   history: (project, at, id) => `history:${project}:${String(LAST - at).padStart(13, '0')}:${id}`,
   tips: (account) => `tips:${account}`,
+  cameFrom: (account) => `came-from:${account}`,
   whatIf: (account, issue) => `whatif:${account}:${issue}`,
   rovoUsed: (account) => `rovo-used:${account}`,
 };
@@ -218,6 +219,9 @@ export function createStore({ kvs, beginsWith, newId, now = Date.now }) {
     // ---- tips, per person --------------------------------------------------------------------
     getTips: async (account) => (await kvs.get(key.tips(account))) ?? [],
     setTips: (account, hidden) => kvs.set(key.tips(account), hidden),
+    // The project someone opened Get started from, so it opens on that project. Kept for an hour.
+    noteCameFrom: (account, projectId) => kvs.set(key.cameFrom(account), { projectId }, { ttl: { value: 1, unit: 'HOURS' } }),
+    getCameFrom: async (account) => (await kvs.get(key.cameFrom(account)))?.projectId ?? null,
 
     // ---- Rovo: the last what-if per person and ticket, and whether a person has used Rovo ----------
     // Kvs drops an expired key late (up to 48 hours), so the reader checks the time in the value too.

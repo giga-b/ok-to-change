@@ -1,6 +1,7 @@
 {
   "start": {
     "title": "Get started with Ok to Change",
+    "menu": "Ok to Change",
     "tagline": "Set the rules. Hold the change. Ask the right team.",
     "what": {
       "watch": "Pick the ticket details to watch, such as a guest count or a date.",

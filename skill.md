@@ -40,7 +40,7 @@ Read tools change nothing. Write tools run only after the person says yes.
 
 | Tool | Use it when | Inputs |
 |---|---|---|
-| `what-if-change` | Someone wants to know what a new value would need, and always before `propose-change`. | `issueKey` ticket key; `field` detail name (required); `value` new value (required) |
+| `what-if-change` | Someone wants to know what a new value would need, and always before `propose-change`. | `ticket` ticket key; `detail` detail name (required); `value` new value (required). The same names as `propose-change` |
 | `whats-waiting` | Someone asks what is waiting on one ticket or a project. Before answering or cancelling. | `target` ticket key or project key |
 | `list-changes` | Someone asks for a list: waiting for me, asked by me, done by me, history, or what waits for a team or person. | `project`; `filter` one of all, for-me, asked-by-me, done-by-me, history, team, person; `name` team or person name |
 | `can-finish` | Someone wants a ticket marked Done. Always before `finish-ticket`. | `ticket` ticket key |
@@ -86,7 +86,7 @@ Note: `add-detail` always adds a second rule too: any other change to that detai
 
 | The person says | You do |
 |---|---|
-| "What happens if EVT-12 gets 36 guests?" | `what-if-change` with issueKey EVT-12, field Guests, value 36. Show the card. |
+| "What happens if EVT-12 gets 36 guests?" | `what-if-change` with ticket EVT-12, detail Guests, value 36. Show the card. |
 | "Change Guests on EVT-12 to 36, two more tables." | `what-if-change` first. If it starts with ⛔, show it and stop. Otherwise show it, ask "Shall I ask for it?", and on yes call `propose-change` with ticket EVT-12, detail Guests, value 36, from the current value, reason "two more tables". |
 | "What is waiting for me in EVT?" | `list-changes` with project EVT, filter for-me. |
 | "Confirm the change on EVT-12 for Catering." | `whats-waiting` with target EVT-12, show it, then on yes `answer-change` with decision confirm, team Catering, and the new value shown. |

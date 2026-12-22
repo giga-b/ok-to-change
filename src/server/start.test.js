@@ -35,7 +35,7 @@ test('Get started: a team with no Jira group is counted, and a new site lists on
   w.kvs.data.set('config:100', { ...config, teams: [...config.teams, { id: 'music', name: 'Music', groupId: null, icon: 'music', color: 'purple' }] });
   assert.equal((await started(w, 'adam')).data.setUp[0].noGroup, 1);
   const fresh = world();
-  assert.deepEqual((await started(fresh, 'adam')).data, { setUp: [], others: [{ id: '100', key: 'EVT', name: 'Events' }] });
+  assert.deepEqual((await started(fresh, 'adam')).data, { setUp: [], others: [{ id: '100', key: 'EVT', name: 'Events' }], from: null });
 });
 
 test('Get started: nobody signed in gets nothing', async () => {
@@ -79,4 +79,35 @@ test('startLink: the Get started address from the app\'s own ids, only for a Jir
   const { startUrl } = await import('./resolver.js');
   assert.equal(startUrl(null), null, 'no ids, no link');
   assert.equal(startUrl({ appId: 'a1' }), null);
+});
+
+test('Get started opens on the project page it was opened from, while the person can still see it', async () => {
+  const w = ready();
+  w.moreProjects.push({ id: '200', key: 'WEB', name: 'Web shop' });
+  assert.equal((await started(w, 'jo')).data.from, null, 'not opened from a project');
+  // Open Get started on EVT's project page.
+  assert.deepEqual(await w.ok('jo', 'startFrom', {}, null), { noted: true });
+  assert.equal((await started(w, 'jo')).data.from, 'EVT');
+  assert.equal((await started(w, 'ann')).data.from, null, 'only for the person who pressed it');
+  // A project the person can no longer see is not opened.
+  w.kvs.data.set('came-from:jo', { projectId: '200' });
+  assert.equal((await started(w, 'jo')).data.from, 'WEB');
+  w.moreProjects[0].hiddenFrom = ['jo'];
+  assert.equal((await started(w, 'jo')).data.from, null);
+});
+
+test('a set-up project that is gone, such as one in the trash, is left out without asking Jira again or logging an error', async (t) => {
+  const w = ready();
+  w.kvs.data.set('config:10206', JSON.parse(JSON.stringify(CONFIG)));
+  const errors = t.mock.method(console, 'error', () => {});
+  w.calls.length = 0;
+  const { data } = await started(w, 'adam');
+  assert.deepEqual(data.setUp.map((p) => p.key), ['EVT']);
+  assert.ok(!w.calls.some((c) => /\/project\/10206/.test(c.path)), 'the full project list already says it is gone');
+  assert.equal(errors.mock.callCount(), 0);
+  // With more projects than one list holds, it is asked for once, quietly.
+  const { createJira } = await import('./jira.js');
+  const quiet = createJira({ request: async () => ({ ok: false, status: 404, text: async () => '{"errorMessages":["No project could be found"]}' }), typeId: 'x' });
+  assert.equal(await quiet.findProject('10206'), null);
+  assert.equal(errors.mock.callCount(), 0);
 });

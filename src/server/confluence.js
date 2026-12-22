@@ -51,7 +51,8 @@ export function createConfluence({ store, jira, changes, text, pages }) {
   /** Projects where the app is set up and this person can see the project: [{ id, key }]. */
   async function setUp() {
     const configs = (await store.listConfigs()).filter((c) => c.config?.fields?.length);
-    const found = await inBatches(configs, (c) => jira.getProject(c.projectId, 'user').catch((error) => {
+    // A project in the trash still has its setup saved. findProject gives null for it, with no error in the log.
+    const found = await inBatches(configs, (c) => jira.findProject(c.projectId).catch((error) => {
       if (error instanceof AppError) return null;
       throw error;
     }));

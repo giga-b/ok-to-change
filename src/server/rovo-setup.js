@@ -640,7 +640,7 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
     if (withSamples && template === 'none') refuse('samplesNeedTemplate');
     const old = await changes.getConfig(project.id);
     const counts = { details: old.fields.length, teams: old.teams.length, rules: old.rules.length };
-    if ((counts.details || counts.teams || counts.rules) && !replace) refuse('alreadySetUp', { project: project.key, ...counts });
+    if ((counts.details || counts.teams || counts.rules) && !replace) refuse('alreadySetUp', { project: project.key, ...counts }, { status: 'alreadySetUp' });
     const details = itemsOf(payload.details, { what: 'details' });
     const teams = itemsOf(payload.teams, { what: 'teams' });
     const rules = itemsOf(payload.rules, { commas: false, max: 20, what: 'rules' });

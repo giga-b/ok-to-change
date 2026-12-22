@@ -133,11 +133,14 @@ function App() {
               {!data && !error ? <Text>{t('shared.loading')}</Text> : null}
               {data && !options.length ? <Text color="color.text.warning">{t('start.noProjects')}</Text> : null}
               {options.length ? (
-                <Inline space="space.100" alignBlock="center" shouldWrap>
+                // The label above its picker, as on a form: a Label keeps a margin on top, so beside the box it sits high.
+                <Stack space="space.050">
                   <Label labelFor={PICKER}>{t('start.pick')}</Label>
-                  <Box><Select inputId={PICKER} appearance="default" spacing="compact" options={options} value={chosen} onChange={(o) => o && setPicked(o)} /></Box>
-                  <ActionButton kind="plain" isDisabled={!key} onPress={() => key && open(key)}>{t('start.open')}</ActionButton>
-                </Inline>
+                  <Inline space="space.100" alignBlock="center" shouldWrap>
+                    <Box><Select inputId={PICKER} appearance="default" spacing="compact" options={options} value={chosen} onChange={(o) => o && setPicked(o)} /></Box>
+                    <ActionButton kind="plain" isDisabled={!key} onPress={() => key && open(key)}>{t('start.open')}</ActionButton>
+                  </Inline>
+                </Stack>
               ) : null}
               {key ? <Progress done={done} /> : null}
             </Stack>

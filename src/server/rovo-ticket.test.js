@@ -15,7 +15,7 @@ const whatIf = (w, user, payload) => {
 };
 /** One Rovo action, as this person. A propose-change first runs its what-if, as the agent must, unless noWhatIf is set. */
 async function run(w, user, name, { noWhatIf = false, ...payload } = {}) {
-  if (name === 'proposeChange' && !noWhatIf) await whatIf(w, user, { issueKey: payload.ticket ?? payload.context?.jira?.issueKey, field: payload.detail, value: payload.value });
+  if (name === 'proposeChange' && !noWhatIf) await whatIf(w, user, { ticket: payload.ticket ?? payload.context?.jira?.issueKey, detail: payload.detail, value: payload.value });
   return answerSetup(w.server(user).rovoTicket, name, payload, { accountId: user }, 'ticket.error.failed');
 }
 const list = (w, user, filter, more = {}) => run(w, user, 'listChanges', { project: 'EVT', filter, ...more });
