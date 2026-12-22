@@ -72,7 +72,8 @@ export function world() {
       issue.fields[field] = to;
     },
     log: [], // { issue, field, from, to, by, at }, oldest first. by is a person, or absent for the app.
-    project: { id: '100', key: 'EVT', simplified: false, issueTypes: [{ id: '1', name: 'Task', subtask: false }] },
+    project: { id: '100', key: 'EVT', name: 'Events', simplified: false, issueTypes: [{ id: '1', name: 'Task', subtask: false }] },
+    moreProjects: [], // { id, key, name, hiddenFrom? } for the Get started page
     screenFields: [{ id: 'summary' }],
     writes: [], // every value saved to a ticket
     mails: [],
@@ -135,7 +136,13 @@ export function world() {
       return reply(200, { permissions: Object.fromEntries(q.get('permissions').split(',').map((p) => [p, { havePermission: has[p] ?? !w.viewers.includes(user) }])) });
     }
     if (at('priority/search')) return reply(200, { values: w.priorities.map((name, i) => ({ id: String(i + 1), name })), startAt: 0, isLast: true });
-    if ((m = at('project/([^/]+)'))) return [w.project.id, w.project.key].includes(m[1]) ? reply(200, w.project) : reply(404, {});
+    // More projects for the Get started page. hiddenFrom: people who cannot see one.
+    const projects = [w.project, ...w.moreProjects].filter((p) => !(who === 'user' && p.hiddenFrom?.includes(user)));
+    if (at('project/search')) return reply(200, { values: projects.slice(0, Number(q.get('maxResults')) || 50), isLast: true });
+    if ((m = at('project/([^/]+)'))) {
+      const found = projects.find((p) => [p.id, p.key].includes(m[1]));
+      return found ? reply(200, found) : reply(404, {});
+    }
     if (at('field') && method === 'GET') return reply(200, w.fields.filter((f) => !w.offScreen.includes(f.id)));
     if (at('field')) {
       const made = { id: `customfield_${++w.next}`, name: body.name, schema: { custom: body.type, type: 'string' } };

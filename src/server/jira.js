@@ -166,7 +166,12 @@ export function createJira({ request, typeId }) {
     async getProject(idOrKey, who = 'user') {
       const p = await send(who, route`/rest/api/3/project/${idOrKey}`);
       // type is Jira's projectTypeKey: software, business or service_desk.
-      return { id: String(p.id), key: p.key, type: p.projectTypeKey ?? '', teamManaged: p.simplified === true, issueTypes: p.issueTypes ?? [] };
+      return { id: String(p.id), key: p.key, name: p.name ?? p.key, type: p.projectTypeKey ?? '', teamManaged: p.simplified === true, issueTypes: p.issueTypes ?? [] };
+    },
+    /** The first 50 projects this person can see, by name: [{ id, key, name }]. Read as the user, so hidden ones never show. */
+    async listProjects() {
+      const reply = await send('user', route`/rest/api/3/project/search?maxResults=50&orderBy=name`);
+      return (reply?.values ?? []).map((p) => ({ id: String(p.id), key: p.key, name: p.name ?? p.key }));
     },
     /** Edits to these fields since a time, newest last, leaving out our app's own: [{ id, accountId, items }]. Other apps, like Automation, count. */
     async recentChanges(issueId, fieldIds, since) {

@@ -75,8 +75,8 @@
       "removeWhat": "This deletes the sample tickets and hides this bar. Your own rules and tickets stay. You can add samples again from Rules, under Sample tickets."
     },
     "empty": {
-      "title": "Nothing here yet",
-      "text": "Add three sample tickets to see how it works. They are marked Sample, and you can remove them at any time.",
+      "title": "Welcome to Ok to Change",
+      "text": "Set the rules. Hold the change. Ask the right team. Four short steps get you started.",
       "pick": "Pick a sample set",
       "event": "Event booking",
       "release": "Software release",
@@ -911,7 +911,51 @@
     },
     "status": "Status",
     "empty": "empty",
-    "glance": " "
+    "glance": " ",
+    "steps": {
+      "title": "Get started in 4 steps",
+      "optional": "(optional)",
+      "open": {
+        "title": "Pick a project and open Ok to Change",
+        "text": "Look for Ok to Change in the project's sidebar or tabs."
+      },
+      "template": {
+        "title": "Start from a template",
+        "text": "Event booking, Software release or IT service desk. It adds sample tickets you can play with and remove later."
+      },
+      "groups": {
+        "title": "Link each team to a Jira group",
+        "text": "Then the team gets an email when a change waits for them. Do it on the Rules tab of the project page."
+      },
+      "try": {
+        "title": "Try it",
+        "text": "On a sample ticket, change a watched detail. Then confirm it with \"Act as\", as each team would."
+      },
+      "rovo": {
+        "title": "Ask Rovo",
+        "text": "Ask Rovo \"What is waiting for me?\" to see the same list in chat.",
+        "prompt": "What is waiting for me?"
+      }
+    }
+  },
+  "start": {
+    "title": "Get started with Ok to Change",
+    "tagline": "Set the rules. Hold the change. Ask the right team.",
+    "what": {
+      "watch": "Pick the ticket details to watch, such as a guest count or a date.",
+      "hold": "When one changes, Ok to Change holds the new value until the teams in your rules confirm it.",
+      "see": "Everyone sees what waits and why: on the ticket, on the project page and in Rovo."
+    },
+    "open": "Open Ok to Change",
+    "askRovo": "Ask Rovo",
+    "noProjects": "You cannot see any Jira projects yet. Make a project first, then come back here.",
+    "setUp": {
+      "title": "Already set up",
+      "counts": "{details} details, {rules} rules, {teams} teams",
+      "noGroupOne": "1 team has no Jira group yet, so it gets no email.",
+      "noGroupMany": "{count} teams have no Jira group yet, so they get no email."
+    },
+    "whoSees": "Only Jira admins see this page. Everyone else finds Ok to Change in the project sidebar and on each ticket."
   },
   "ticket": {
     "loadingTitle": "Loading this ticket",

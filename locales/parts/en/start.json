@@ -1,0 +1,21 @@
+{
+  "start": {
+    "title": "Get started with Ok to Change",
+    "tagline": "Set the rules. Hold the change. Ask the right team.",
+    "what": {
+      "watch": "Pick the ticket details to watch, such as a guest count or a date.",
+      "hold": "When one changes, Ok to Change holds the new value until the teams in your rules confirm it.",
+      "see": "Everyone sees what waits and why: on the ticket, on the project page and in Rovo."
+    },
+    "open": "Open Ok to Change",
+    "askRovo": "Ask Rovo",
+    "noProjects": "You cannot see any Jira projects yet. Make a project first, then come back here.",
+    "setUp": {
+      "title": "Already set up",
+      "counts": "{details} details, {rules} rules, {teams} teams",
+      "noGroupOne": "1 team has no Jira group yet, so it gets no email.",
+      "noGroupMany": "{count} teams have no Jira group yet, so they get no email."
+    },
+    "whoSees": "Only Jira admins see this page. Everyone else finds Ok to Change in the project sidebar and on each ticket."
+  }
+}

@@ -39,8 +39,8 @@
       "removeWhat": "This deletes the sample tickets and hides this bar. Your own rules and tickets stay. You can add samples again from Rules, under Sample tickets."
     },
     "empty": {
-      "title": "Nothing here yet",
-      "text": "Add three sample tickets to see how it works. They are marked Sample, and you can remove them at any time.",
+      "title": "Welcome to Ok to Change",
+      "text": "Set the rules. Hold the change. Ask the right team. Four short steps get you started.",
       "pick": "Pick a sample set",
       "event": "Event booking",
       "release": "Software release",

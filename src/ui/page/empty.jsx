@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Box, Heading, Inline, Select, Stack } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote } from '../shared/ui.jsx';
+import { Steps } from '../shared/Steps.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
 import { firstTemplate, useSetup } from './setup.js';
@@ -25,7 +26,10 @@ function useTemplate() {
   return [picked ?? options.find((o) => o.value === firstTemplate(type)), (o) => o && setPicked(o), options];
 }
 
-/** "Nothing here yet": add sample tickets, or go and set up rules. */
+/**
+ * A first visit: the getting-started steps, with step 1 (open this page) done and step 2 highlighted.
+ * Step 2 holds the template picker: add sample tickets, or go and set up rules.
+ */
 export default function Empty({ onAdded, onOwn }) {
   const [template, setTemplate, options] = useTemplate();
   const { changed } = useSetup();
@@ -44,11 +48,9 @@ export default function Empty({ onAdded, onOwn }) {
     }
   }
 
-  return (
-    <Box padding="space.400" backgroundColor="color.background.neutral.subtle">
-      <Stack space="space.150" alignInline="center">
-        <Heading as="h3" size="medium">{t('page.empty.title')}</Heading>
-        <Text align="center" color="color.text.subtle">{t('page.empty.text')}</Text>
+  const pick = (
+    <Stack space="space.100">
+      <Inline space="space.100" alignBlock="center" shouldWrap>
         <Box>
           <Select
             appearance="default"
@@ -60,11 +62,19 @@ export default function Empty({ onAdded, onOwn }) {
             isDisabled={busy}
           />
         </Box>
-        <Inline space="space.100" alignBlock="center">
-          <ActionButton kind="primary" onPress={add} isLoading={busy}>{t('page.empty.add')}</ActionButton>
-          <ActionButton kind="plain" onPress={onOwn} isDisabled={busy}>{t('page.empty.own')}</ActionButton>
-        </Inline>
-        {error ? <ErrorNote code={error.code} params={error.params} /> : null}
+        <ActionButton kind="primary" onPress={add} isLoading={busy}>{t('page.empty.add')}</ActionButton>
+        <ActionButton kind="plain" onPress={onOwn} isDisabled={busy}>{t('page.empty.own')}</ActionButton>
+      </Inline>
+      {error ? <ErrorNote code={error.code} params={error.params} /> : null}
+    </Stack>
+  );
+
+  return (
+    <Box padding="space.300">
+      <Stack space="space.150">
+        <Heading as="h3" size="medium">{t('page.empty.title')}</Heading>
+        <Text color="color.text.subtle">{t('page.empty.text')}</Text>
+        <Steps current="template" actions={{ template: pick }} />
       </Stack>
     </Box>
   );

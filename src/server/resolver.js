@@ -12,6 +12,7 @@ import { createRovoTicket } from './rovo-ticket.js';
 import { createSample } from './sample.js';
 import { moduleId, syncScreen } from './screen.js';
 import { createSetup } from './setup.js';
+import { createStart } from './start.js';
 import { createStore } from './store.js';
 import { createTag } from './tag.js';
 import { verify } from './trail.js';
@@ -32,6 +33,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
   const done = createDone({ store, changes, text });
   const sample = createSample({ store, jira, text, changes, setup, syncScreen: sync, newId, now });
   const confluence = createConfluence({ store, jira, changes, text, pages });
+  const start = createStart({ store, jira });
 
   /** The ticket comes from Jira's own context. Only the page, which has none, may name one, and it is read as the user. */
   function ticket({ payload, context }) {
@@ -129,6 +131,8 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     // Confluence, read only. The page comes from Confluence's own context when it is there. Either way it is read as the user.
     pageStatus: ({ payload, context }) => confluence.forPage({ accountId: context.accountId, pageId: context.extension?.content?.id ?? payload.pageId }),
     macroStatus: ({ payload, context }) => confluence.forTarget({ accountId: context.accountId, target: payload.target }),
+    // The Get started page, which has no project on screen: projects to pick, and the ones already set up.
+    getStarted: ({ context }) => start.getStarted(context.accountId),
     getTips: async ({ context }) => ({ hidden: context.accountId ? await store.getTips(context.accountId) : [] }),
     setTips: async ({ payload, context }) => {
       if (!context.accountId) fail('no-permission');
@@ -192,7 +196,7 @@ async function live() {
 export const CALLS = [
   'getTicket', 'catchUp', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
   'getOverview', 'getRules', 'saveRules', 'addField', 'findGroups', 'listFields', 'getHistory', 'addSamples', 'removeSamples', 'getTips', 'setTips',
-  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo',
+  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo', 'getStarted',
 ];
 
 /** defineCalls(new Resolver()).getDefinitions() is the resolver handler. */
