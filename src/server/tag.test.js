@@ -26,3 +26,13 @@ test('an outside change to a detail no longer watched does not show on the tag',
   assert.deepEqual(w.calls, [], 'the project comes with the tag, so Jira is not asked');
   assert.equal(await tag({ issue: { id: '1' } }), text('server.tag.idle'), 'without it, the ticket says which project');
 });
+
+test('the tag reads the ticket fresh: right after the last confirm it is idle, not "1 to go"', async () => {
+  const w = ready();
+  const tag = async () => (await w.server().statusTag({ extension: { issue: { id: '1' } } })).status.value.label;
+  await w.ask();
+  await w.ok('cat', 'answer', { teamId: 'catering', yes: true });
+  assert.equal(await tag(), text('server.tag.waiting', { count: 1 }));
+  await w.ok('rob', 'answer', { teamId: 'rooms', yes: true });
+  assert.equal(await tag(), text('server.tag.idle'));
+});

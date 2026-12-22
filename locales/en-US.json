@@ -341,7 +341,7 @@
       },
       "check": {
         "button": "Check the record",
-        "hint": "Each finished change is sealed, so it can't be edited later. Waiting changes are sealed when they finish.",
+        "hint": "Each finished change is sealed. If anyone alters it later, Check the record will show it. Waiting changes are sealed when they finish.",
         "notYet": "Sealed when it finishes",
         "close": "Close the check result",
         "ok": "Record intact. {count} entries checked, none changed since they were written.",
@@ -374,7 +374,7 @@
       "history": {
         "step1": "Each row in the table below shows what changed, who started it and who answered.",
         "step2": "Use the filters above the table to find one person or one status.",
-        "step3": "Each finished change is sealed with a hash, so nobody can edit it later. Check the record proves it."
+        "step3": "Each finished change is sealed with a hash. If anyone alters it later, Check the record shows it."
       }
     },
     "note": {
