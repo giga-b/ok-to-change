@@ -8,6 +8,7 @@ import { run } from './api.js';
 import { Menu } from '../shared/Menu.jsx';
 import { Chip } from './parts.jsx';
 import { LookPicker } from './look.jsx';
+import { Notes } from './empty.jsx';
 import * as m from './model.js';
 
 const box = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
@@ -19,7 +20,7 @@ export default function Details({ config, ro, update }) {
   const [formKey, setFormKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [note, setNote] = useState('');
+  const [notes, setNotes] = useState([]);
   const [query, setQuery] = useState('');
   const [pick, setPick] = useState(null); // detail whose look is being chosen
   const [removing, setRemoving] = useState(null); // detail waiting for "remove its rules too?"
@@ -40,7 +41,7 @@ export default function Details({ config, ro, update }) {
     setBusy(false);
     if (res.error) return setError(res.error);
     update((c) => m.addField(c, res.data.field));
-    setNote(res.data.notes?.[0] ?? '');
+    setNotes(res.data.notes ?? []);
     setName('');
     setFormKey((k) => k + 1);
     return setOpen(false);
@@ -106,7 +107,7 @@ export default function Details({ config, ro, update }) {
           </Stack>
         </Box>
       ) : null}
-      {note ? <Text size="small" color="color.text.warning">{t(`page.note.${note}`)}</Text> : null}
+      <Notes notes={notes} size="small" />
       {error ? <ErrorNote code={error.code} params={error.params} /> : null}
     </Stack>
   );

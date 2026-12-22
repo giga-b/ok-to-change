@@ -1,4 +1,4 @@
-// Rules for a project: the two starting templates, our own fields, screens, and saving what the Rules screen sends.
+// Rules for a project: the three starting templates, our own fields, screens, and saving what the Rules screen sends.
 import { ASKER, BLOCKERS, JOINS, MAX_MORE, MORE_OPS, OPS, ruleIssue } from '../engine/engine.js';
 import { fail } from './jira.js';
 
@@ -15,7 +15,7 @@ export function nextDate(month, day, from) {
   return inYear(year) >= today ? inYear(year) : inYear(year + 1);
 }
 
-// kind: 'ours' = our protected field, 'text' = a normal Jira text field, 'duedate' = the field Jira already has.
+// kind: 'ours' = our protected field, 'text' = a normal Jira text field, 'duedate' and 'priority' = fields Jira already has.
 // Words live in the locale file under server.template.<name>. A value written as @key is looked up there, [month, day] is a date.
 export const TEMPLATES = {
   event: {
@@ -60,7 +60,30 @@ export const TEMPLATES = {
       { key: 'billing', asker: 'ian', values: { version: '3.0', day: [1, 9], server: 'staging-1' }, past: [{ field: 'server', from: 'staging-2', to: 'staging-1', days: 1 }] },
     ],
   },
+  // For a Jira Service Management project. Priority and Due date are on its work items already; the names are Jira's defaults.
+  itsm: {
+    fields: [{ key: 'priority', icon: 'flag', kind: 'priority' }, { key: 'due', icon: 'cal', kind: 'duedate' }, { key: 'users', icon: 'people', kind: 'ours' }],
+    teams: [{ id: 'service-desk', icon: 'help', color: 'blue' }, { id: 'network', icon: 'globe', color: 'teal' }, { id: 'change-board', icon: 'shield', color: 'purple' }],
+    rules: [
+      { field: 'priority', op: 'changes', value: '', needs: ['change-board'] },
+      { field: 'users', op: 'above', value: '50', needs: ['network', 'change-board'] },
+      { field: 'due', op: 'changes', value: '', needs: ['service-desk'] },
+    ],
+    outside: { field: 'due', value: [1, 22] },
+    tickets: [
+      {
+        key: 'email', main: true, asker: 'dana', values: { priority: 'High', due: [1, 15], users: '40' },
+        past: [
+          { field: 'due', from: [1, 12], to: [1, 15], team: 'service-desk', yes: true, days: 3 },
+          { field: 'priority', from: 'High', to: 'Highest', team: 'change-board', yes: false, days: 4 },
+        ],
+      },
+      { key: 'vpn', asker: 'nora', values: { priority: 'Medium', due: [1, 20], users: '30' }, pending: { field: 'users', to: '120', hours: 6 } },
+      { key: 'laptops', asker: 'ian', values: { priority: 'Low', due: [1, 9], users: '8' }, past: [{ field: 'users', from: '6', to: '8', days: 1 }] },
+    ],
+  },
 };
+const TYPE_OF = { ours: 'string', text: 'string', duedate: 'date', priority: 'priority' };
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const words = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -78,8 +101,16 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
     return value.startsWith('@') ? text(`server.template.${template}.value.${value.slice(1)}`) : value;
   }
 
-  /** Puts fields on the project's screens. Returns notes for what could not be done, because the app works without it. */
+  /**
+   * Puts fields on the project's screens. Returns notes for what could not be done, because the app works without it.
+   * A service project's request forms have their own field lists, which apps cannot change, so its customers are told nothing.
+   */
   async function showFields(project, fieldIds) {
+    const portal = project.type === 'service_desk' ? ['service-portal'] : [];
+    return [...(await addToScreens(project, fieldIds)), ...portal];
+  }
+  async function addToScreens(project, fieldIds) {
+    if (!fieldIds.length) return [];
     if (project.teamManaged) return ['team-managed-screens'];
     try {
       // Other projects can share these screens. Jira lets only its own admins change them, so the app does too.
@@ -106,7 +137,7 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
       const made = kind === 'ours' || kind === 'text';
       const label = word(`field.${f.key}`);
       const id = made ? await jira.ensureField(label, kind, text('server.fieldHelp')) : kind;
-      fields.push({ key: f.key, made, field: { id, name: label, icon: f.icon, source: kind === 'ours' ? 'ours' : 'jira', type: made ? 'string' : 'date' } });
+      fields.push({ key: f.key, made, field: { id, name: label, icon: f.icon, source: kind === 'ours' ? 'ours' : 'jira', type: TYPE_OF[kind] } });
     }
     const fieldIds = Object.fromEntries(fields.map((f) => [f.key, f.field.id]));
     const notes = await showFields(project, fields.filter((f) => f.made).map((f) => f.field.id));

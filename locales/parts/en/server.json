@@ -116,6 +116,37 @@
             "blocker": "Tax table"
           }
         }
+      },
+      "itsm": {
+        "field": {
+          "priority": "Priority",
+          "due": "Due date",
+          "users": "Affected users"
+        },
+        "team": {
+          "service-desk": "Service desk",
+          "network": "Network",
+          "change-board": "Change board"
+        },
+        "person": {
+          "service-desk": "Ravi Shah",
+          "network": "Lena Park",
+          "change-board": "Hugo Grant"
+        },
+        "ticket": {
+          "email": {
+            "title": "Email outage for the sales team",
+            "blocker": "Mail server patch"
+          },
+          "vpn": {
+            "title": "VPN drops at the Leeds office",
+            "blocker": "Firewall update"
+          },
+          "laptops": {
+            "title": "New laptops for the design team",
+            "blocker": "Order approval"
+          }
+        }
       }
     },
     "empty": "empty",

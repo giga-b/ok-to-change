@@ -14,7 +14,8 @@ export const fail = (code, params) => { throw new AppError(code, params); };
 export const SAMPLE_PROPERTY = 'ok-to-change-sample';
 const TEXT_FIELD = 'com.atlassian.jira.plugin.system.customfieldtypes:textfield';
 const JIRA_TYPES = [TEXT_FIELD, 'com.atlassian.jira.plugin.system.customfieldtypes:float', 'com.atlassian.jira.plugin.system.customfieldtypes:datepicker'];
-const SYSTEM_FIELDS = ['summary', 'duedate'];
+const SYSTEM_FIELDS = ['summary', 'duedate', 'priority'];
+const SAMPLE_TYPES = ['Task', 'Service request', 'IT help', 'Support', 'Incident'];
 const BULK = 100;
 const LOG_FIELDS = 10; // most fields one change log request takes
 
@@ -33,7 +34,19 @@ export function fromJira(field, raw) {
 
 function toJira(field, value) {
   if (value === '') return null;
+  // Jira takes a priority by its name, as the app shows it.
+  if (field.type === 'priority') return { name: value };
   return field.type === 'number' ? Number(value) : value;
+}
+
+/**
+ * One side ('from' or 'to') of a change log item, as the raw value the app reads. Priority keeps its id in from and to,
+ * and the app works with its name, so priority uses the words. "toString" is what Jira calls it; only its own one counts.
+ */
+export function logSide(item, side) {
+  const own = (k) => (Object.hasOwn(item, k) ? item[k] : null);
+  const words = own(side === 'from' ? 'fromString' : 'toString');
+  return item.fieldId === 'priority' ? words : own(side) ?? words;
 }
 
 const isBlocks = (type) => type?.name === 'Blocks' || String(type?.inward).toLowerCase() === 'is blocked by';
@@ -83,8 +96,7 @@ export function createJira({ request, typeId }) {
             for (const item of history.items) {
               const key = `${log.issueId} ${item.fieldId}`;
               const at = Number(history.id);
-              // "toString" is what Jira calls it. Every object has a toString, so only its own one counts.
-              if (!(newest[key]?.at > at)) newest[key] = { at, value: item.to ?? (Object.hasOwn(item, 'toString') ? item.toString : null) };
+              if (!(newest[key]?.at > at)) newest[key] = { at, value: logSide(item, 'to') };
             }
           }
         }
@@ -153,7 +165,8 @@ export function createJira({ request, typeId }) {
     // ---- reading --------------------------------------------------------------------------------
     async getProject(idOrKey, who = 'user') {
       const p = await send(who, route`/rest/api/3/project/${idOrKey}`);
-      return { id: String(p.id), key: p.key, teamManaged: p.simplified === true, issueTypes: p.issueTypes ?? [] };
+      // type is Jira's projectTypeKey: software, business or service_desk.
+      return { id: String(p.id), key: p.key, type: p.projectTypeKey ?? '', teamManaged: p.simplified === true, issueTypes: p.issueTypes ?? [] };
     },
     /** Edits to these fields since a time, newest last, leaving out our app's own: [{ id, accountId, items }]. Other apps, like Automation, count. */
     async recentChanges(issueId, fieldIds, since) {
@@ -277,7 +290,9 @@ export function createJira({ request, typeId }) {
 
     // ---- sample tickets ---------------------------------------------------------------------------
     async createSample(project, summary) {
-      const type = project.issueTypes.find((t) => !t.subtask && t.name === 'Task') ?? project.issueTypes.find((t) => !t.subtask && (t.hierarchyLevel ?? 0) === 0);
+      // A service project may have no Task, and its Change or Problem types can need more fields, so plain request types come next.
+      const plain = SAMPLE_TYPES.map((name) => project.issueTypes.find((t) => !t.subtask && t.name === name)).find(Boolean);
+      const type = plain ?? project.issueTypes.find((t) => !t.subtask && (t.hierarchyLevel ?? 0) === 0);
       if (!type) fail('jira-failed');
       const made = await send('app', route`/rest/api/3/issue`, 'POST', {
         fields: { project: { id: project.id }, issuetype: { id: type.id }, summary },

@@ -4,7 +4,7 @@ import { Text } from '../shared/Text.jsx';
 import { ActionButton, ChangeCell, ErrorNote, Panel, PanelBody, PersonChip, StatusTag, TeamTile } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
-import Empty from './empty.jsx';
+import Empty, { Notes } from './empty.jsx';
 import PageTip from './tip.jsx';
 import { Card, Cell, HeaderRow, Page, Row, Table } from './parts.jsx';
 import { ASKER, BLOCKERS, answerTeams, fieldName, filterOverview, overviewCounts, showEmptyCard, teamOf, whenText } from './model.js';
@@ -31,7 +31,7 @@ export default function Overview({ goTo }) {
   const [as, setAs] = useState('');
   const [filter, setFilter] = useState('all');
   const [flash, setFlash] = useState('');
-  const [note, setNote] = useState('');
+  const [notes, setNotes] = useState([]);
   const [declining, setDeclining] = useState(null); // { issueId, teamId }
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
@@ -58,7 +58,7 @@ export default function Overview({ goTo }) {
   const { rows, hasSamples, people } = data;
   if (showEmptyCard(data)) return (
     <Page><Stack space="space.200">
-      <Card><Empty onAdded={(notes) => { setNote(notes[0] ?? ''); loadRules(); load(''); }} onOwn={() => goTo('rules')} /></Card>
+      <Card><Empty onAdded={(added) => { setNotes(added); loadRules(); load(''); }} onOwn={() => goTo('rules')} /></Card>
     </Stack></Page>
   );
 
@@ -145,7 +145,7 @@ export default function Overview({ goTo }) {
         </PanelBody></Panel>
       ) : null}
       <PageTip screen="overview" goTo={goTo} />
-      {note ? <Panel tone="wait"><PanelBody><Text>{t(`page.note.${note}`)}</Text></PanelBody></Panel> : null}
+      {notes.length ? <Panel tone="wait"><PanelBody><Stack space="space.100"><Notes notes={notes} /></Stack></PanelBody></Panel> : null}
       {flash ? <Panel tone="good"><PanelBody><Text>{flash}</Text></PanelBody></Panel> : null}
       {error ? <ErrorNote code={error.code} params={error.params} /> : null}
       <Heading as="h2" size="large">{t('page.overview.title')}</Heading>

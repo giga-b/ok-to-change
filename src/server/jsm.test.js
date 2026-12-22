@@ -1,0 +1,104 @@
+// Jira Service Management: a service project, the IT service desk template, and Priority as a watched detail.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { logSide } from './jira.js';
+import { TEMPLATES } from './setup.js';
+import { world } from './testkit.js';
+
+test.beforeEach(({ mock }) => mock.method(console, 'error', () => {}));
+
+const reply = (status, body) => ({ ok: status < 300, status, text: async () => JSON.stringify(body) });
+const mainId = (w) => w.keys('sample:').map((k) => [k.slice(7), w.kvs.data.get(k)]).find(([, s]) => s.main)[0];
+
+/** A company-managed service project as Jira describes it: no Task, and a Change type listed first. */
+function service({ teamManaged = false } = {}) {
+  const w = world();
+  w.jiraAdmins.push('adam');
+  w.project = {
+    ...w.project, projectTypeKey: 'service_desk', simplified: teamManaged,
+    issueTypes: [{ id: '20', name: 'Change', subtask: false }, { id: '21', name: 'Service request', subtask: false }, { id: '22', name: 'Sub-task', subtask: true }],
+  };
+  w.fields.push({ id: 'priority', name: 'Priority', schema: { system: 'priority', type: 'priority' } });
+  w.made = [];
+  w.intercept = (who, method, path, body) => {
+    if (method === 'POST' && path === '/rest/api/3/issue') w.made.push(body.fields.issuetype.id);
+  };
+  return w;
+}
+
+test('itsm template: Priority, Due date and Affected users, three teams, three rules', () => {
+  const t = TEMPLATES.itsm;
+  assert.deepEqual(t.fields.map((f) => [f.key, f.kind]), [['priority', 'priority'], ['due', 'duedate'], ['users', 'ours']]);
+  assert.deepEqual(t.teams.map((x) => x.id), ['service-desk', 'network', 'change-board']);
+  assert.deepEqual(t.rules.map((r) => [r.field, r.op, r.value, r.needs]), [
+    ['priority', 'changes', '', ['change-board']], ['users', 'above', '50', ['network', 'change-board']], ['due', 'changes', '', ['service-desk']],
+  ]);
+});
+
+test('a service project takes the IT service desk samples, and is told about the portal', async () => {
+  const w = service();
+  const added = await w.ok('adam', 'addSamples', { template: 'itsm' }, null);
+  assert.deepEqual(added, { added: 3, notes: ['service-portal'] });
+  // Six tickets, all as a plain request type, never as Change.
+  assert.deepEqual([w.made.length, [...new Set(w.made)]], [6, ['21']]);
+  const config = w.config();
+  assert.deepEqual(config.fields.map((f) => [f.name, f.type, f.source]), [['Priority', 'priority', 'jira'], ['Due date', 'date', 'jira'], ['Affected users', 'string', 'ours']]);
+  assert.deepEqual(config.fields.slice(0, 2).map((f) => f.id), ['priority', 'duedate']);
+  assert.deepEqual(config.teams.map((x) => x.name), ['Service desk', 'Network', 'Change board']);
+  assert.equal(config.rules.length, 3);
+  // Jira was sent priorities by name, and the ticket reads back the name.
+  const main = mainId(w);
+  assert.deepEqual(w.issues.get(main).fields.priority, { name: 'High' });
+  const view = await w.ok('ann', 'getTicket', {}, main);
+  assert.equal(view.values.priority, 'High');
+  // The VPN ticket waits: 120 affected users is above 50.
+  const { rows } = await w.ok('ann', 'getOverview', {}, null);
+  assert.deepEqual(rows.map((r) => [r.state, r.left.map((l) => l.label)]), [['waiting', ['Network', 'Change board']]]);
+  assert.equal(w.synced.length, 1);
+});
+
+test('a Priority change waits for the Change board, then Jira gets the new name', async () => {
+  const w = service();
+  await w.ok('adam', 'addSamples', { template: 'itsm' }, null);
+  const main = mainId(w);
+  const asked = await w.ok('ann', 'propose', { next: { priority: 'Highest' } }, main);
+  assert.deepEqual(asked.waiting.left, ['change-board']);
+  assert.deepEqual(w.issues.get(main).fields.priority, { name: 'High' });
+  const done = await w.ok('ann', 'answer', { teamId: 'change-board', yes: true, as: 'change-board' }, main);
+  assert.equal(done.saved.kind, 'confirmed');
+  assert.deepEqual(w.issues.get(main).fields.priority, { name: 'Highest' });
+});
+
+test('screens that cannot be changed in a service project are a note, not a crash', async () => {
+  const w = service();
+  const plain = w.intercept;
+  w.intercept = (who, method, path, body) => (path.startsWith('/rest/api/3/issuetypescreenscheme/project') ? reply(404, {}) : plain(who, method, path, body));
+  assert.deepEqual((await w.ok('adam', 'addSamples', { template: 'itsm' }, null)).notes, ['screens-failed', 'service-portal']);
+  const { config } = await w.ok('adam', 'getRules', {}, null);
+  await w.ok('adam', 'saveRules', { config }, null);
+  assert.equal(w.synced.length, 2);
+  assert.deepEqual((await w.ok('adam', 'addField', { name: 'Site' }, null)).notes, ['screens-failed', 'service-portal']);
+});
+
+test('a team-managed service project works the same, with both notes', async () => {
+  const w = service({ teamManaged: true });
+  assert.deepEqual((await w.ok('adam', 'addSamples', { template: 'itsm' }, null)).notes, ['team-managed-screens', 'service-portal']);
+});
+
+test('a Priority edit in Jira is read by name, not by its id', async () => {
+  assert.equal(logSide({ fieldId: 'priority', from: '3', fromString: 'Medium', to: '2', toString: 'High' }, 'from'), 'Medium');
+  assert.equal(logSide({ fieldId: 'priority', from: '3', fromString: 'Medium', to: '2', toString: 'High' }, 'to'), 'High');
+  assert.equal(logSide({ fieldId: 'duedate', from: '2026-01-12', fromString: '12/Jan/26', to: null, toString: null }, 'from'), '2026-01-12');
+  assert.equal(logSide({ fieldId: 'duedate', from: null, fromString: null }, 'to'), null);
+
+  const w = service();
+  await w.ok('adam', 'addSamples', { template: 'itsm' }, null);
+  const main = mainId(w);
+  w.issues.get(main).fields.priority = { name: 'Highest' };
+  await w.server().ticketChanged({
+    issue: { id: main, fields: { project: { id: '100' } } }, atlassianId: 'eve',
+    changelog: { id: '901', items: [{ fieldId: 'priority', from: '2', fromString: 'High', to: '1', toString: 'Highest' }] },
+  });
+  const view = await w.ok('ann', 'getTicket', {}, main);
+  assert.deepEqual(view.outside.changes.map((c) => [c.field, c.from, c.to]), [['priority', 'High', 'Highest']]);
+});

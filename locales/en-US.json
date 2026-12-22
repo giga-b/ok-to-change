@@ -82,7 +82,8 @@
       "event": "Event booking",
       "release": "Software release",
       "add": "Add sample tickets",
-      "own": "Set up my own rules"
+      "own": "Set up my own rules",
+      "itsm": "IT service desk"
     },
     "rules": {
       "title": "Rules",
@@ -363,7 +364,8 @@
     },
     "note": {
       "team-managed-screens": "You can use the new details in the Ok to Change panel now. To also see them in the ticket's own Details list, add them in Project settings, Work types.",
-      "screens-failed": "You can use the new details in the Ok to Change panel now. Jira did not let us add them to the ticket's own Details list. A Jira admin can add them to the screens."
+      "screens-failed": "You can use the new details in the Ok to Change panel now. Jira did not let us add them to the ticket's own Details list. A Jira admin can add them to the screens.",
+      "service-portal": "This is a service project. The hold works where agents work on the ticket. Customers on the portal do not see the watched details or the hold, because request forms keep their own field lists."
     },
     "samples": {
       "title": "Sample tickets",
@@ -806,6 +808,37 @@
           "billing": {
             "title": "Billing update",
             "blocker": "Tax table"
+          }
+        }
+      },
+      "itsm": {
+        "field": {
+          "priority": "Priority",
+          "due": "Due date",
+          "users": "Affected users"
+        },
+        "team": {
+          "service-desk": "Service desk",
+          "network": "Network",
+          "change-board": "Change board"
+        },
+        "person": {
+          "service-desk": "Ravi Shah",
+          "network": "Lena Park",
+          "change-board": "Hugo Grant"
+        },
+        "ticket": {
+          "email": {
+            "title": "Email outage for the sales team",
+            "blocker": "Mail server patch"
+          },
+          "vpn": {
+            "title": "VPN drops at the Leeds office",
+            "blocker": "Firewall update"
+          },
+          "laptops": {
+            "title": "New laptops for the design team",
+            "blocker": "Order approval"
           }
         }
       }

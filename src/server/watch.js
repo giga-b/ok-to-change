@@ -1,6 +1,6 @@
 // Jira tells us a ticket changed (sometimes minutes late, and possibly twice). Opening the ticket also catches up on its last edits. Two things matter:
 // a watched detail changed without the app, and a blocking ticket became done. A move to another project ends a waiting change.
-import { fromJira } from './jira.js';
+import { fromJira, logSide } from './jira.js';
 
 const idOf = (item) => item.fieldId ?? item.field;
 
@@ -28,7 +28,7 @@ export function createWatch({ store, jira, changes, text, now = Date.now }) {
 
     const watched = items.flatMap((item) => {
       const field = config.fields.find((f) => f.id === idOf(item));
-      return field ? [{ field: field.id, from: fromJira(field, item.from ?? item.fromString), to: fromJira(field, item.to ?? (Object.hasOwn(item, 'toString') ? item.toString : null)) }] : [];
+      return field ? [{ field: field.id, from: fromJira(field, logSide(item, 'from')), to: fromJira(field, logSide(item, 'to')) }] : [];
     });
     const again = new Set(moved ? [issue.id] : []);
     if (watched.length) {

@@ -5,12 +5,17 @@ import { ActionButton, ErrorNote } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
 
+// The sample sets the server offers. Read at render time, after the strings are added.
+const templates = () => ['event', 'release', 'itsm'].map((value) => ({ label: t(`page.empty.${value}`), value }));
+
+/** The notes setup returned, such as a service project's portal note. */
+export function Notes({ notes, size }) {
+  return notes.map((n) => <Text key={n} size={size} color="color.text.warning">{t(`page.note.${n}`)}</Text>);
+}
+
 /** "Nothing here yet": add sample tickets, or go and set up rules. */
 export default function Empty({ onAdded, onOwn }) {
-  const options = [
-    { label: t('page.empty.event'), value: 'event' },
-    { label: t('page.empty.release'), value: 'release' },
-  ];
+  const options = templates();
   const [template, setTemplate] = useState(options[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -52,23 +57,23 @@ export default function Empty({ onAdded, onOwn }) {
 
 /** Rules page: add a sample set again, or remove the samples. Only for project admins. */
 export function SampleTools({ onChanged }) {
-  const options = [
-    { label: t('page.empty.event'), value: 'event' },
-    { label: t('page.empty.release'), value: 'release' },
-  ];
+  const options = templates();
   const [template, setTemplate] = useState(options[0]);
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState('');
+  const [notes, setNotes] = useState([]);
   const [error, setError] = useState(null);
 
   async function act(name, payload, word) {
     setBusy(name);
     setError(null);
     setDone('');
+    setNotes([]);
     const res = await run(name, payload);
     setBusy('');
     if (res.error) return setError(res.error);
     setDone(word);
+    setNotes(res.data?.notes ?? []);
     return onChanged();
   }
 
@@ -83,6 +88,7 @@ export function SampleTools({ onChanged }) {
         <ActionButton kind="quiet" onPress={() => act('removeSamples', undefined, t('page.sample.removed'))} isLoading={busy === 'removeSamples'}>{t('page.sample.remove')}</ActionButton>
       </Inline>
       {done ? <Text color="color.text.success">{done}</Text> : null}
+      <Notes notes={notes} />
       {error ? <ErrorNote code={error.code} params={error.params} /> : null}
     </Stack>
   );
