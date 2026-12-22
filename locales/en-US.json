@@ -114,15 +114,15 @@
         "any": "Any",
         "nobody": "Nobody yet",
         "takeOut": "Take out {name}",
-        "remove": "Remove",
+        "remove": "Remove rule",
         "addRule": "+ Add rule",
-        "moreTeams": "+ Add team",
+        "moreTeams": "+ New team",
         "noFields": "Add a detail first, then add a rule for it.",
         "ours": "{names}: protected. Only this app can change {it}.",
         "jira": "{names}: Jira's own field. If anyone changes it outside this app, the ticket is flagged and you can put it back.",
         "itOne": "it",
         "itMany": "them",
-        "add": "Choose team",
+        "add": "+ Add team",
         "rest": "Not covered above",
         "free": "Nobody: saves right away",
         "default": "A detail with no matching rule waits until the person asking confirms it, so every change is on record. To let a detail save right away, give it an \"any other change\" rule with nobody in it.",
@@ -1205,9 +1205,9 @@
     "button": {
       "preview": "What would happen?",
       "save": "Save",
-      "ask": "Ask the teams",
+      "ask": "Send for OK",
       "saveWhenUnblocked": "Save when unblocked",
-      "hold": "Hold for my OK"
+      "hold": "Send for OK"
     },
     "reason": {
       "changes": "{field} changes",
@@ -1340,7 +1340,7 @@
     "tip": {
       "try": "Change {field} to {value} and press \"What would happen?\" Nothing is saved.",
       "tryAny": "Change a detail and press \"What would happen?\" Nothing is saved.",
-      "ask": "Press \"Ask the teams\". The ticket keeps the old value.",
+      "ask": "Press \"Send for OK\". The ticket keeps the old value.",
       "finish": "Act as each team and confirm. Finish the blocking ticket, and the value changes.",
       "pick": "Pick a name next to \"Act as\" to see what that person sees.",
       "answer": "Confirm or decline as each team. When everyone is done, the value changes."

@@ -30,9 +30,9 @@
     "button": {
       "preview": "What would happen?",
       "save": "Save",
-      "ask": "Ask the teams",
+      "ask": "Send for OK",
       "saveWhenUnblocked": "Save when unblocked",
-      "hold": "Hold for my OK"
+      "hold": "Send for OK"
     },
     "reason": {
       "changes": "{field} changes",
@@ -165,7 +165,7 @@
     "tip": {
       "try": "Change {field} to {value} and press \"What would happen?\" Nothing is saved.",
       "tryAny": "Change a detail and press \"What would happen?\" Nothing is saved.",
-      "ask": "Press \"Ask the teams\". The ticket keeps the old value.",
+      "ask": "Press \"Send for OK\". The ticket keeps the old value.",
       "finish": "Act as each team and confirm. Finish the blocking ticket, and the value changes.",
       "pick": "Pick a name next to \"Act as\" to see what that person sees.",
       "answer": "Confirm or decline as each team. When everyone is done, the value changes."
