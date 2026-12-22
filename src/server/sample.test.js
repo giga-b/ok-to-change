@@ -113,3 +113,20 @@ test('a sample opened by its key, as the page does, is still a sample', async ()
   assert.equal((await w.ok('ann', 'getTicket', { issueId: w.issues.get(id).key }, null)).sample, true);
   assert.equal((await w.ok('ann', 'getTicket', { issueId: id }, null)).sample, true);
 });
+
+test('the sample ticket panel says who may remove the samples, and an admin can remove them from there', async () => {
+  const w = world();
+  await w.ok('adam', 'addSamples', { template: 'event' }, null);
+  const id = mainId(w);
+  w.addIssue('1');
+  assert.equal((await w.ok('adam', 'getTicket', {}, id)).canRemoveSamples, true);
+  assert.equal((await w.ok('ann', 'getTicket', {}, id)).canRemoveSamples, false);
+  w.calls = [];
+  assert.equal((await w.ok('adam', 'getTicket', {}, '1')).canRemoveSamples, false);
+  assert.ok(!w.calls.some((c) => c.path.includes('mypermissions') && c.path.includes('ADMINISTER_PROJECTS')), 'a real ticket does not ask');
+  // From the panel, as from the page: only an admin, and the ticket on screen is deleted with the rest.
+  assert.equal(await w.code('ann', 'removeSamples', {}, id), 'not-admin');
+  assert.deepEqual(await w.ok('adam', 'removeSamples', {}, id), { removed: 3 });
+  assert.equal(w.issues.has(id), false);
+  assert.deepEqual([[...w.issues.keys()], w.keys('sample:')], [['1'], []]);
+});

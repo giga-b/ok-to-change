@@ -220,8 +220,12 @@ export function sampleBar(view) {
   return {
     finish: open.length ? open[0].key : null,
     outside: !view.waiting && !view.outside,
+    canRemove: view.canRemoveSamples === true,
   };
 }
+
+/** What pressing "Sample" or "Remove samples" opens: the question for an admin, a note for anyone else. */
+export const removeStep = (view) => (view.canRemoveSamples === true ? 'ask' : 'denied');
 
 /** After these errors the screen is out of date, so read it again. */
 export const needsRefresh = (code) => ['stale', 'busy', 'already', 'not-needed', 'conflict'].includes(code);

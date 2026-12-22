@@ -845,7 +845,17 @@
     "nothing": "Nothing is waiting for you on this ticket.",
     "sample": {
       "finish": "Finish {key}",
-      "outside": "Change it from outside"
+      "outside": "Change it from outside",
+      "remove": "Remove samples",
+      "removeTitle": "Remove all sample tickets?",
+      "removeWhat": "This deletes the sample tickets and their sample changes. Your own rules and tickets stay.",
+      "addBack": "You can add them back any time on the Rules page, under Sample tickets.",
+      "removeYes": "Remove samples",
+      "keep": "Keep them",
+      "openPage": "Open the {app} page",
+      "notAdmin": "Only a project admin can remove the samples. Ask one, or see the Rules page.",
+      "removed": "Sample tickets removed. This ticket was a sample, so it is gone now.",
+      "badge": "Sample. Press to remove the sample tickets."
     },
     "links": {
       "summaryUnknown": "Linked pages and tickets that show {fields}",

@@ -553,11 +553,13 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     const sample = Boolean(ctx.sample);
     // The rules were read when the ticket was opened. A change from another project reads its own.
     const loadHere = (waiting) => load(waiting, waiting?.projectId === issue.projectId ? config : null);
-    const [state, declined, outside, teams] = await Promise.all([
+    const [state, declined, outside, teams, canRemoveSamples] = await Promise.all([
       Object.hasOwn(known, 'state') ? known.state : store.getWaiting(issue.id).then(loadHere),
       Object.hasOwn(known, 'declined') ? known.declined : store.getDeclined(issue.id),
       Object.hasOwn(known, 'outside') ? known.outside : store.getOutside(issue.id),
       known.teams ?? myTeams(ctx),
+      // Only a sample asks Jira this, with the same check as removeSamples.
+      sample ? jira.isAdmin(issue.projectId) : false,
     ]);
     const left = !state ? [] : result.left ?? remaining(forEngine(state), openKeys(await jira.getIssue('app', issue.id)));
     const by = state?.change.by;
@@ -565,6 +567,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     return {
       issue: headOf(issue),
       sample,
+      canRemoveSamples,
       people: sample ? actAs(ctx.sample.asker, config) : [],
       asker: by ?? (sample ? { accountId: null, name: ctx.sample.asker } : ctx.person),
       me: {

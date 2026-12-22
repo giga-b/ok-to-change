@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ago, buttonKey, mailNoteKey, changedFields, declineProblem, draftProblem, fieldHint, groupNeeds, layout, leftOf, linkGroups, linkNote, linkSummary,
-  needsRefresh, nextValues, previewModel, reasonLine, rowStatus, sampleBar, tagOf, tipSteps, tryIdea, waitingModel, whoRow,
+  needsRefresh, nextValues, previewModel, reasonLine, rowStatus, removeStep, sampleBar, tagOf, tipSteps, tryIdea, waitingModel, whoRow,
 } from './model.js';
 
 const fields = [{ id: 'guests', name: 'Guests' }, { id: 'room', name: 'Room' }, { id: 'start', name: 'Start time' }];
@@ -227,8 +227,10 @@ test('layout: which boxes and which body', () => {
 });
 
 test('sampleBar shows the blocker and the outside button when they make sense', () => {
-  assert.deepEqual(sampleBar(base()), { finish: 'EVT-13', outside: true });
-  assert.deepEqual(sampleBar(base({ blockers: [{ key: 'E', summary: 's', done: true }], waiting: waiting() })), { finish: null, outside: false });
+  assert.deepEqual(sampleBar(base()), { finish: 'EVT-13', outside: true, canRemove: false });
+  assert.equal(sampleBar(base({ canRemoveSamples: true })).canRemove, true);
+  assert.deepEqual([removeStep(base({ canRemoveSamples: true })), removeStep(base()), removeStep(base({ canRemoveSamples: 'yes' }))], ['ask', 'denied', 'denied']);
+  assert.deepEqual(sampleBar(base({ blockers: [{ key: 'E', summary: 's', done: true }], waiting: waiting() })), { finish: null, outside: false, canRemove: false });
   assert.equal(sampleBar(base({ outside: { person: {} } })).outside, false);
 });
 

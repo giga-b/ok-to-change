@@ -9,9 +9,9 @@ import { useTips } from '../shared/tips.js';
 import { DeclinedBox, OutsideBox, SavedBox } from './Boxes.jsx';
 import { Form } from './Form.jsx';
 import { Preview } from './Preview.jsx';
-import { SampleBar } from './SampleBar.jsx';
+import { PageLink, RemoveSamples, SampleBar } from './SampleBar.jsx';
 import { Waiting } from './Waiting.jsx';
-import { declineProblem, draftProblem, layout, needsRefresh, nextValues, tagOf, tipSteps } from './model.js';
+import { declineProblem, draftProblem, layout, needsRefresh, nextValues, removeStep, tagOf, tipSteps } from './model.js';
 import { say } from './say.js';
 
 function Shell({ right, children }) {
@@ -34,6 +34,9 @@ export function App() {
   const [note, setNote] = useState(null);
   const [declining, setDeclining] = useState(null);
   const [why, setWhy] = useState('');
+  const [removing, setRemoving] = useState(null); // null, 'ask' or 'denied'
+  const [removeError, setRemoveError] = useState(null);
+  const [removed, setRemoved] = useState(false);
   const tips = useTips();
   // Goes up with every new view, edit and action, so a late catch-up never replaces something newer.
   const touched = useRef(0);
@@ -94,6 +97,20 @@ export function App() {
     setBusy('');
   };
 
+  // The samples are gone, and this ticket with them. Nothing more is asked of the server.
+  if (removed) {
+    return (
+      <Shell>
+        <PanelBody>
+          <Stack space="space.100">
+            <Text>{t('ticket.sample.removed')}</Text>
+            <PageLink projectKey={view?.issue.projectKey} />
+          </Stack>
+        </PanelBody>
+      </Shell>
+    );
+  }
+
   if (!view) {
     return (
       <Shell>
@@ -146,9 +163,21 @@ export function App() {
     return act('answer', { changeId: view.waiting.id, teamId, yes, reason: yes ? '' : why.trim(), as }, `answer:${teamId}:${yes ? 'yes' : 'no'}`);
   };
 
+  const onRemove = () => { setRemoveError(null); setRemoving(removing ? null : removeStep(view)); };
+  const onRemoveYes = async () => {
+    touch();
+    setBusy('removeSamples');
+    setRemoveError(null);
+    const reply = await call('removeSamples');
+    setBusy('');
+    if (reply.ok) return setRemoved(true);
+    return setRemoveError(reply.error);
+  };
+
   return (
     <Stack space="space.200">
-      {sample ? <SampleBar view={view} as={as} busy={busy} onAs={(next) => setAs(next)} onFinish={() => act('sampleFinishBlocker', {}, 'finish')} onOutside={() => act('sampleChangeOutside', {}, 'outside')} /> : null}
+      {sample ? <SampleBar view={view} as={as} busy={busy} onAs={(next) => setAs(next)} onFinish={() => act('sampleFinishBlocker', {}, 'finish')} onOutside={() => act('sampleChangeOutside', {}, 'outside')} onRemove={onRemove} /> : null}
+      {sample && removing ? <RemoveSamples view={view} step={removing} busy={busy} error={removeError} onYes={onRemoveYes} onNo={() => setRemoving(null)} /> : null}
       {sample ? <Tip screen="ticket" steps={tipSteps(view).map(say)} /> : null}
       {sample && tips.loaded && tips.isHidden('ticket') ? <Inline><ActionButton kind="quiet" onPress={() => tips.showAll()}>{t('shared.tip.show')}</ActionButton></Inline> : null}
       {lay.outside ? <OutsideBox view={view} busy={busy} onPutBack={(ask) => act('putBack', { ask }, ask ? 'putBackAsk' : 'putBack')} /> : null}
