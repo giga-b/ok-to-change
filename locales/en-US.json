@@ -535,7 +535,8 @@
       },
       "check": {
         "samples": "Added after the setup, to try it with",
-        "replaces": "This replaces every detail, team and rule {project} has now. The email words stay."
+        "replaces": "This replaces every detail, team and rule {project} has now. The email words stay.",
+        "adds": "This adds to what {project} has now. Nothing there is removed."
       },
       "made": {
         "samples": "{count} added, to try it with",

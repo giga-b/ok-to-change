@@ -538,6 +538,24 @@ test('set-up-project: a project that is set up already is refused unless the per
   assert.equal(c.message, JSON.parse(before).message, 'the email words stay');
 });
 
+test('after the Already set up card, replace no (or add) adds to the setup and never shows the card again', async () => {
+  const w = ready();
+  const before = w.config();
+  // The answer "add" with only a team and a rule: the details are there already, so no template is needed.
+  const ask = { replace: 'add', teams: 'Security', rules: 'Guests above 100 needs Security' };
+  const check = await call(w, 'adam', 'canSetUp', ask);
+  assert.equal(check.outcome, 'ready');
+  assert.match(check.summary, /- \*\*Note:\*\* This adds to what EVT has now\. Nothing there is removed\./);
+  assert.equal((await call(w, 'adam', 'setUpProject', ask)).outcome, 'saved');
+  const c = w.config();
+  assert.deepEqual(c.teams.map((t) => t.id).slice(0, 3), before.teams.map((t) => t.id), 'the old teams stay');
+  assert.deepEqual(c.rules.slice(0, 3).map((r) => r.id), before.rules.map((r) => r.id), 'the old rules stay');
+  assert.deepEqual([c.teams.at(-1).name, c.rules.length], ['Security', 4]);
+  // no means add too; nothing new to add is refused plainly, not with the card again.
+  assert.equal((await call(w, 'adam', 'canSetUp', { replace: 'no' })).code, 'nothing');
+  assert.equal((await call(w, 'adam', 'canSetUp', { replace: 'maybe' })).code, 'badChoice');
+});
+
 test('set-up-project: only a project or Jira admin, and unclear asks are refused before anything is made', async () => {
   const w = world();
   for (const user of ['ann', 'eve']) {

@@ -249,7 +249,7 @@ modules:
           title: Replace the setup
           type: string
           required: false
-          description: yes only if the person said replace. It removes every detail, team and rule there.
+          description: After the Already set up card, yes for replace, no for add or any other answer.
     - key: set-up-project
       name: Set up a project
       function: setUpProject
@@ -292,7 +292,7 @@ modules:
           title: Replace the setup
           type: string
           required: false
-          description: yes only if the person said replace. It removes every detail, team and rule there.
+          description: After the Already set up card, yes for replace, no for add or any other answer.
     - key: add-rule
       name: Add a rule
       function: addRule

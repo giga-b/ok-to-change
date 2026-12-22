@@ -81,6 +81,16 @@ export function yesNo(wanted, what) {
   return refuse('badChoice', { what: say(`setup.what.${what}`), name: clean(wanted), choices: list(['yes', 'no']) });
 }
 
+/** The answer to "Add to it, or replace it?": true replaces, false adds, null when it was not given. */
+export function replaceOf(wanted) {
+  if (wanted === true || wanted === false) return wanted;
+  const w = norm(wanted);
+  if (!w) return null;
+  if (w === 'replace') return true;
+  if (['add', 'add to it', 'keep'].includes(w)) return false;
+  return yesNo(wanted, 'replace');
+}
+
 // A template by the words people use. The ids are the ones setup.js TEMPLATES has.
 const TEMPLATE_WORDS = {
   event: ['event', 'events', 'event booking', 'event bookings', 'booking', 'bookings'],
@@ -637,17 +647,21 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
     await mustAdminOf(project);
     const template = templateOf(payload.template);
     const withSamples = yesNo(payload.addSamples, 'addSamples');
-    const replace = yesNo(payload.replace, 'replace');
+    // Left out, a project that is set up already gets the Already set up card; no (or add) adds to it.
+    const replace = replaceOf(payload.replace);
     if (withSamples && template === 'none') refuse('samplesNeedTemplate');
     // Sample tickets bring a template's details, which may not fit a real project. They go only in the demo project.
     if (withSamples && (await store?.getDemo())?.projectId !== project.id) refuse('samplesDemo', { project: project.key });
     const old = await changes.getConfig(project.id);
     const counts = { details: old.fields.length, teams: old.teams.length, rules: old.rules.length };
-    if ((counts.details || counts.teams || counts.rules) && !replace) refuse('alreadySetUp', {}, { status: 'alreadySetUp', rows: [['why', say('setup.error.alreadySetUp', { project: project.key, details: countOf('detail', counts.details), teams: countOf('team', counts.teams), rules: countOf('rule', counts.rules) })], ['next', say('next.addOrReplace')]] });
+    const setUp = Boolean(counts.details || counts.teams || counts.rules);
+    if (setUp && replace === null) refuse('alreadySetUp', {}, { status: 'alreadySetUp', rows: [['why', say('setup.error.alreadySetUp', { project: project.key, details: countOf('detail', counts.details), teams: countOf('team', counts.teams), rules: countOf('rule', counts.rules) })], ['next', say('next.addOrReplace')]] });
     const details = itemsOf(payload.details, { what: 'details' });
     const teams = itemsOf(payload.teams, { what: 'teams' });
     const rules = itemsOf(payload.rules, { commas: false, max: 20, what: 'rules' });
-    if (template === 'none' && !details.length) refuse('setUpNothing');
+    // Adding may name only teams or rules: the details are there already. Adding nothing at all is refused below.
+    const adds = setUp && replace === false;
+    if (template === 'none' && !details.length && !adds) refuse('setUpNothing');
 
     // Replace starts again, but keeps the email words.
     let next = replace ? { ...old, fields: [], teams: [], rules: [] } : old;
@@ -701,7 +715,7 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
       if (issue?.level === 'error') throw saveRefusal({ code: code ?? 'invalid', params: { rule: r.id, field: next.fields.find((f) => f.id === (issue.field ?? r.field))?.name } }, project, next);
     });
     if (model.sameConfig(old, next)) refuse('nothing', { project: project.key });
-    return { project, template, withSamples, replace, details, teams, rules, old, next, toMake, notes };
+    return { project, template, withSamples, replace: replace === true, adds, details, teams, rules, old, next, toMake, notes };
   }
 
   /** What set-up-project would do, read only. Leaves a short note, so set-up-project knows the person saw it. */
@@ -721,7 +735,7 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
         ['teams', list(d.next.teams.map((t) => t.name)) || none],
         ...listed(d.next.rules).map((r) => ruleRow(d.next, r)),
         ['samples', d.withSamples ? say('setup.check.samples') : ''],
-        ['note', d.replace ? say('setup.check.replaces', { project: d.project.key }) : ''],
+        ['note', d.replace ? say('setup.check.replaces', { project: d.project.key }) : d.adds ? say('setup.check.adds', { project: d.project.key }) : ''],
         ['next', say('next.setUpCheck')],
       ]),
     };
