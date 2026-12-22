@@ -22,10 +22,23 @@ const COLS = {
   needs: {},
 };
 const ACT = { w: '148px', isEnd: true };
-// An extra condition sits under the rule's first row: a short line with its AND or OR, then its detail, check and
-// value in the same columns as the first row, and an x. An OR line gets more room above it, so groups read as groups.
-const JOIN_GAP = { and: 'space.050', or: 'space.200' };
-const header = (ro) => Object.entries(COLS).map(([k, c]) => ({ ...c, label: t(`page.rules.check.col.${k}`) })).concat(ro ? [] : [{ ...ACT, label: '' }]);
+// A rule's conditions sit in one block of fixed width. Each and-group is a gray box with rounded corners, 16px of
+// padding at the sides and 8px at top and bottom; groups are split by an "—— OR ——" line. A rule with one condition
+// gets the same padding with no gray, so every picker lines up. Inside, a line is detail, check and value at the
+// COLS widths, then a 24px slot for the x. Block: 16 + 152 + 16 + 176 + 16 + 144 + 16 + 24 + 16 = 576px.
+// The header matches with a 0px column first (its 16px gap is the box's padding) and a 40px one after Value
+// (the x slot, its gap and the box's right padding), so Detail, Check, Value and Must confirm first line up.
+const X_SLOT = '24px';
+const BLOCK = '576px';
+const boxed = xcss({ borderRadius: 'radius.small' });
+const xSlot = xcss({ width: X_SLOT, minWidth: X_SLOT });
+const orLine = xcss({ flexGrow: 1, borderBottomWidth: 'border.width', borderBottomStyle: 'solid', borderBottomColor: 'color.border' });
+const header = (ro) => [
+  { w: '0px', label: '' },
+  ...['detail', 'op', 'value'].map((k) => ({ ...COLS[k], label: t(`page.rules.check.col.${k}`) })),
+  { w: '40px', label: '' },
+  { ...COLS.needs, label: t('page.rules.check.col.needs') },
+].concat(ro ? [] : [{ ...ACT, label: '' }]);
 const mailBox = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 const fakeButton = xcss({ borderRadius: 'radius.small' });
 const textLink = xcss({ borderRadius: 'radius.small', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' } });
@@ -161,46 +174,84 @@ export default function Rules({ goTo }) {
     );
   };
 
-  /** Under each rule: each extra condition, its AND or OR on a line of its own, then "+ and" and "+ or" links. */
-  const conditionLines = (rule, i, issue) => {
-    const more = rule.more ?? [];
+  /**
+   * One condition line: detail, check, value and the x slot. k is its place in the rule: 0 is the first condition,
+   * which the rule itself holds, k > 0 is extra line k - 1. The first one has no x: a rule keeps one condition.
+   */
+  const conditionLine = (rule, i, k, issue) => {
+    const cond = m.conditionsOf(rule)[k];
+    const first = k === 0;
+    const set = (patch) => update((c) => (first ? m.setRule(c, i, patch) : m.setCondition(c, i, k - 1, patch)));
+    const ops = first ? opOptions : moreOpOptions;
+    const bad = Boolean(issue && issue.level === 'error' && (first ? issue.code !== 'duplicate' && !issue.at : issue.at === k));
+    return (
+      <Inline space={GAP} alignBlock="center">
+        <Cell {...COLS.detail}>
+          <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === cond.field) || null} onChange={(o) => o && set({ field: o.value })} />
+        </Cell>
+        <Cell {...COLS.op}>
+          <Select spacing="compact" isDisabled={ro} options={ops} value={ops.find((o) => o.value === cond.op)} onChange={(o) => o && set({ op: o.value })} />
+        </Cell>
+        <Cell {...COLS.value}>
+          {cond.op === 'empty' ? null : cond.op === 'changes' || cond.op === 'other'
+            ? <Textfield key={cond.op} isCompact isDisabled value={t(cond.op === 'other' ? 'page.rules.check.rest' : 'page.rules.check.any')} />
+            : <Textfield key="v" isCompact isDisabled={ro} defaultValue={cond.value} isInvalid={bad} onChange={(e) => set({ value: e.target.value })} />}
+        </Cell>
+        <Box xcss={xSlot}>{ro || first ? null : <CloseButton label={t('page.rules.check.removeCondition')} onPress={() => update((c) => m.removeCondition(c, i, k - 1))} />}</Box>
+      </Inline>
+    );
+  };
+
+  /**
+   * A rule's conditions: each and-group in a gray box, "AND" between its lines, and "—— OR ——" between groups.
+   * A rule with one condition has no box, only the same padding. The AND and OR words flip when clicked.
+   */
+  const conditionBlock = (rule, i, issue) => {
     const joins = m.joinsOf(rule);
-    const canAdd = !ro && m.canAddCondition(rule);
-    if (!more.length && !canAdd) return undefined;
+    const groups = [[]];
+    m.conditionsOf(rule).forEach((_, k) => {
+      if (k && joins[k - 1] === 'or') groups.push([]);
+      groups.at(-1).push(k);
+    });
+    const plain = groups.length === 1 && groups[0].length === 1;
     return (
       <Stack space="space.0">
-        {more.map((cond, j) => (
-          <Box key={`${j}-${more.length}`} paddingBlockStart={JOIN_GAP[joins[j]]}>
-            <Stack space="space.050">
-              <Inline>{joinWord(joins[j], i, j)}</Inline>
-              <Inline space={GAP} alignBlock="center">
-                <Cell {...COLS.detail}>
-                  <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === cond.field) || null} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { field: o.value }))} />
-                </Cell>
-                <Cell {...COLS.op}>
-                  <Select spacing="compact" isDisabled={ro} options={moreOpOptions} value={moreOpOptions.find((o) => o.value === cond.op)} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { op: o.value }))} />
-                </Cell>
-                <Cell {...COLS.value}>
-                  {cond.op === 'empty' ? null : cond.op === 'changes'
-                    ? <Textfield key="any" isCompact isDisabled value={t('page.rules.check.any')} />
-                    : <Textfield key="v" isCompact isDisabled={ro} defaultValue={cond.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.at === j + 1)} onChange={(e) => update((c) => m.setCondition(c, i, j, { value: e.target.value }))} />}
-                </Cell>
-                {ro ? null : <CloseButton label={t('page.rules.check.removeCondition')} onPress={() => update((c) => m.removeCondition(c, i, j))} />}
-              </Inline>
-            </Stack>
-          </Box>
+        {groups.map((group, g) => (
+          <Stack key={`${g}-${group.join('.')}`} space="space.0">
+            {g ? (
+              <Box paddingBlock="space.150" paddingInline="space.200">
+                <Inline space="space.100" alignBlock="center">
+                  <Box xcss={orLine} />
+                  {joinWord('or', i, group[0] - 1)}
+                  <Box xcss={orLine} />
+                </Inline>
+              </Box>
+            ) : null}
+            <Box xcss={boxed} backgroundColor={plain ? undefined : 'color.background.neutral'} paddingInline="space.200" paddingBlock={plain ? 'space.0' : 'space.100'}>
+              <Stack space="space.050">
+                {group.map((k, n) => (
+                  <Stack key={k} space="space.050">
+                    {n ? <Inline>{joinWord('and', i, k - 1)}</Inline> : null}
+                    {conditionLine(rule, i, k, issue)}
+                  </Stack>
+                ))}
+              </Stack>
+            </Box>
+          </Stack>
         ))}
-        {canAdd ? (
-          <Box paddingBlockStart="space.100">
-            <Inline space="space.200">
-              {textButton(t('page.rules.check.addAnd'), 'color.link', () => update((c) => m.addCondition(c, i, 'and')))}
-              {textButton(t('page.rules.check.addOr'), 'color.link', () => update((c) => m.addCondition(c, i, 'or')))}
-            </Inline>
-          </Box>
-        ) : null}
       </Stack>
     );
   };
+
+  /** Under a rule: "+ and" adds to the last group, "+ or" starts a new one. In line with the Detail column. */
+  const addLinks = (rule, i) => (ro || !m.canAddCondition(rule) ? undefined : (
+    <Box paddingInlineStart="space.200">
+      <Inline space="space.200">
+        {textButton(t('page.rules.check.addAnd'), 'color.link', () => update((c) => m.addCondition(c, i, 'and')))}
+        {textButton(t('page.rules.check.addOr'), 'color.link', () => update((c) => m.addCondition(c, i, 'or')))}
+      </Inline>
+    </Box>
+  ));
   const names = (l) => l.join(', ');
 
   const teamBlock = removing ? m.removeBlock(config, busyTeams, removing) : null;
@@ -267,24 +318,14 @@ export default function Rules({ goTo }) {
 
       <Fold title={t('page.rules.check.title')} hint={open.check ? t('page.rules.check.hint') : config.rules.length === 1 ? t('page.rules.check.countOne') : t('page.rules.check.countMany', { count: config.rules.length })} open={open.check} onToggle={() => toggle('check')} isFlush>
         <Stack>
-          <Table>
+          <Table min="920px">
               <HeaderRow cols={header(ro)} isPlain />
               {config.rules.map((rule, i) => {
                 const issue = problems[i];
                 const choices = m.needChoices(config, i);
                 return (
-                  <Row key={`${rule.id}-${rev}`} tone={issue ? (issue.level === 'error' ? 'bad' : 'warn') : undefined} below={conditionLines(rule, i, issue)}>
-                    <Cell {...COLS.detail}>
-                      <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === rule.field) || null} onChange={(o) => o && update((c) => m.setRule(c, i, { field: o.value }))} />
-                    </Cell>
-                    <Cell {...COLS.op}>
-                      <Select spacing="compact" isDisabled={ro} options={opOptions} value={opOptions.find((o) => o.value === rule.op)} onChange={(o) => o && update((c) => m.setRule(c, i, { op: o.value }))} />
-                    </Cell>
-                    <Cell {...COLS.value}>
-                      {rule.op === 'empty' ? null : rule.op === 'changes' || rule.op === 'other'
-                        ? <Textfield key={rule.op} isCompact isDisabled value={t(rule.op === 'other' ? 'page.rules.check.rest' : 'page.rules.check.any')} />
-                        : <Textfield key="v" isCompact isDisabled={ro} defaultValue={rule.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.code !== 'duplicate' && !issue.at)} onChange={(e) => update((c) => m.setRule(c, i, { value: e.target.value }))} />}
-                    </Cell>
+                  <Row key={`${rule.id}-${rev}`} tone={issue ? (issue.level === 'error' ? 'bad' : 'warn') : undefined} below={addLinks(rule, i)}>
+                    <Cell w={BLOCK}>{conditionBlock(rule, i, issue)}</Cell>
                     <Cell {...COLS.needs}>
                       <Stack space="space.050">
                         <Inline space="space.100" rowSpace="space.050" shouldWrap>

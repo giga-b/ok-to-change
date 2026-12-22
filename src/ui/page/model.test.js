@@ -289,3 +289,22 @@ test('"is not" and "is empty" are in the pickers, and "is empty" keeps no value'
   assert.equal(m.ruleSummary(withMore, withMore.rules[0], (op) => words[op]), 'Guests is above 30 and Due date is empty');
   assert.equal(m.ruleSummary(not, { ...not.rules[0], value: 'x' }, (op) => words[op]), 'Guests is not x');
 });
+
+test('rules page: the condition block, its boxes and the header add up, so every picker sits under its column', async () => {
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('./rules.jsx', import.meta.url), 'utf8');
+  const px = (name) => Number(new RegExp(`${name}: \\{ w: '(\\d+)px' \\}`).exec(ui)[1]);
+  const [detail, op, value] = ['detail', 'op', 'value'].map(px);
+  const slot = Number(/const X_SLOT = '(\d+)px'/.exec(ui)[1]);
+  const block = Number(/const BLOCK = '(\d+)px'/.exec(ui)[1]);
+  const gap = 16; // GAP, space.200
+  const pad = 16; // the box's paddingInline, space.200
+  assert.equal(block, pad + detail + gap + op + gap + value + gap + slot + pad);
+  // Header: a 0px column, then Detail, Check, Value, then a 40px column, then Must confirm first.
+  assert.match(ui, /\{ w: '0px', label: '' \}/);
+  const tail = Number(/\{ w: '(\d+)px', label: '' \},\n  \{ \.\.\.COLS\.needs/.exec(ui)[1]);
+  assert.equal(0 + gap, pad, 'Detail starts where the box padding ends');
+  assert.equal(0 + gap + detail + gap + op + gap + value + gap + tail + gap, block + gap, 'Must confirm first starts where it does in a row');
+  assert.match(ui, /<Box xcss=\{boxed\} backgroundColor=\{plain \? undefined : 'color\.background\.neutral'\} paddingInline="space\.200"/);
+  assert.match(ui, /<Cell w=\{BLOCK\}>\{conditionBlock\(rule, i, issue\)\}<\/Cell>/);
+});
