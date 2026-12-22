@@ -518,7 +518,7 @@
         "unknownCondition": "\"{name}\" does not start with a watched detail in {project}. Start each condition with a detail name, such as Room is Hall A.",
         "unclearCondition": "I cannot tell where one condition ends in \"{name}\". Put a ; between conditions, such as Room is Hall A; Budget above 5000.",
         "noMore": "That rule has only one condition, so there is no and or or to change. Give it more conditions first.",
-        "alreadySetUp": "{project} is set up already, with {details} details, {teams} teams and {rules} rules.",
+        "alreadySetUp": "{project} is set up already, with {details}, {teams} and {rules}.",
         "samplesNeedTemplate": "Sample tickets come with a template. Pick Event booking, Software release or IT service desk, or leave the samples out.",
         "setUpNothing": "Pick a template, or name at least one ticket detail to watch, such as Budget.",
         "ruleWords": "I cannot read the rule \"{name}\". Write it like this: Guests above 30 needs Catering, Rooms.",
@@ -712,6 +712,8 @@
       "samples": "Sample tickets"
     },
     "count": {
+      "detailOne": "1 detail",
+      "details": "{count} details",
       "teamOne": "1 team",
       "teams": "{count} teams",
       "blockers": "blocking tickets",

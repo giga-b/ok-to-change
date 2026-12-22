@@ -570,6 +570,16 @@ test('can-set-up shows what set-up-project would make, and changes nothing', asy
   assert.match(again.summary, /- \*\*Note:\*\* This replaces every detail, team and rule EVT has now\. The email words stay\./);
 });
 
+test('the already set up card counts in plain words: 1 detail, 1 team, 1 rule', async () => {
+  const w = ready();
+  const config = w.config();
+  w.kvs.data.set('config:100', { ...config, fields: config.fields.slice(0, 1), teams: config.teams.slice(0, 1), rules: config.rules.slice(0, 1) });
+  const r = await call(w, 'adam', 'canSetUp', {});
+  assert.match(r.summary, /- \*\*Why:\*\* EVT is set up already, with 1 detail, 1 team and 1 rule\.\n/);
+  w.kvs.data.set('config:100', { ...config, teams: [] });
+  assert.match((await call(w, 'adam', 'canSetUp', {})).summary, /with 3 details, 0 teams and 3 rules\./);
+});
+
 test('B1: "Set up project EVT with the Event booking template" on a set up project is refused by the check, before any confirm box', async () => {
   const w = ready();
   const before = JSON.stringify(w.config());

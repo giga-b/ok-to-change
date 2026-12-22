@@ -205,6 +205,8 @@ const ruleRow = (config, rule) => `- **${say('setup.rule.label', { number: numbe
 
 /** "2 rules" and the like. Empty for none, so the row is left out. */
 const rulesCount = (count) => (count ? say(count === 1 ? 'count.ruleOne' : 'count.rules', { count }) : '');
+/** "1 detail", "3 teams": a count with its word, singular for one. kind: detail, team or rule. */
+const countOf = (kind, count) => say(count === 1 ? `count.${kind}One` : `count.${kind}s`, { count });
 const lookText = (icon, color) => say('setup.look', { icon, color: color || say('setup.noColor') });
 const groupText = (team) => (team.groupId ? say('setup.team.hasGroup') : say('setup.team.noGroup', { name: team.name }));
 const lost = (p) => card('lost', {}, [['why', say('setup.saved.lost', { project: p.key })]]);
@@ -639,7 +641,7 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
     if (withSamples && template === 'none') refuse('samplesNeedTemplate');
     const old = await changes.getConfig(project.id);
     const counts = { details: old.fields.length, teams: old.teams.length, rules: old.rules.length };
-    if ((counts.details || counts.teams || counts.rules) && !replace) refuse('alreadySetUp', {}, { status: 'alreadySetUp', rows: [['why', say('setup.error.alreadySetUp', { project: project.key, ...counts })], ['next', say('next.addOrReplace')]] });
+    if ((counts.details || counts.teams || counts.rules) && !replace) refuse('alreadySetUp', {}, { status: 'alreadySetUp', rows: [['why', say('setup.error.alreadySetUp', { project: project.key, details: countOf('detail', counts.details), teams: countOf('team', counts.teams), rules: countOf('rule', counts.rules) })], ['next', say('next.addOrReplace')]] });
     const details = itemsOf(payload.details, { what: 'details' });
     const teams = itemsOf(payload.teams, { what: 'teams' });
     const rules = itemsOf(payload.rules, { commas: false, max: 20, what: 'rules' });
