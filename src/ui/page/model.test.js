@@ -333,3 +333,18 @@ test('the three tables fit Jira at 1100px (about 780px of content): Rules and Ov
   const floors = [...history.slice(history.indexOf('const COLS'), history.indexOf('};')).matchAll(/min: '(\d+)px'/g)].map((x) => Number(x[1]));
   assert.equal([...fixed, ...floors].reduce((a, b) => a + b) + 7 * 12 + 32, 932);
 });
+
+test('short text boxes are capped and the add-detail sections have icons', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const details = src('./details.jsx');
+  assert.match(details, /const shortInput = xcss\(\{ width: '240px' \}\)/);
+  assert.match(details, /<Box xcss=\{shortInput\}><Textfield isCompact key=\{formKey\}/);
+  assert.match(details, /<Icon glyph="shield"[^>]*\/>\s*<Text weight="bold">\{t\('page\.rules\.details\.newTitle'\)\}/);
+  assert.match(details, /<Icon glyph="eye-open"[^>]*\/>\s*<Text weight="bold">\{t\('page\.rules\.details\.jiraTitle'\)\}/);
+  const rules = src('./rules.jsx');
+  assert.equal(rules.match(/<Box xcss=\{shortInput\}><Textfield key=\{`[yn]-/g).length, 2);
+  const walk = src('../start/walk.jsx');
+  assert.match(walk, /<Box xcss=\{shortInput\}><Textfield id="start-team"/);
+  assert.match(walk, /<Box xcss=\{shortPick\}><Picked id="start-project"/);
+});

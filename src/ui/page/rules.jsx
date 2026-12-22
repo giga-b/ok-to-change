@@ -41,6 +41,8 @@ const header = () => [
   { ...COLS.needs, label: t('page.rules.check.col.needs') },
 ];
 const mailBox = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
+// Button names are one or two words, so their boxes are short.
+const shortInput = xcss({ width: '240px' });
 const fakeButton = xcss({ borderRadius: 'radius.small' });
 const textLink = xcss({ borderRadius: 'radius.small', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' } });
 
@@ -451,14 +453,14 @@ export default function Rules({ goTo }) {
             <Stack space="space.050">
               <Text weight="bold" size="small">{t('page.rules.buttons.yesLabel')}</Text>
               <Inline space="space.100" alignBlock="center">
-                <Textfield key={`y-${rev}`} isDisabled={ro} defaultValue={config.buttons.yes} onChange={(e) => update((c) => m.setButton(c, 'yes', e.target.value))} />
+                <Box xcss={shortInput}><Textfield key={`y-${rev}`} isDisabled={ro} defaultValue={config.buttons.yes} onChange={(e) => update((c) => m.setButton(c, 'yes', e.target.value))} /></Box>
                 <ActionButton kind="yes" onPress={() => {}}>{yesText}</ActionButton>
               </Inline>
             </Stack>
             <Stack space="space.050">
               <Text weight="bold" size="small">{t('page.rules.buttons.noLabel')}</Text>
               <Inline space="space.100" alignBlock="center">
-                <Textfield key={`n-${rev}`} isDisabled={ro} defaultValue={config.buttons.no} onChange={(e) => update((c) => m.setButton(c, 'no', e.target.value))} />
+                <Box xcss={shortInput}><Textfield key={`n-${rev}`} isDisabled={ro} defaultValue={config.buttons.no} onChange={(e) => update((c) => m.setButton(c, 'no', e.target.value))} /></Box>
                 <ActionButton kind="no" onPress={() => {}}>{noText}</ActionButton>
               </Inline>
             </Stack>

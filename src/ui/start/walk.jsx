@@ -1,7 +1,7 @@
 // "Walk me through it": the five steps in one column. The open step shows its form; done ones fold to one line with a
 // green check and Change; later ones wait. Each step saves through the same calls as the Rules page, by project key.
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, Button, Heading, Inline, Label, SectionMessage, Select, Stack, Textfield } from '@forge/react';
+import { Box, Button, Heading, Inline, Label, SectionMessage, Select, Stack, Textfield, xcss } from '@forge/react';
 import { router } from '@forge/bridge';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote } from '../shared/ui.jsx';
@@ -11,6 +11,9 @@ import { ruleSummary } from '../page/model.js';
 import { OPS, WALK, doneLine, firstOpen, ownRules, stepsDone, takesValue, walkRows, withDetails, withRule, withTeam } from './model.js';
 import { Panel, GROW, StepMark } from './parts.jsx';
 
+// Team names and project names are a few words, so their boxes are short, not the full page width.
+const shortInput = xcss({ width: '240px' });
+const shortPick = xcss({ width: '280px' });
 const opText = (op) => t(`start.walk.ops.${op}`);
 const teamNames = (config, rule) => rule.needs.map((id) => config.teams.find((x) => x.id === id)?.name ?? id).join(', ');
 const option = (value, label) => ({ value, label });
@@ -77,7 +80,7 @@ function TeamsStep({ config, projectKey, save, ro }) {
         <Inline space="space.100" alignBlock="end" shouldWrap>
           <Stack space="space.050">
             <Label labelFor="start-team">{t('start.walk.team')}</Label>
-            <Textfield id="start-team" isCompact value={name} onChange={(e) => setName(e.target.value)} />
+            <Box xcss={shortInput}><Textfield id="start-team" isCompact value={name} onChange={(e) => setName(e.target.value)} /></Box>
           </Stack>
           <Picked id="start-group" label={t('start.walk.group')} options={groups} value={group} onChange={setGroup} onInputChange={search} />
           <ActionButton kind="plain" onPress={add}>{t('start.walk.addTeam')}</ActionButton>
@@ -163,7 +166,7 @@ export function Walk({ projectKey, project, options, onPick, setup, server, onSa
 
   const counts = (n) => (n === 1 ? t('start.count.ruleOne') : t('start.count.rules', { count: n }));
   const body = (key) => {
-    if (key === 'project') return <Box><Picked id="start-project" label={t('start.pick')} options={options} value={project} onChange={(o) => o && onPick(o)} /></Box>;
+    if (key === 'project') return <Box xcss={shortPick}><Picked id="start-project" label={t('start.pick')} options={options} value={project} onChange={(o) => o && onPick(o)} /></Box>;
     if (!config) return <Text>{t('shared.loading')}</Text>;
     if (key === 'details') {
       return (

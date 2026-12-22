@@ -1,6 +1,6 @@
 // The details people can change on the ticket panel. Add one Jira already has, or make a new protected one.
 import React, { useState } from 'react';
-import { Box, Inline, Spinner, Stack, Textfield, xcss } from '@forge/react';
+import { Box, Icon, Inline, Spinner, Stack, Textfield, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote, FieldIcon, Panel, PanelBody } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
@@ -11,6 +11,8 @@ import { LookPicker } from './look.jsx';
 import { Notes } from './empty.jsx';
 import * as m from './model.js';
 
+// A detail name is 1 to 3 words, so its box is short and the Make it button sits right next to it.
+const shortInput = xcss({ width: '240px' });
 const box = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 
 export default function Details({ config, ro, update }) {
@@ -84,15 +86,21 @@ export default function Details({ config, ro, update }) {
         <Box xcss={box} padding="space.200">
           <Stack space="space.150">
             <Stack space="space.050">
-              <Text weight="bold">{t('page.rules.details.newTitle')}</Text>
+              <Inline space="space.100" alignBlock="center">
+                <Icon glyph="shield" label="" size="small" color="color.icon.subtle" />
+                <Text weight="bold">{t('page.rules.details.newTitle')}</Text>
+              </Inline>
               <Text size="small" color="color.text.subtle">{t('page.rules.details.newHint')}</Text>
               <Inline space="space.100" alignBlock="center">
-                <Textfield isCompact key={formKey} placeholder={t('page.rules.details.placeholder')} defaultValue="" isDisabled={busy} onChange={(e) => setName(e.target.value)} />
+                <Box xcss={shortInput}><Textfield isCompact key={formKey} placeholder={t('page.rules.details.placeholder')} defaultValue="" isDisabled={busy} onChange={(e) => setName(e.target.value)} /></Box>
                 <ActionButton kind="primary" onPress={make} isLoading={busy}>{t('page.rules.details.make')}</ActionButton>
               </Inline>
             </Stack>
             <Stack space="space.050">
-              <Text weight="bold">{t('page.rules.details.jiraTitle')}</Text>
+              <Inline space="space.100" alignBlock="center">
+                <Icon glyph="eye-open" label="" size="small" color="color.icon.subtle" />
+                <Text weight="bold">{t('page.rules.details.jiraTitle')}</Text>
+              </Inline>
               <Text size="small" color="color.text.subtle">{t('page.rules.details.jiraHint')}</Text>
               {available ? (
                 <Inline>
