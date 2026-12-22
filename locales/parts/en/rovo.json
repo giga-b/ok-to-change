@@ -133,6 +133,7 @@
         "unclearCondition": "I cannot tell where one condition ends in \"{name}\". Put a ; between conditions, such as Room is Hall A; Budget above 5000.",
         "noMore": "That rule has only one condition, so there is no and or or to change. Give it more conditions first.",
         "alreadySetUp": "{project} is set up already, with {details}, {teams} and {rules}.",
+        "samplesDemo": "Sample tickets go only in a demo project, so {project} keeps just its real work. On the Get started page, pick Try it with sample data. I can set up {project} without them.",
         "samplesNeedTemplate": "Sample tickets come with a template. Pick Event booking, Software release or IT service desk, or leave the samples out.",
         "setUpNothing": "Pick a template, or name at least one ticket detail to watch, such as Budget.",
         "ruleWords": "I cannot read the rule \"{name}\". Write it like this: Guests above 30 needs Catering, Rooms.",

@@ -2,68 +2,120 @@
   "start": {
     "title": "Get started with Ok to Change",
     "menu": "Ok to Change",
+    "name": "Ok to Change",
     "tagline": "Set the rules. Hold the change. Ask the right team.",
-    "what": {
-      "watch": "Pick the ticket details to watch, such as a guest count or a date.",
-      "hold": "When one changes, Ok to Change holds the new value until the teams in your rules confirm it.",
-      "see": "Everyone sees what waits and why: on the ticket, on the project page and in Rovo."
-    },
-    "open": "Open Ok to Change",
-    "askRovo": "Ask Rovo",
+    "progress": "{project}: {done} of 5 done",
+    "progressNone": "{done} of 5 done",
     "noProjects": "You cannot see any Jira projects yet. Make a project first, then come back here.",
-    "setUp": {
-      "title": "Already set up",
-      "counts": "{details}, {rules}, {teams}",
-      "detailOne": "1 detail",
-      "details": "{count} details",
-      "ruleOne": "1 rule",
-      "rules": "{count} rules",
-      "teamOne": "1 team",
-      "teams": "{count} teams",
-      "noGroupOne": "1 team has no Jira group yet, so it gets no email.",
-      "noGroupMany": "{count} teams have no Jira group yet, so they get no email."
-    },
-    "whoSees": "Only Jira admins see this page. Everyone else finds Ok to Change in the project sidebar and on each ticket.",
-    "vsAutomation": "Ok to Change holds the change until the right teams confirm. Jira Automation runs after a change; Ok to Change runs before it.",
+    "automation": "Jira Automation acts after a change. Ok to Change holds it until the right team says yes.",
     "pick": "Project",
+    "open": "Open {project}",
+    "askRovo": "Ask Rovo",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Finish",
+    "change": "Change",
+    "count": {
+      "ruleOne": "1 rule",
+      "rules": "{count} rules"
+    },
     "paths": {
-      "title": "How do you want to start?",
-      "walk": {
-        "title": "Walk me through it",
-        "text": "Five short steps, one at a time, each ticked off when it is done."
-      },
-      "ai": {
-        "title": "Set it up with AI",
-        "text": "Tell Rovo what you need. It creates the setup for you and shows all of it before it saves."
-      },
-      "back": "Pick the other way"
+      "title": "How to start",
+      "ai": { "title": "Set it up with AI" },
+      "walk": { "title": "Walk me through it" },
+      "demo": { "title": "Try it with sample data", "text": "A demo project. Your real projects stay untouched." }
+    },
+    "steps": {
+      "project": { "label": "Pick a project", "title": "Pick a project" },
+      "details": { "label": "Choose details", "title": "Choose details to watch" },
+      "teams": { "label": "Add teams", "title": "Add teams" },
+      "rules": { "label": "Set rules", "title": "Set the rules" },
+      "try": { "label": "Try it", "title": "Try it" }
+    },
+    "walk": {
+      "readOnly": "Only an admin of {project} can set it up. Pick another project, or ask one of its admins.",
+      "details": "Details to watch",
+      "detailsHint": "A change to these waits for a team.",
+      "team": "Team",
+      "group": "Jira group",
+      "addTeam": "Add team",
+      "noGroup": "no Jira group yet",
+      "teamTaken": "Give the team a name and a Jira group that no other team has.",
+      "groupNote": "Each team needs a Jira group. Its people get the email and can confirm.",
+      "when": "When",
+      "ask": "ask",
+      "value": "Value",
+      "addRule": "Add rule",
+      "ruleMissing": "Pick a detail, a condition and a team.",
+      "needDetails": "Choose a detail and add a team first.",
+      "try": "Open a ticket in {project} and change a watched detail. The Ok to Change panel holds the new value and asks the right team.",
+      "tryDemo": "Rather play first? Try it with sample data",
+      "ops": {
+        "changes": "changes",
+        "above": "goes over",
+        "below": "goes under",
+        "is": "becomes",
+        "isnot": "is not",
+        "empty": "is emptied"
+      }
     },
     "ai": {
-      "intro": "Rovo can create the whole setup for you: the details to watch, the teams, the rules and sample tickets. It shows you everything first, and saves only when you say yes.",
-      "how": "Open Rovo (top right, Ask Rovo), pick Ok to Change, and paste one of these. The first one is the most useful.",
-      "yours": "Change the names and the ticket key to your own.",
-      "noRovo": "Rovo is not turned on for this site, so there is no Ask Rovo button here. You can paste these once it is on.",
+      "setUp": "Set it up for me",
+      "hint": "Rovo opens on the right and asks one thing at a time.",
+      "sayAll": "Say it all at once",
+      "needs": "What Rovo needs",
+      "need": {
+        "project": "Project",
+        "template": "Starting template: Event booking, Software release, IT service desk, or none",
+        "details": "Details to watch",
+        "teams": "Teams and their Jira groups",
+        "rules": "Rules: when a detail changes, which teams confirm"
+      },
+      "level": {
+        "required": "Required",
+        "optional": "Optional",
+        "ifNoTemplate": "Required if no template"
+      },
+      "fill": "Change this to fit, then send",
+      "example": "Set up {project} with the Event booking template. Teams: Catering (catering-team), Rooms (rooms-team). Rule: Guests above 30 needs Catering.",
+      "send": "Send to Rovo",
+      "working": "Rovo is setting up {project}",
+      "workingHint": "The list fills in as it goes.",
+      "openRovo": "Open Rovo",
+      "updates": "Updates as Rovo works",
+      "noRovo": "Rovo is not turned on for this site. Walk me through it does the same setup by hand.",
+      "prompt": "Set up Ok to Change for project {project}"
+    },
+    "demo": {
+      "template": "Template",
+      "make": "This makes a new Jira project, Ok to Change demo, with the template's details, teams, rules and sample tickets. Your real projects stay untouched.",
+      "again": "This sets up your demo project {project} again, with the template's details, teams, rules and sample tickets.",
+      "create": "Create the demo project",
+      "setUpAgain": "Set up the demo again",
+      "ready": "{project} has sample tickets to play with. Open it, pick a ticket and change Guests or another watched detail.",
+      "open": "Open the demo",
+      "remove": "Remove the demo tickets and setup",
+      "removed": "The demo tickets and setup are gone. The empty project stays, and Jira's project settings can delete it."
+    },
+    "templates": {
+      "event": "Event booking",
+      "release": "Software release",
+      "itsm": "IT service desk"
+    },
+    "done": {
+      "title": "You're all set",
+      "text": "{project} now holds changes until the right team says yes.",
+      "another": "Set up another project",
+      "detail": "Guests",
+      "try": "Try these with Rovo",
+      "makesRule": "Makes a rule",
+      "makesTeam": "Makes a team",
       "prompts": {
-        "setup": {
-          "label": "Set up a whole project",
-          "text": "Set up Ok to Change for project {project}"
-        },
-        "rule": {
-          "label": "Add a rule",
-          "text": "In {project}, tell Catering when Guests go over 30"
-        },
-        "team": {
-          "label": "Add a team with its Jira group",
-          "text": "In {project}, add a team called Security, shield icon, red, using the jira-admins group"
-        },
-        "waiting": {
-          "label": "See what waits for you",
-          "text": "What is waiting for me in {project}?"
-        },
-        "change": {
-          "label": "Ask for a change",
-          "text": "Change Guests on {project}-1 to 36 because two more tables"
-        }
+        "whatIf": "What would happen if {detail} on {project}-1 changed?",
+        "waiting": "What is waiting for me in {project}?",
+        "rule": "In {project}, tell Catering when Guests go over 30",
+        "team": "Add a team called Security with the security-team group in {project}",
+        "rules": "Show me the rules for {project}"
       }
     }
   }

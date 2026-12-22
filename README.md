@@ -4,7 +4,7 @@ A Jira app that holds a change to a watched ticket detail, such as a guest count
 
 ## Get started
 
-A Jira admin opens **Get started** from Settings, Apps, where the sidebar lists **Get started with Ok to Change**, or from the **Open Get started** link on the project page. It offers two ways to start: **Walk me through it** (five steps, each ticked off from what is really saved) or **Set it up with AI** (prompts to paste into Rovo; the first one, "Set up Ok to Change for project EVT", makes the whole setup in one save after you confirm). The project page shows the same steps on its first view. Both lists tick themselves off every few seconds while Rovo works in the side panel.
+A Jira admin opens **Get started** from Settings, Apps, where the sidebar lists **Get started with Ok to Change**, or from the **Open Get started** link on the project page. It offers three ways to start: **Set it up with AI** (Rovo asks one thing at a time, or takes it all in one message, and saves once at the end), **Walk me through it** (five steps in one column: project, details, teams, rules, then try it on a real ticket) or **Try it with sample data** (a separate demo project, "Ok to Change demo", made as you after you press Create, with a template and sample tickets; your real projects stay untouched). Sample tickets go only in that demo project. The checklist ticks itself off every few seconds while Rovo works in the side panel.
 
 ## Connect an AI tool (MCP)
 

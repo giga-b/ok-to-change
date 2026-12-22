@@ -37,7 +37,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
   const done = createDone({ store, changes, text });
   const sample = createSample({ store, jira, text, changes, setup, syncScreen: sync, newId, now });
   const confluence = createConfluence({ store, jira, changes, text, pages });
-  const start = createStart({ store, jira });
+  const start = createStart({ store, jira, sample, text });
 
   /** The ticket comes from Jira's own context. Only the page, which has none, may name one, and it is read as the user. */
   function ticket({ payload, context }) {
@@ -113,7 +113,8 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
       return { items: await links({ issueId: issue.id, values: issue.values, fields: config.fields.filter((f) => wanted.includes(f.id)) }) };
     },
     getOverview: async (req) => changes.getOverview({ accountId: req.context.accountId, projectId: await project(req), as: req.payload.as }),
-    getRules: async (req) => setup.getRules(await project(req)),
+    // The setup calls also take a project key, for the Get started page. Each one checks the person's own rights.
+    getRules: async (req) => setup.getRules(await projectOrKey(req)),
     /** What kind of project this is: software, business or service_desk. Only for what the page shows. */
     projectInfo: async (req) => {
       if (!req.context.accountId) fail('no-permission');
@@ -121,13 +122,13 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
       if (!id) fail('not-found');
       return { type: (await jira.getProject(id)).type };
     },
-    saveRules: async (req) => setup.saveRules(await project(req), req.payload.config),
-    addField: async (req) => setup.addField(await project(req), req.payload.name),
+    saveRules: async (req) => setup.saveRules(await projectOrKey(req), req.payload.config),
+    addField: async (req) => setup.addField(await projectOrKey(req), req.payload.name),
     findGroups: async (req) => {
-      await setup.mustAdmin(await project(req));
+      await setup.mustAdmin(await projectOrKey(req));
       return jira.findGroups(typeof req.payload.query === 'string' ? req.payload.query.slice(0, 100) : '');
     },
-    listFields: async (req) => jira.listFields(await project(req)),
+    listFields: async (req) => jira.listFields(await projectOrKey(req)),
     getHistory: async (req) => changes.getHistory({ projectId: await project(req) }),
     verifyHistory,
     addSamples: async (req) => sample.addSamples(await project(req), req.payload.template),
@@ -139,6 +140,9 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     getStarted: ({ context }) => start.getStarted(context.accountId),
     // The getting-started steps, done or not, for the project on screen or the one picked on Get started.
     getProgress: async (req) => start.progress(await projectOrKey(req), req.context.accountId),
+    // The demo project on Get started: made with a template and sample tickets, or its setup and tickets taken away.
+    makeDemo: (req) => start.makeDemo(req.context.accountId, req.payload.template),
+    removeDemo: (req) => start.removeDemo(req.context.accountId),
     // A link to Get started, only for Jira admins: only they may open it. Manage apps no longer shows it.
     startLink: async ({ context }) => {
       const url = startUrl(app);
@@ -223,7 +227,7 @@ async function live() {
 export const CALLS = [
   'getTicket', 'catchUp', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
   'getOverview', 'getRules', 'saveRules', 'addField', 'findGroups', 'listFields', 'getHistory', 'addSamples', 'removeSamples', 'getTips', 'setTips',
-  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo', 'getStarted', 'getProgress', 'startLink', 'startFrom',
+  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo', 'getStarted', 'getProgress', 'startLink', 'startFrom', 'makeDemo', 'removeDemo',
 ];
 
 /** defineCalls(new Resolver()).getDefinitions() is the resolver handler. */

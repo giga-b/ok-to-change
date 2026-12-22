@@ -33,7 +33,7 @@ const ASKER_WORDS = ['asker', 'the person asking', 'person asking', 'the asker',
 const NOBODY_WORDS = ['nobody', 'no one', 'none', 'noone'];
 
 // Refusals that need one more answer from the person, so the reply asks instead of saying "not changed".
-const QUESTIONS = ['alreadySetUp', 'samplesNeedTemplate', 'setUpNothing', 'ruleWords', 'missing', 'unknown', 'ambiguous', 'badChoice', 'choice', 'needTeams', 'badProject', 'badTicket', 'noField', 'noChoices', 'whichTeam', 'whichMove', 'needReason', 'unknownGroup', 'emptyName', 'unknownCondition', 'unclearCondition', 'noMore'];
+const QUESTIONS = ['alreadySetUp', 'samplesNeedTemplate', 'samplesDemo', 'setUpNothing', 'ruleWords', 'missing', 'unknown', 'ambiguous', 'badChoice', 'choice', 'needTeams', 'badProject', 'badTicket', 'noField', 'noChoices', 'whichTeam', 'whichMove', 'needReason', 'unknownGroup', 'emptyName', 'unknownCondition', 'unclearCondition', 'noMore'];
 
 /**
  * A refusal with plain words. Nothing has been saved when one is thrown. A key with a dot is a full path, such as
@@ -639,6 +639,8 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
     const withSamples = yesNo(payload.addSamples, 'addSamples');
     const replace = yesNo(payload.replace, 'replace');
     if (withSamples && template === 'none') refuse('samplesNeedTemplate');
+    // Sample tickets bring a template's details, which may not fit a real project. They go only in the demo project.
+    if (withSamples && (await store?.getDemo())?.projectId !== project.id) refuse('samplesDemo', { project: project.key });
     const old = await changes.getConfig(project.id);
     const counts = { details: old.fields.length, teams: old.teams.length, rules: old.rules.length };
     if ((counts.details || counts.teams || counts.rules) && !replace) refuse('alreadySetUp', {}, { status: 'alreadySetUp', rows: [['why', say('setup.error.alreadySetUp', { project: project.key, details: countOf('detail', counts.details), teams: countOf('team', counts.teams), rules: countOf('rule', counts.rules) })], ['next', say('next.addOrReplace')]] });

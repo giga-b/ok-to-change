@@ -28,7 +28,8 @@
       "not-sample": "This only works on sample tickets.",
       "jira-failed": "Jira did not accept the change. Try again in a moment.",
       "not-asker": "Only the person who asked can confirm this.",
-      "choice": "Pick {field} from the list."
+      "choice": "Pick {field} from the list.",
+      "demo-ready": "The demo project is set up already. Remove the demo first to start it again."
     },
     "tip": {
       "close": "Close this tip",

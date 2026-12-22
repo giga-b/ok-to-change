@@ -11,8 +11,9 @@ const visible = () => typeof document === 'undefined' || document.visibilityStat
  * The steps for one project: [done, asked]. load() is one getProgress call. key: the project, or null for none yet.
  * Read again every few seconds while shouldPoll says so and the page is in view, so the list ticks itself off while
  * Rovo works in the side panel. Call asked() when Ask Rovo is pressed, to keep reading for longer.
+ * keys: the steps load() answers in data.steps, so reading stops once each one is done.
  */
-export function useProgress(load, key) {
+export function useProgress(load, key, keys = STEPS) {
   const [done, setDone] = useState(null);
   const [wake, setWake] = useState(0);
   const times = useRef({ loadedAt: Date.now(), askedAt: 0 });
@@ -39,7 +40,7 @@ export function useProgress(load, key) {
     if (key === null) return undefined;
     let live = true;
     const timer = setInterval(async () => {
-      const state = { now: Date.now(), ...times.current, done: latest.current };
+      const state = { now: Date.now(), ...times.current, done: latest.current, keys };
       if (latest.current && !shouldPoll(state)) return clearInterval(timer);
       if (!latest.current || busy.current || !visible()) return undefined;
       busy.current = true;

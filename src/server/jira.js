@@ -152,6 +152,17 @@ export function createJira({ request, typeId }) {
       return ['ADMINISTER_PROJECTS', 'ADMINISTER'].some((p) => permissions[p]?.havePermission === true);
     },
     /** Is the user a Jira admin? A global permission, so no project is named. */
+    /**
+     * A new business project, as the user, who leads it: { id, key }. Jira asks for the Administer Jira permission.
+     * A key or name in use is a 400, which the caller answers by trying the next key.
+     */
+    async createProject({ key, name, lead, description }) {
+      const made = await send('user', route`/rest/api/3/project`, 'POST', {
+        key, name, description, leadAccountId: lead, assigneeType: 'UNASSIGNED', projectTypeKey: 'business',
+        projectTemplateKey: 'com.atlassian.jira-core-project-templates:jira-core-simplified-project-management',
+      }, { quiet: [400] });
+      return { id: String(made.id), key: made.key };
+    },
     async isJiraAdmin() {
       const { permissions = {} } = await send('user', route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
       return permissions.ADMINISTER?.havePermission === true;

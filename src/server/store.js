@@ -29,6 +29,7 @@ const key = {
   cameFrom: (account) => `came-from:${account}`,
   whatIf: (account, issue) => `whatif:${account}:${issue}`,
   rovoUsed: (account) => `rovo-used:${account}`,
+  demo: 'demo-project',
 };
 
 export function createStore({ kvs, beginsWith, newId, now = Date.now }) {
@@ -228,6 +229,9 @@ export function createStore({ kvs, beginsWith, newId, now = Date.now }) {
     noteWhatIf: (account, issue, note) => kvs.set(key.whatIf(account, issue), note, { ttl: { value: 1, unit: 'HOURS' } }),
     getWhatIf: async (account, issue) => (await kvs.get(key.whatIf(account, issue))) ?? null,
     clearWhatIf: (account, issue) => kvs.delete(key.whatIf(account, issue)),
+    // ---- the demo project Get started makes, one per site: { projectId, key } -------------------------
+    getDemo: async () => (await kvs.get(key.demo)) ?? null,
+    setDemo: (demo) => kvs.set(key.demo, demo),
     hasUsedRovo: async (account) => Boolean(await kvs.get(key.rovoUsed(account))),
     async noteRovoUsed(account) {
       if (!(await kvs.get(key.rovoUsed(account)))) await kvs.set(key.rovoUsed(account), { at: now() });

@@ -1,91 +1,47 @@
 // Get started: Jira's Get started page for the app, also listed under Apps in the Jira settings sidebar (okay-admin).
-// What the app does, then two ways to start:
-// step by step, or with Rovo. It has no project on screen, so it lists the projects the person can see.
-import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Box, CodeBlock, Heading, Inline, Label, Select, Stack, xcss } from '@forge/react';
+// The name and tagline, how far the picked project is, and three ways to start: with Rovo, step by step, or on a
+// demo project with sample tickets. It has no project on screen, so it lists the projects the person can see.
+import React, { useCallback, useEffect, useState } from 'react';
+import ForgeReconciler, { Box, Inline, Stack, xcss } from '@forge/react';
 import { rovo, router } from '@forge/bridge';
 import { Text } from './shared/Text.jsx';
-import { ActionButton, ErrorNote } from './shared/ui.jsx';
+import { ErrorNote } from './shared/ui.jsx';
 import { addStrings, t } from './shared/text.js';
 import { call } from './shared/call.js';
-import { Progress, Steps, useProgress } from './shared/Steps.jsx';
-import { firstPick, nextStep, pickable } from './shared/steps.js';
-import { Card, Page } from './page/parts.jsx';
+import { useProgress } from './shared/Steps.jsx';
+import { firstPick, pickable } from './shared/steps.js';
+import { run } from './page/api.js';
+import { AGENT, PAGE_MODULE, WALK, doneCount, doneLine, stepsDone } from './start/model.js';
+import { Checklist, DoneView, Foot, Header, Strip, Ways } from './start/parts.jsx';
+import { WithAi } from './start/ai.jsx';
+import { Walk } from './start/walk.jsx';
+import { Demo } from './start/demo.jsx';
 import startStrings from '../../locales/parts/en/start.json';
 
 addStrings(startStrings);
 
-const PAGE_MODULE = 'okay-page'; // the project page, as in the manifest
-const AGENT = { type: 'forge', agentKey: 'okay-agent', agentName: 'Ok to Change' }; // the Rovo agent, as in the manifest
-// The prompts for "Set it up with AI", the most useful first.
-export const PROMPTS = ['setup', 'rule', 'team', 'waiting', 'change'];
-const open = (projectKey) => router.navigate({ target: 'module', moduleKey: PAGE_MODULE, projectKey });
-const askRovo = (prompt) => rovo.open({ ...AGENT, prompt });
-const PICKER = 'start-project'; // ties the Project label to its picker
-/** "1 detail", "3 details". */
-const count = (what, n) => (n === 1 ? t(`start.setUp.${what}One`) : t(`start.setUp.${what}s`, { count: n }));
-/** A prompt with the picked project in it, so Rovo never has to ask which one. */
-export const promptFor = (key, project) => t(`start.ai.prompts.${key}.text`, { project: project || 'EVT' });
-const CHOICE = xcss({ borderRadius: 'radius.large', borderWidth: 'border.width', borderStyle: 'solid', borderColor: 'color.border', flexGrow: 1, minWidth: '260px' });
+const PAGE = xcss({ maxWidth: '1040px', width: '100%' });
+const NARROW = xcss({ maxWidth: '700px', width: '100%' });
+// With the AI way the checklist comes first. Beside the box when there is room; on top of it when the page is
+// narrow, as when Rovo's side panel is open. UI Kit cannot reorder, so first in the row is also first when it wraps.
+const SIDE = xcss({ flexGrow: 1, minWidth: '240px' });
+const MAIN = xcss({ flexGrow: 3, minWidth: '340px' });
 
-/** One project that already uses the app: its name, what it has, and Open. */
-function SetUpRow({ project }) {
-  const counts = t('start.setUp.counts', { details: count('detail', project.details), rules: count('rule', project.rules), teams: count('team', project.teams) });
-  const warn = project.noGroup === 1 ? t('start.setUp.noGroupOne') : project.noGroup > 1 ? t('start.setUp.noGroupMany', { count: project.noGroup }) : '';
-  return (
-    <Box padding="space.150">
-      <Inline space="space.200" alignBlock="center" spread="space-between">
-        <Stack space="space.025">
-          <Text weight="medium">{`${project.name} (${project.key})`}</Text>
-          <Text size="small" color="color.text.subtle">{counts}</Text>
-          {warn ? <Text size="small" color="color.text.warning">{warn}</Text> : null}
-        </Stack>
-        <ActionButton kind="plain" onPress={() => open(project.key)}>{t('start.open')}</ActionButton>
-      </Inline>
-    </Box>
-  );
-}
+const openProject = (projectKey) => router.navigate({ target: 'module', moduleKey: PAGE_MODULE, projectKey });
 
-/** One of the two ways to start. The chosen one is highlighted; the other stays, to switch back. */
-function Choice({ path, chosen, onChoose }) {
-  const isOn = chosen === path;
-  return (
-    <Box xcss={CHOICE} padding="space.200" backgroundColor={isOn ? 'color.background.selected' : 'elevation.surface'}>
-      <Stack space="space.100">
-        <Heading as="h3" size="small">{t(`start.paths.${path}.title`)}</Heading>
-        <Text size="small" color="color.text.subtle">{t(`start.paths.${path}.text`)}</Text>
-        <Box><ActionButton kind={isOn ? 'primary' : 'plain'} isSelected={isOn} onPress={() => onChoose(path)}>{t(`start.paths.${path}.title`)}</ActionButton></Box>
-      </Stack>
-    </Box>
-  );
-}
-
-/** "Set it up with AI": what Rovo can do, then the prompts to paste, each with Ask Rovo when Rovo is on. onAsk: one was sent. */
-function WithAi({ project, hasRovo, onAsk }) {
-  return (
-    <Card>
-      <Box padding="space.200">
-        <Stack space="space.200">
-          <Stack space="space.100">
-            <Text>{t('start.ai.intro')}</Text>
-            <Text size="small" color="color.text.subtle">{t('start.ai.how')}</Text>
-            <Text size="small" color="color.text.subtle">{t('start.ai.yours')}</Text>
-            {hasRovo ? null : <Text size="small" color="color.text.warning">{t('start.ai.noRovo')}</Text>}
-          </Stack>
-          {PROMPTS.map((key, i) => {
-            const prompt = promptFor(key, project);
-            return (
-              <Stack key={key} space="space.075">
-                <Text weight="medium">{`${i + 1}. ${t(`start.ai.prompts.${key}.label`)}`}</Text>
-                <CodeBlock text={prompt} language="text" shouldWrapLongLines />
-                {hasRovo ? <Box><ActionButton kind={i === 0 ? 'primary' : 'plain'} onPress={() => { askRovo(prompt); onAsk(); }}>{t('start.askRovo')}</ActionButton></Box> : null}
-              </Stack>
-            );
-          })}
-        </Stack>
-      </Box>
-    </Card>
-  );
+/** The picked project's setup, { config, canEdit }, or null while it loads. load() reads it again. */
+function useSetupOf(key) {
+  const [setup, setSetup] = useState(null);
+  const load = useCallback(async () => {
+    if (!key) return;
+    const res = await run('getRules', { projectKey: key });
+    setSetup(res.error ? null : { config: res.data.config, canEdit: res.data.canEdit });
+  }, [key]);
+  useEffect(() => {
+    setSetup(null);
+    load();
+  }, [key]);
+  return [setup, load, setSetup];
 }
 
 function App() {
@@ -94,9 +50,12 @@ function App() {
   const [picked, setPicked] = useState(null);
   const [hasRovo, setHasRovo] = useState(false);
   const [path, setPath] = useState(null);
+  const [asked, setAsked] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [again, setAgain] = useState(false);
 
   useEffect(() => {
-    call('getStarted').then((res) => (res.error ? setError(res.error) : setData(res.data)));
+    call('getStarted').then((res) => (res.ok ? setData(res.data) : setError(res.error)));
     rovo.isEnabled().then(setHasRovo, () => setHasRovo(false));
   }, []);
 
@@ -104,81 +63,69 @@ function App() {
   const chosen = picked ?? firstPick(data ?? {}, options);
   const key = chosen?.value ?? null;
 
-  // The steps for the chosen project: read again when another one is picked, and every few seconds while Rovo works.
-  const [done, asked] = useProgress(() => call('getProgress', { projectKey: key }), key);
-  const ask = (prompt) => { askRovo(prompt); asked(); };
+  // The five steps for the picked project, read again every few seconds while Rovo may be working on it.
+  const load = () => call('getProgress', { projectKey: key }).then((res) => (res.ok ? { ok: true, data: { steps: res.data.walk } } : res));
+  const [server, keepReading] = useProgress(load, key, WALK);
+  const [setup, reloadSetup, setSetup] = useSetupOf(key);
+  // Rovo saved something: read the setup again, so the checklist shows what it made.
+  useEffect(() => { if (server) reloadSetup(); }, [JSON.stringify(server)]);
 
-  const openButton = <Box><ActionButton kind="primary" isDisabled={!key} onPress={() => key && open(key)}>{t('start.open')}</ActionButton></Box>;
-  const now = nextStep(done ?? {});
-  const actions = {
-    ...(now && now !== 'rovo' ? { [now]: openButton } : {}),
-    rovo: hasRovo ? <Box><ActionButton kind="plain" onPress={() => ask(promptFor('waiting', key))}>{t('start.askRovo')}</ActionButton></Box> : null,
+  const done = stepsDone(setup?.config, server);
+  const allDone = doneCount(done) === WALK.length;
+  const ask = (prompt) => {
+    rovo.open({ ...AGENT, prompt });
+    keepReading();
+    setAsked(true);
   };
+  const pick = (o) => { setPicked(o); setAsked(false); setFinished(false); };
+  const choose = (p) => { setPath(p); setFinished(false); };
+  const counts = (n) => (n === 1 ? t('start.count.ruleOne') : t('start.count.rules', { count: n }));
+  const lines = Object.fromEntries(WALK.map((k) => [k, doneLine(k, setup?.config, chosen, counts)]));
+
+  if (error) return <ErrorNote code={error.code} params={error.params} />;
+  if (!data) return <Text>{t('shared.loading')}</Text>;
+
+  if (key && (finished || (allDone && !again && path !== 'demo'))) {
+    return (
+      <Box xcss={PAGE}>
+        <Stack space="space.400">
+          <Header />
+          <DoneView
+            project={key} detail={setup?.config?.fields?.[0]?.name ?? t('start.done.detail')} hasRovo={hasRovo} onAsk={ask}
+            onOpen={() => openProject(key)} onAnother={() => { setAgain(true); setFinished(false); setPath(null); }}
+          />
+        </Stack>
+      </Box>
+    );
+  }
 
   return (
-    <Page>
+    <Box xcss={PAGE}>
       <Stack space="space.300">
-        <Stack space="space.100">
-          <Heading as="h2" size="medium">{t('start.tagline')}</Heading>
-          <Text>{t('start.what.watch')}</Text>
-          <Text>{t('start.what.hold')}</Text>
-          <Text>{t('start.what.see')}</Text>
-          <Text color="color.text.subtle">{t('start.vsAutomation')}</Text>
-        </Stack>
-
-        <Card>
-          <Box padding="space.200">
-            <Stack space="space.150">
-              {error ? <ErrorNote code={error.code} params={error.params} /> : null}
-              {!data && !error ? <Text>{t('shared.loading')}</Text> : null}
-              {data && !options.length ? <Text color="color.text.warning">{t('start.noProjects')}</Text> : null}
-              {options.length ? (
-                // The label above its picker, as on a form: a Label keeps a margin on top, so beside the box it sits high.
-                <Stack space="space.050">
-                  <Label labelFor={PICKER}>{t('start.pick')}</Label>
-                  <Inline space="space.100" alignBlock="center" shouldWrap>
-                    <Box><Select inputId={PICKER} appearance="default" spacing="compact" options={options} value={chosen} onChange={(o) => o && setPicked(o)} /></Box>
-                    <ActionButton kind="plain" isDisabled={!key} onPress={() => key && open(key)}>{t('start.open')}</ActionButton>
-                  </Inline>
-                </Stack>
-              ) : null}
-              {key ? <Progress done={done} /> : null}
-            </Stack>
-          </Box>
-        </Card>
-
-        <Stack space="space.150">
-          <Heading as="h3" size="small">{t('start.paths.title')}</Heading>
-          <Inline space="space.200" alignBlock="stretch" shouldWrap>
-            <Choice path="ai" chosen={path} onChoose={setPath} />
-            <Choice path="walk" chosen={path} onChoose={setPath} />
+        <Header />
+        {key && path !== 'demo' && path !== 'ai' ? <Box xcss={NARROW}><Strip project={key} done={done} /></Box> : null}
+        {options.length ? null : <Text color="color.text.warning">{t('start.noProjects')}</Text>}
+        <Ways chosen={path} onChoose={choose} />
+        {path === 'ai' ? (
+          <Inline space="space.300" alignBlock="start" shouldWrap>
+            <Box xcss={SIDE}><Checklist done={done} working={asked && !allDone} lines={lines} /></Box>
+            <Box xcss={MAIN}>
+              <WithAi project={chosen} options={options} onPick={pick} hasRovo={hasRovo} ask={ask} openRovo={() => rovo.open(AGENT)} working={asked && !allDone} />
+            </Box>
           </Inline>
-        </Stack>
-
-        {path === 'ai' ? <WithAi project={key} hasRovo={hasRovo} onAsk={asked} /> : null}
-        {path === 'walk' ? (
-          <Card>
-            <Box padding="space.200">
-              <Stack space="space.150">
-                <Heading as="h3" size="small">{t('shared.steps.title')}</Heading>
-                <Steps done={done} actions={actions} progress={false} />
-              </Stack>
-            </Box>
-          </Card>
         ) : null}
-
-        {data?.setUp?.length ? (
-          <Card>
-            <Box padding="space.200" paddingBlockEnd="space.0">
-              <Heading as="h3" size="small">{t('start.setUp.title')}</Heading>
-            </Box>
-            {data.setUp.map((p) => <SetUpRow key={p.id} project={p} />)}
-          </Card>
+        {path === 'walk' && key ? (
+          <Box xcss={NARROW}>
+            <Walk
+              projectKey={key} project={chosen} options={options} onPick={pick} setup={setup} server={server}
+              onSaved={setSetup} onDemo={() => choose('demo')} onFinish={() => setFinished(true)}
+            />
+          </Box>
         ) : null}
-
-        <Text size="small" color="color.text.subtle">{t('start.whoSees')}</Text>
+        {path === 'demo' ? <Box xcss={NARROW}><Demo demo={data.demo} onChanged={(demo) => setData((d) => ({ ...d, demo }))} /></Box> : null}
+        {path ? <Foot /> : null}
       </Stack>
-    </Page>
+    </Box>
   );
 }
 

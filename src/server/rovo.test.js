@@ -221,13 +221,16 @@ test('prompt: a stop card ends the turn, Done is checked first, no rule numbers 
   assert.doesNotMatch(p, /makeNew to true/);
 });
 
-test('prompt: a new setup offers both ways first, lists the six things in order, and checks before it writes', () => {
+test('prompt: a new setup offers both ways first, lists the five things in order, and checks before it writes', () => {
   const p = readFileSync(new URL('../rovo/agent-prompt.txt', import.meta.url), 'utf8');
   assert.match(p, /Want to go one question at a time, or tell me everything in one message\? Here's what I need:/);
-  const items = ['1. Project (required)', '2. Starting template', '3. Details to watch', '4. Teams and their Jira groups', '5. Rules', '6. Sample tickets: yes or no'];
+  const items = ['1. Project (required)', '2. Starting template', '3. Details to watch', '4. Teams and their Jira groups', '5. Rules'];
   const at = items.map((i) => p.indexOf(i));
-  assert.ok(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1])), 'the six things, in order');
-  assert.match(p, /Example: "Set up EVT with the Event booking template\. Teams: Catering \(catering-team\)\. Rule: Guests above 30 needs Catering\. Add sample tickets: yes\."/);
+  assert.ok(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1])), 'the five things, in order');
+  assert.match(p, /Example: "Set up EVT with the Event booking template\. Teams: Catering \(catering-team\)\. Rule: Guests above 30 needs Catering\."/);
+  // Sample tickets bring a template's details, so they go only in the demo project.
+  assert.doesNotMatch(p, /6\. Sample tickets/);
+  assert.match(p, /Never offer sample tickets for a real project[^\n]*Try it with sample data on the Get started page/);
   assert.match(p, /ask ONE question per turn, in that order/);
   assert.match(p, /"skip" or "use the template's"/);
   assert.match(p, /can-set-up, then set-up-project after a yes/);

@@ -474,6 +474,7 @@ test('get-setup numbers rules as the Rules tab shows them, an "any other change"
 
 test('set-up-project: a template, its sample tickets, a group for a template team and one more rule, in one save', async () => {
   const w = world();
+  w.kvs.data.set('demo-project', { projectId: '100', key: 'EVT' }); // sample tickets go only in the demo project
   const r = await run(w, 'adam', 'setUpProject', { template: 'events', addSamples: 'yes', teams: 'Catering:food; Security', rules: 'Guests above 100 needs Security, Catering' });
   assert.deepEqual([r.outcome, r.changed, r.project], ['saved', true, 'EVT']);
   const c = w.config();
@@ -550,8 +551,20 @@ test('set-up-project: only a project or Jira admin, and unclear asks are refused
   assert.equal((await run(w, 'jo', 'setUpProject', { template: 'web shop' })).outcome, 'saved', 'a Jira admin may');
 });
 
+test('set-up-project: sample tickets on a real project are steered to the demo project, before anything is made', async () => {
+  const w = world();
+  for (const name of ['canSetUp', 'setUpProject']) {
+    const r = await run(w, 'adam', name, { template: 'events', addSamples: 'yes' });
+    assert.equal(r.code, 'samplesDemo');
+    assert.equal(r.summary, '❓ **I need one more thing**\n- **Why:** Sample tickets go only in a demo project, so EVT keeps just its real work. On the Get started page, pick Try it with sample data. I can set up EVT without them.');
+  }
+  assert.deepEqual([w.config(), w.issues.size], [undefined, 0]);
+  assert.equal((await run(w, 'adam', 'setUpProject', { template: 'events', addSamples: 'no' })).outcome, 'saved', 'without them it goes ahead');
+});
+
 test('can-set-up shows what set-up-project would make, and changes nothing', async () => {
   const w = world();
+  w.kvs.data.set('demo-project', { projectId: '100', key: 'EVT' });
   const fields = w.fields.length;
   const r = await call(w, 'adam', 'canSetUp', { template: 'event booking', addSamples: 'yes', teams: 'Catering:food; Security', rules: 'Guests above 100 needs Security, Catering' });
   assert.deepEqual([r.outcome, r.canSetUp, r.changed, r.project], ['ready', true, false, 'EVT']);

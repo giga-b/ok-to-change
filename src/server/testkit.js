@@ -138,6 +138,14 @@ export function world() {
     if (at('priority/search')) return reply(200, { values: w.priorities.map((name, i) => ({ id: String(i + 1), name })), startAt: 0, isLast: true });
     // More projects for the Get started page. hiddenFrom: people who cannot see one.
     const projects = [w.project, ...w.moreProjects].filter((p) => !(who === 'user' && p.hiddenFrom?.includes(user)));
+    // A new project, as Jira makes one: only a Jira admin may, and a key or name in use is a 400.
+    if (at('project') && method === 'POST') {
+      if (who !== 'user' || !w.jiraAdmins.includes(user)) return reply(403, {});
+      if ([w.project, ...w.moreProjects].some((p) => p.key === body.key || p.name === body.name)) return reply(400, { errors: { projectKey: 'in use' } });
+      const made = { id: String(++w.next), key: body.key, name: body.name, simplified: false, issueTypes: [{ id: '1', name: 'Task', subtask: false }], made: body };
+      w.moreProjects.push(made);
+      return reply(201, { id: Number(made.id), key: made.key, self: '' });
+    }
     if (at('project/search')) return reply(200, { values: projects.slice(0, Number(q.get('maxResults')) || 50), isLast: true });
     if ((m = at('project/([^/]+)'))) {
       const found = projects.find((p) => [p.id, p.key].includes(m[1]));

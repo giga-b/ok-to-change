@@ -14,8 +14,8 @@ export function stepStates(done = {}) {
   return STEPS.map((key, i) => ({ key, n: i + 1, state: done[key] ? 'done' : key === now ? 'now' : 'next', optional: OPTIONAL.includes(key) }));
 }
 
-/** How many are done, out of all of them. */
-export const doneCount = (done = {}) => STEPS.filter((k) => done[k]).length;
+/** How many are done, out of all of them. keys: the steps, such as Get started's own five. */
+export const doneCount = (done = {}, keys = STEPS) => keys.filter((k) => done[k]).length;
 
 /** Every project to pick from, set up or not, by name. */
 export function pickable({ setUp = [], others = [] } = {}) {
@@ -33,9 +33,9 @@ export const POLL_MS = 5_000;
 export const POLL_AFTER_LOAD_MS = 5 * 60_000;
 export const POLL_AFTER_ASK_MS = 10 * 60_000;
 
-/** Read the steps again now? now, loadedAt and askedAt (0 for never) in ms; done as from getProgress. */
-export function shouldPoll({ now, loadedAt, askedAt = 0, done }) {
-  if (!done || doneCount(done) === STEPS.length) return false;
+/** Read the steps again now? now, loadedAt and askedAt (0 for never) in ms; done as from getProgress, over keys. */
+export function shouldPoll({ now, loadedAt, askedAt = 0, done, keys = STEPS }) {
+  if (!done || doneCount(done, keys) === keys.length) return false;
   return now - loadedAt < POLL_AFTER_LOAD_MS || (askedAt > 0 && now - askedAt < POLL_AFTER_ASK_MS);
 }
 

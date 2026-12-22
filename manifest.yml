@@ -229,7 +229,7 @@ modules:
           title: Add sample tickets
           type: string
           required: false
-          description: yes to add 3 sample tickets to try it with. Needs a template.
+          description: yes only for the demo project from Get started. A real project gets no samples.
         teams:
           title: Teams
           type: string
@@ -272,7 +272,7 @@ modules:
           title: Add sample tickets
           type: string
           required: false
-          description: yes to add 3 sample tickets to try it with. Needs a template.
+          description: yes only for the demo project from Get started. A real project gets no samples.
         teams:
           title: Teams
           type: string

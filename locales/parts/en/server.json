@@ -1,5 +1,9 @@
 {
   "server": {
+    "demo": {
+      "name": "Ok to Change demo",
+      "description": "A demo project made by Ok to Change, with sample tickets to try it on. Your real projects stay untouched."
+    },
     "message": "{person} wants to change {field} from {old} to {new} on {ticket}.",
     "yes": "Confirm",
     "no": "Decline",
