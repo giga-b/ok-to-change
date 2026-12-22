@@ -87,7 +87,8 @@
         "noGroup": "none yet, so nobody can confirm for {name}. Name a Jira group to fix that."
       },
       "warn": {
-        "covered": "Rule {number} already covers this."
+        "covered": "Rule {number} already covers this.",
+        "never": "Rule {number} can never match: no {field} value meets all its conditions. Change or remove a condition."
       },
       "read": {
         "none": "none yet",

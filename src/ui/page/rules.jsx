@@ -420,6 +420,7 @@ function issueText(config, issue, opText, joinText) {
   if (issue.code === 'covered') {
     return t('page.rules.issue.covered', { rule: m.ruleSummary(config, config.rules[issue.other], opText, joinText) });
   }
+  if (issue.code === 'never') return t('page.rules.issue.never', { field: m.fieldName(config, issue.field) });
   if (issue.at && issue.field) return t(`page.rules.issue.${issue.code}On`, { field: m.fieldName(config, issue.field) });
   return t(`page.rules.issue.${issue.code}`);
 }

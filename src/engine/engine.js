@@ -191,6 +191,24 @@ function sameConditions(a, b) {
   return x.every((c) => y.some((d) => sameCond(c, d))) && y.every((d) => x.some((c) => sameCond(c, d)));
 }
 
+/** Two conditions on one detail that no value can meet together, such as "above 30" and "is empty". */
+function clash(a, b) {
+  const [x, y] = [a, b].sort((p, q) => OPS.indexOf(p.op) - OPS.indexOf(q.op)); // above, below, is, isnot, empty
+  if (isLimit(x.op) && y.op === 'empty') return true;
+  if (x.op === 'is' && y.op === 'is') return !same(x.value, y.value);
+  if (x.op === 'is' && y.op === 'isnot') return same(x.value, y.value);
+  if (x.op === 'is' && y.op === 'empty') return text(x.value) !== '';
+  return x.op === 'above' && y.op === 'below' && number(x.value) >= number(y.value);
+}
+
+/** The detail an and-rule can never match on, or null. An or-rule can always match through its other conditions. */
+function neverField(rule) {
+  const conds = conditionsOf(rule);
+  if (conds.length < 2 || joinOf(rule) === 'or') return null;
+  const hit = conds.find((c, i) => conds.slice(i + 1).some((d) => d.field === c.field && clash(c, d)));
+  return hit ? hit.field : null;
+}
+
 /**
  * A problem with one rule row, for the Rules page: { level, code, other?, at? } or null.
  * at is the index of the condition with the problem: 0 is the first, 1 the first extra one.
@@ -210,6 +228,8 @@ export function ruleIssue(rules, i) {
     if (isLimit(c.op) && Number.isNaN(number(c.value))) return { level: 'error', code: 'number', at, field: c.field };
     if (conds.findIndex((d) => sameCond(c, d)) < at) return { level: 'error', code: 'repeat', at };
   }
+  const never = neverField(rule);
+  if (never) return { level: 'warning', code: 'never', field: never };
   if (!rule.needs.length) return { level: 'warning', code: 'nobody' };
   // Coverage is only worked out for one condition. With more, a rule can count when another detail changes.
   if (rule.op === 'changes' || hasMore(rule)) return null;

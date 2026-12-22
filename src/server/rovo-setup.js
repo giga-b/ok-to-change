@@ -220,10 +220,18 @@ const lookText = (icon, color) => say('setup.look', { icon, color: color || say(
 const groupText = (team) => (team.groupId ? say('setup.team.hasGroup') : say('setup.team.noGroup', { name: team.name }));
 const lost = (p) => card('lost', {}, [['why', say('setup.saved.lost', { project: p.key })]]);
 
-/** A note when a saved rule is covered by another one. Errors never reach here: saveRules refuses them. */
+/** A note when a saved rule is covered by another one, or can never match. Errors never reach here: saveRules refuses them. */
 function ruleNote(config, rule) {
   const issue = ruleIssue(config.rules, config.rules.indexOf(rule));
-  return issue?.code === 'covered' ? say('setup.warn.covered', { number: numberOf(config, config.rules[issue.other]) }) : '';
+  if (issue?.code === 'covered') return say('setup.warn.covered', { number: numberOf(config, config.rules[issue.other]) });
+  if (issue?.code === 'never') return neverNote(config, rule);
+  return '';
+}
+
+/** "Rule 2 can never match", for a rule whose conditions no value can meet together. A warning only: it still saves. */
+function neverNote(config, rule) {
+  const issue = ruleIssue(config.rules, config.rules.indexOf(rule));
+  return issue?.code === 'never' ? say('setup.warn.never', { number: numberOf(config, rule), field: fieldName(config, issue.field) }) : '';
 }
 
 /** A rule by its id, or by its number as listed ("2", "rule 2", "#2"). */
@@ -350,6 +358,7 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
         ['teams', list(config.teams.map((t) => t.name)) || none],
         ['rules', rulesCount(config.rules.length) || none],
         ...listed(config.rules).map((r) => ruleRow(config, r)),
+        ...listed(config.rules).map((r) => ['note', neverNote(config, r)]),
         ['edit', say(canEdit ? 'setup.read.canEdit' : 'setup.read.readOnly')],
       ]),
     };

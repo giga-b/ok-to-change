@@ -144,6 +144,7 @@
         "number": "This needs a number.",
         "nobody": "Pick at least one. Right now this rule does nothing.",
         "covered": "Already covered by \"{rule}\".",
+        "never": "This rule can never match: no {field} value meets all its conditions.",
         "valueOn": "Add a value for {field}.",
         "numberOn": "{field} needs a number here.",
         "noValue": "\"Is empty\" takes no value. Clear this box.",
@@ -472,7 +473,8 @@
         "noGroup": "none yet, so nobody can confirm for {name}. Name a Jira group to fix that."
       },
       "warn": {
-        "covered": "Rule {number} already covers this."
+        "covered": "Rule {number} already covers this.",
+        "never": "Rule {number} can never match: no {field} value meets all its conditions. Change or remove a condition."
       },
       "read": {
         "none": "none yet",

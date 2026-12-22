@@ -140,6 +140,20 @@ test('rules the Rules page refuses are refused here too (ruleIssue)', async () =
   assert.equal(version(w), 1);
 });
 
+test('add-rule and get-setup flag a rule that can never match, but still save it', async () => {
+  const w = ready();
+  const r = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '30', teams: 'Catering', andOr: 'and', more: 'Guests is empty' });
+  assert.equal(r.outcome, 'saved', 'a warning, not a refusal');
+  assert.match(r.summary, /- \*\*Note:\*\* Rule 3 can never match: no Guests value meets all its conditions\. Change or remove a condition\./);
+  const setup = await run(w, 'ann', 'getSetup');
+  assert.match(setup.summary, /- \*\*Note:\*\* Rule 3 can never match: no Guests value meets all its conditions/);
+  assert.equal(setup.summary.match(/can never match/g).length, 1, 'only that rule is flagged');
+  const changed = await run(w, 'adam', 'changeRule', { rule: '3', more: 'Guests below 20' });
+  assert.match(changed.summary, /Rule 3 can never match/);
+  const fixed = await run(w, 'adam', 'changeRule', { rule: '3', more: 'none' });
+  assert.doesNotMatch(fixed.summary, /can never match/);
+});
+
 test('add-rule with more conditions: "Guests above 30 and Room is Hall A" in one rule', async () => {
   const w = ready();
   const r = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '30', teams: 'Catering', andOr: 'and', more: 'Room is Hall A' });

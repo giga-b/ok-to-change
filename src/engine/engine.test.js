@@ -202,6 +202,26 @@ test('ruleIssue checks every condition', () => {
   assert.equal(ruleIssue([{ field: 'guests', op: 'changes', value: '', needs: ['catering'] }, a], 1), null);
 });
 
+test('ruleIssue warns about an and-rule no value can match, and still lets it save', () => {
+  const rule = (more, extra = {}) => ruleIssue([{ field: 'guests', op: 'above', value: '30', needs: ['catering'], more, ...extra }], 0);
+  const never = { level: 'warning', code: 'never', field: 'guests' };
+  // The live EVT rule: Guests above 30 and Guests is empty.
+  assert.deepEqual(rule([{ field: 'guests', op: 'empty', value: '' }]), never);
+  assert.deepEqual(rule([{ field: 'guests', op: 'below', value: '30' }]), never, 'above X and below Y with X = Y');
+  assert.deepEqual(rule([{ field: 'guests', op: 'below', value: '20' }]), never, 'above X and below Y with X > Y');
+  assert.equal(rule([{ field: 'guests', op: 'below', value: '50' }]), null, 'between 30 and 50 can match');
+  assert.deepEqual(ruleIssue([{ field: 'guests', op: 'below', value: '10', needs: ['a'], more: [{ field: 'guests', op: 'above', value: '20' }] }], 0), never, 'in either order');
+  const room = (more) => ruleIssue([{ field: 'room', op: 'is', value: 'Hall A', needs: ['a'], more }], 0);
+  assert.deepEqual(room([{ field: 'room', op: 'is', value: 'Hall B' }]), { ...never, field: 'room' });
+  assert.equal(room([{ field: 'room', op: 'is', value: 'hall a' }]).code, 'repeat', 'the same value is a repeat, not a clash');
+  assert.equal(room([{ field: 'room', op: 'is', value: 'Hall A' }, { field: 'guests', op: 'above', value: '9' }]).code, 'repeat');
+  assert.equal(room([{ field: 'guests', op: 'is', value: '5' }]), null, 'another detail never clashes');
+  assert.equal(rule([{ field: 'guests', op: 'empty', value: '' }], { join: 'or' }), null, 'an or-rule can always match');
+  assert.equal(rule([{ field: 'guests', op: 'changes', value: '' }]), null);
+  // A warning, not an error: the page still saves it.
+  assert.equal(rule([{ field: 'guests', op: 'empty', value: '' }]).level, 'warning');
+});
+
 // ---- "is not" and "is empty" ------------------------------------------------------------------------------------
 
 const room = (op, value = '', needs = ['rooms']) => ({ field: 'room', op, value, needs });
