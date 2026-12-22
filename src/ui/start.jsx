@@ -20,8 +20,9 @@ import startStrings from '../../locales/parts/en/start.json';
 
 addStrings(startStrings);
 
-const PAGE = xcss({ maxWidth: '1040px', width: '100%' });
-const NARROW = xcss({ maxWidth: '700px', width: '100%' });
+// One width for the strip, the cards and the boxes below, so their right edges match. The right padding keeps
+// Jira's floating Rovo button off the boxes on a narrow page.
+const PAGE = xcss({ maxWidth: '808px', width: '100%' });
 // With the AI way the checklist comes first. Beside the box when there is room; on top of it when the page is
 // narrow, as when Rovo's side panel is open. UI Kit cannot reorder, so first in the row is also first when it wraps.
 const SIDE = xcss({ flexGrow: 1, minWidth: '240px' });
@@ -93,7 +94,7 @@ function App() {
 
   if (key && (finished || (allDone && !again && path !== 'demo'))) {
     return (
-      <Box xcss={PAGE}>
+      <Box xcss={PAGE} paddingInlineEnd="space.600">
         <Stack space="space.400">
           <Header />
           <DoneView
@@ -106,10 +107,10 @@ function App() {
   }
 
   return (
-    <Box xcss={PAGE}>
+    <Box xcss={PAGE} paddingInlineEnd="space.600">
       <Stack space="space.300">
         <Header />
-        {key ? <Box xcss={NARROW}><Strip project={key} done={done} /></Box> : null}
+        {key ? <Strip project={key} done={done} /> : null}
         {options.length ? null : <Text color="color.text.warning">{t('start.noProjects')}</Text>}
         <Ways chosen={path} onChoose={choose} />
         {path === 'ai' ? (
@@ -121,14 +122,12 @@ function App() {
           </Inline>
         ) : null}
         {path === 'walk' && key ? (
-          <Box xcss={NARROW}>
-            <Walk
-              projectKey={key} project={chosen} options={options} onPick={pick} setup={setup} server={server}
-              onSaved={setSetup} onDemo={() => choose('demo')} onFinish={() => setFinished(true)}
-            />
-          </Box>
+          <Walk
+            projectKey={key} project={chosen} options={options} onPick={pick} setup={setup} server={server}
+            onSaved={setSetup} onDemo={() => choose('demo')} onFinish={() => setFinished(true)}
+          />
         ) : null}
-        {path === 'demo' ? <Box xcss={NARROW}><Demo demo={data.demo} onChanged={(demo) => setData((d) => ({ ...d, demo }))} /></Box> : null}
+        {path === 'demo' ? <Demo demo={data.demo} onChanged={(demo) => setData((d) => ({ ...d, demo }))} /> : null}
         {path ? <Foot /> : null}
       </Stack>
     </Box>

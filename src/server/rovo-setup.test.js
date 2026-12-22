@@ -621,6 +621,9 @@ test('B1: "Set up project EVT with the Event booking template" on a set up proje
   // The first step of "Set up EVT": the project alone gives the same card, which asks one question.
   const first = await call(w, 'adam', 'canSetUp', {});
   assert.equal(first.summary, 'ℹ️ **Already set up**\n- **Why:** EVT is set up already, with 3 details, 3 teams and 3 rules.\n- **Next step:** Add to it, or replace it? Replace removes every detail, team and rule it has now.');
+  // "Help me set up Ok to Change" from the EVT page: no project named, so the page's project, and the same card.
+  const fromPage = await answerSetup(w.server('adam').rovoSetup, 'canSetUp', { context: { jira: { projectKey: 'EVT' } } }, { accountId: 'adam' });
+  assert.equal(fromPage.summary, first.summary);
   // Even if the agent skipped the check, the write says the same and saves nothing.
   assert.equal((await call(w, 'adam', 'setUpProject', { template: 'Event booking' })).code, 'alreadySetUp');
   assert.equal(JSON.stringify(w.config()), before);

@@ -23,7 +23,7 @@
       "title": "How do you want to start?",
       "ai": { "title": "Set it up with AI", "text": "Rovo asks. You answer." },
       "walk": { "title": "Walk me through it", "text": "Five quick steps." },
-      "demo": { "title": "Try it with sample data", "text": "Real projects stay untouched." }
+      "demo": { "title": "Try it with sample data", "text": "Your projects stay safe." }
     },
     "steps": {
       "project": { "label": "Pick a project", "title": "Pick a project" },

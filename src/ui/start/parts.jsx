@@ -20,8 +20,8 @@ const TILE = xcss({ borderRadius: 'radius.large', width: '40px', height: '40px' 
 const SMALL_TILE = xcss({ borderRadius: 'radius.medium' });
 export const GROW = xcss({ flexGrow: 1, minWidth: '0px' });
 const CARD = {
-  off: xcss({ borderRadius: 'radius.large', borderWidth: 'border.width', borderStyle: 'solid', borderColor: 'color.border', backgroundColor: 'elevation.surface.raised', width: '200px', ':hover': { backgroundColor: 'elevation.surface.raised.hovered' } }),
-  on: xcss({ borderRadius: 'radius.large', borderWidth: '2px', borderStyle: 'solid', borderColor: 'color.border.selected', backgroundColor: 'color.background.selected', width: '200px' }),
+  off: xcss({ borderRadius: 'radius.large', borderWidth: 'border.width', borderStyle: 'solid', borderColor: 'color.border', backgroundColor: 'elevation.surface.raised', width: '180px', flexGrow: 1, ':hover': { backgroundColor: 'elevation.surface.raised.hovered' } }),
+  on: xcss({ borderRadius: 'radius.large', borderWidth: '2px', borderStyle: 'solid', borderColor: 'color.border.selected', backgroundColor: 'color.background.selected', width: '180px', flexGrow: 1 }),
 };
 const CARDS = {
   ai: { glyph: 'premium', tile: 'color.background.discovery', icon: 'color.icon.discovery' },
@@ -81,7 +81,7 @@ function Way({ path, chosen, onChoose }) {
   );
 }
 
-/** The question and the three ways to start, all the same height. The chosen one is highlighted; the others stay, to switch. */
+/** The question and the three ways to start, the same height and together as wide as the page. The chosen one is highlighted; the others stay, to switch. */
 export function Ways({ chosen, onChoose }) {
   return (
     <Stack space="space.150">

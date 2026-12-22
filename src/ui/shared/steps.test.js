@@ -42,7 +42,7 @@ test('every step has words, with the tagline steps the owner asked for, and no e
   assert.match(start, /Set the rules\. Hold the change\. Ask the right team\./);
   const page = JSON.parse(start).start;
   assert.deepEqual(['ai', 'walk', 'demo'].map((k) => page.paths[k].title), ['Set it up with AI', 'Walk me through it', 'Try it with sample data']);
-  assert.deepEqual(['ai', 'walk', 'demo'].map((k) => page.paths[k].text), ['Rovo asks. You answer.', 'Five quick steps.', 'Real projects stay untouched.']);
+  assert.deepEqual(['ai', 'walk', 'demo'].map((k) => page.paths[k].text), ['Rovo asks. You answer.', 'Five quick steps.', 'Your projects stay safe.']);
   assert.equal(page.paths.title, 'How do you want to start?');
   assert.equal(page.ai.prompt, 'Set up Ok to Change for project {project}', 'Set it up for me names the picked project');
   assert.doesNotMatch(page.ai.example, /[Ss]ample/, 'a real project gets no sample tickets');
@@ -79,11 +79,16 @@ test('Get started: three ways to start; the AI way opens Rovo with the picked pr
   // The checklist is first in its row, so it sits on top of the AI box when the page is narrow.
   assert.match(ui, /<Box xcss=\{SIDE\}><Checklist [^\n]*\n\s+<Box xcss=\{MAIN\}>/);
   // Round 14: the strip stays put on every card; the "Rovo is open" note ends with the reading, at 5 of 5 or on a switch.
-  assert.match(ui, /\{key \? <Box xcss=\{NARROW\}><Strip /);
+  assert.match(ui, /\{key \? <Strip /);
+  // Round 15: one width for everything, with room on the right for Jira's floating Rovo button.
+  assert.doesNotMatch(ui, /NARROW/);
+  assert.equal((ui.match(/<Box xcss=\{PAGE\} paddingInlineEnd="space\.600">/g) ?? []).length, 2);
+  assert.match(parts, /width: '180px', flexGrow: 1/, 'the cards fill the row');
   assert.match(ui, /setTimeout\(\(\) => setAsked\(0\), POLL_AFTER_ASK_MS\)/);
   assert.match(ui, /const choose = \(p\) => \{[^}]*setAsked\(0\)/);
   assert.match(ui, /asked=\{Boolean\(asked\) && !allDone\}/);
   const ai = readFileSync(new URL('../start/ai.jsx', import.meta.url), 'utf8');
+  assert.match(ai, /<Pressable padding="space\.0"/, 'the toggle lines up with the button');
   assert.doesNotMatch(ai + parts, /Spinner/, 'no spinner as if Rovo were working');
   assert.match(ai, /appearance="primary" shouldFitContainer/);
   assert.match(ai, /iconBefore="send"/);

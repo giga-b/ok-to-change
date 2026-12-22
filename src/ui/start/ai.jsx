@@ -1,7 +1,7 @@
 // "Set it up with AI": pick the project, then Rovo asks one thing at a time, or takes it all in one message.
 // After Rovo is asked, a calm note says the checklist beside this box ticks itself off (Rovo saves once, at the end).
 import React, { useState } from 'react';
-import { Box, Button, Heading, Icon, Inline, Label, List, ListItem, Lozenge, Select, Stack, TextArea } from '@forge/react';
+import { Box, Button, Heading, Icon, Inline, Label, List, ListItem, Lozenge, Pressable, Select, Stack, TextArea } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { t } from '../shared/text.js';
 import { NEEDS } from './model.js';
@@ -35,8 +35,14 @@ export function WithAi({ project, options, onPick, hasRovo, ask, openRovo, asked
           <Button appearance="primary" shouldFitContainer iconBefore="premium" isDisabled={!hasRovo || !key} onClick={() => ask(t('start.ai.prompt', { project: key }))}>{t('start.ai.setUp')}</Button>
           <Text size="small" color="color.text.subtlest">{t('start.ai.hint')}</Text>
         </Stack>
+        {/* No padding, so it lines up with the button's left edge. A Button keeps its own padding. */}
         <Box>
-          <Button appearance="subtle" spacing="none" iconBefore={all ? 'chevron-down' : 'chevron-right'} onClick={() => setAll(!all)}>{t('start.ai.sayAll')}</Button>
+          <Pressable padding="space.0" backgroundColor="color.background.neutral.subtle" onClick={() => setAll(!all)}>
+            <Inline space="space.075" alignBlock="center">
+              <Icon glyph={all ? 'chevron-down' : 'chevron-right'} label="" size="small" color="color.icon.subtle" />
+              <Text weight="medium" color="color.text.subtle">{t('start.ai.sayAll')}</Text>
+            </Inline>
+          </Pressable>
         </Box>
         {all ? (
           <Stack space="space.150">

@@ -234,10 +234,14 @@ test('prompt: a new setup offers both ways first, lists the five things in order
   assert.match(p, /ask ONE question per turn, in that order/);
   assert.match(p, /"skip" or "use the template's"/);
   assert.match(p, /can-set-up, then set-up-project after a yes/);
-  // A project that is set up already: its own card, one question, asked once. Any answer but replace is add.
-  assert.match(p, /call can-set-up with only the project first\. If its card starts with ℹ️ \*\*Already set up\*\*, show it as it is, ask only "Add to it, or replace it\?"/);
-  assert.match(p, /The next reply is the answer, whatever it says: replace means replace yes; anything else means add, replace no\. Never ask it again/);
-  assert.ok(p.indexOf('call can-set-up with only the project first') < p.indexOf("Here's what I need"), 'checked before the opener');
+  // The project on the page counts: the check comes first, with no project if none is named.
+  assert.match(p, /First, in its own turn, call can-set-up with only the project: the one named, else none, for the page's project \(a Referencing link with \/projects\/EVT\/ means EVT\)\./);
+  // A project that is set up already: its own card, one question, asked once.
+  assert.match(p, /If its card starts with ℹ️ \*\*Already set up\*\*, show it as it is, ask only "Add to it, or replace it\?" and end your reply\. Take the next reply as the answer, once/);
+  // Add skips the template and asks what to add, then the single actions; replace goes on with the questions.
+  assert.match(p, /replace means replace yes, then the questions below\. Anything else means add: skip the template and the list below, ask "What should I add: a team, a rule, or a detail\?", then use add-team, add-rule or add-detail\./);
+  assert.match(p, /If it asks for a template, details or a project instead, do not show it\./);
+  assert.ok(p.indexOf('call can-set-up with only the project') < p.indexOf("Here's what I need"), 'checked before the opener');
   assert.ok(p.length < 9000, `prompt stays compact (${p.length})`);
   assert.doesNotMatch(p, /—/);
 });
