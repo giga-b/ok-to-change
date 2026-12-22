@@ -561,3 +561,25 @@ test('EVT as its Rules page shows it: one protected Guests, "Guests is above 30"
   assert.equal(line, 'what-if on EVT-12: picked customfield_1; details customfield_1, customfield_3, customfield_2, customfield_4, customfield_5, customfield_6; rules event-1=customfield_1:above>catering/room-setup/blockers, event-2=customfield_3:changes>catering/entertainment/room-setup, event-3=customfield_2:changes>room-setup, rule-4=customfield_6:other>asker, rule-5=customfield_6:changes>catering/room-setup/entertainment; result wait needs catering/room-setup');
   assert.doesNotMatch(line, /25|50|Garden/, 'no values in the log');
 });
+
+test('the what-if reads the ticket\'s own project setup, never a project named in the chat or another set-up project', async () => {
+  const w = evt();
+  // OKC: an event-style setup with a Guests detail and no Guests rule. Its ticket is OKC-50.
+  w.kvs.data.set('config:200', {
+    version: 1,
+    fields: [{ id: 'customfield_10040', name: 'Guests', icon: 'user', source: 'jira', type: 'number' }],
+    teams: [{ id: 'checks', name: 'Checks', groupId: 'food', icon: 'user', color: 'blue' }],
+    rules: [],
+    message: 'm',
+    buttons: { yes: 'Confirm', no: 'Decline' },
+  });
+  w.addIssue('50', { customfield_10040: 25 }, { key: 'OKC-50', project: '200' });
+  await w.ok('ann', 'propose', { next: { customfield_10040: '36' }, reason: 'Two more tables' }, '12');
+  for (const payload of [{}, { project: 'OKC' }, { project: '200' }, { context: { jira: { projectKey: 'OKC' } } }]) {
+    const r = await whatIf(w, 'cat', { ticket: 'EVT-12', detail: 'Guests', value: '50', ...payload });
+    assert.match(r.summary, /- \*\*Waits for:\*\* Catering and Room setup\n- \*\*Why:\*\* Guests goes above 30\n/, JSON.stringify(payload));
+  }
+  // OKC's own ticket reads OKC's setup: no Guests rule there, so the person asking confirms.
+  const okc = await whatIf(w, 'cat', { ticket: 'OKC-50', detail: 'Guests', value: '50' });
+  assert.match(okc.summary, /- \*\*Waits for:\*\* you\n- \*\*Why:\*\* no rule covers Guests, so the person asking confirms it/);
+});
