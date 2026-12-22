@@ -59,7 +59,7 @@ export function WithAi({ project, options, onPick, hasRovo, ask, openRovo, asked
             </List>
             <Stack space="space.050">
               <Label labelFor="start-ai-text">{t('start.ai.fill')}</Label>
-              <TextArea id="start-ai-text" value={example} minimumRows={3} onChange={(e) => setText(e.target.value)} />
+              <TextArea key={`ai-${key}`} id="start-ai-text" defaultValue={example} minimumRows={3} onChange={(e) => setText(e.target.value)} />
             </Stack>
             <Box><Button iconBefore="send" isDisabled={!hasRovo || !example.trim()} onClick={() => ask(example)}>{t('start.ai.send')}</Button></Box>
           </Stack>

@@ -39,7 +39,7 @@ function MyTurn({ id, view, declining, why, busy, onWhy, onDecline, onBack, onAn
         {open ? (
           <Stack space="space.100">
             <Label labelFor={`decline-${id}`}>{t('ticket.waiting.why', { name: view.waiting.by?.name || t('shared.someone') })}</Label>
-            <TextArea id={`decline-${id}`} value={why} minimumRows={2} isDisabled={!idle} onChange={(event) => onWhy(event.target.value)} />
+            <TextArea key={`decline-${id}`} id={`decline-${id}`} defaultValue={why} minimumRows={2} isDisabled={!idle} onChange={(event) => onWhy(event.target.value)} />
             <Inline space="space.100">
               <ActionButton kind="no" onPress={() => onAnswer(id, false)} isLoading={busy === `answer:${id}:no`} isDisabled={!idle}>{t('ticket.waiting.send')}</ActionButton>
               <ActionButton kind="plain" onPress={onBack} isDisabled={!idle}>{t('ticket.waiting.back')}</ActionButton>

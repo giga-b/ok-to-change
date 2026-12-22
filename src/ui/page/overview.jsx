@@ -221,7 +221,7 @@ export default function Overview({ goTo }) {
                       <Cell>
                         <Stack space="space.100">
                           <Text weight="bold">{t('page.overview.reasonLabel', { ticket: row.issue.key })}</Text>
-                          <TextArea value={reason} placeholder={t('page.overview.reasonPlaceholder')} isInvalid={reasonError} onChange={(e) => { setReason(e.target.value); setReasonError(false); }} />
+                          <TextArea key={`why-${row.issue.id}-${declining.teamId}`} defaultValue={reason} placeholder={t('page.overview.reasonPlaceholder')} isInvalid={reasonError} onChange={(e) => { setReason(e.target.value); setReasonError(false); }} />
                           {reasonError ? <ErrorNote code="reason" params={{}} /> : null}
                           <Inline space="space.100">
                             <ActionButton kind="no" onPress={() => answer(row, declining.teamId, false)} isLoading={busy}>{labels.no}</ActionButton>

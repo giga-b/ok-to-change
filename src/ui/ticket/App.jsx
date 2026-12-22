@@ -37,6 +37,9 @@ export function App() {
   const [removing, setRemoving] = useState(null); // null, 'ask' or 'denied'
   const [removeError, setRemoveError] = useState(null);
   const [removed, setRemoved] = useState(false);
+  // Text boxes are uncontrolled (defaultValue), so typing never pushes a value back into them. They start again from
+  // the ticket only when a new view arrives: rev goes up and becomes part of their key.
+  const [rev, setRev] = useState(0);
   const tips = useTips();
   // Goes up with every new view, edit and action, so a late catch-up never replaces something newer.
   const touched = useRef(0);
@@ -45,6 +48,7 @@ export function App() {
 
   const accept = (next) => {
     touch();
+    setRev((r) => r + 1);
     setView(next);
     setFailure(null);
     setDraft({ ...next.values });
@@ -190,7 +194,7 @@ export function App() {
           right={busy === 'load' ? <Spinner size="small" label={t('shared.loading')} /> : <StatusTag kind={tag.kind} text={t(tag.key, tag.params)} />}
         />
         {lay.body === 'form' ? (
-          <Form view={view} draft={draft} reason={reason} busy={busy} note={note} onDraft={onDraft} onReason={(value) => { touch(); setReason(value); setNote(null); }} onPreview={onPreview} onSubmit={onSubmit} />
+          <Form view={view} rev={rev} draft={draft} reason={reason} busy={busy} note={note} onDraft={onDraft} onReason={(value) => { touch(); setReason(value); setNote(null); }} onPreview={onPreview} onSubmit={onSubmit} />
         ) : null}
         {lay.body === 'waiting' ? (
           <Waiting

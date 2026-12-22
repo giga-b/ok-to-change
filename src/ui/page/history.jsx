@@ -51,6 +51,7 @@ export default function History({ goTo }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [cleared, setCleared] = useState(0); // Clear empties the search box by starting it again
   const [openId, setOpenId] = useState(null);
   const [check, setCheck] = useState(null); // { busy } or { result } or { error }
   const runCheck = async () => {
@@ -98,13 +99,13 @@ export default function History({ goTo }) {
         </Inline>
       ) : null}
       <Inline space="space.100" alignBlock="center" shouldWrap>
-        <Textfield isCompact placeholder={t('page.history.search')} width="medium" value={filters.q} onChange={(e) => set({ q: e.target.value })} />
+        <Textfield key={`q-${cleared}`} isCompact placeholder={t('page.history.search')} width="medium" defaultValue={filters.q} onChange={(e) => set({ q: e.target.value })} />
         <Select spacing="compact" options={statusOptions} value={pick(statusOptions, filters.status)} onChange={(o) => set({ status: o.value })} />
         <Select spacing="compact" options={byOptions} value={pick(byOptions, filters.by)} onChange={(o) => set({ by: o.value })} />
         <Select spacing="compact" options={answeredOptions} value={pick(answeredOptions, filters.answered)} onChange={(o) => set({ answered: o.value })} />
         {hasFilters(filters) ? (
           <>
-            <ActionButton kind="quiet" onPress={() => setFilters(EMPTY_FILTERS)}>{t('page.history.clear')}</ActionButton>
+            <ActionButton kind="quiet" onPress={() => { setFilters(EMPTY_FILTERS); setCleared((c) => c + 1); }}>{t('page.history.clear')}</ActionButton>
             <Text color="color.text.subtle">{t('page.history.count', { shown: shown.length, total: rows.length })}</Text>
           </>
         ) : null}

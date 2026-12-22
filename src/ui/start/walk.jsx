@@ -59,13 +59,14 @@ function useGroups(projectKey) {
 
 function TeamsStep({ config, projectKey, save, ro }) {
   const [name, setName] = useState('');
+  const [nameRev, setNameRev] = useState(0); // the name box starts empty again after each add
   const [group, setGroup] = useState(null);
   const [taken, setTaken] = useState(false);
   const [groups, search] = useGroups(projectKey);
   const add = async () => {
     const next = withTeam(config, { name, groupId: group?.value }, `team-${Date.now().toString(36)}`);
     setTaken(!next);
-    if (next && (await save(next))) { setName(''); setGroup(null); }
+    if (next && (await save(next))) { setName(''); setNameRev((r) => r + 1); setGroup(null); }
   };
   return (
     <Stack space="space.150">
@@ -80,7 +81,7 @@ function TeamsStep({ config, projectKey, save, ro }) {
         <Inline space="space.100" alignBlock="end" shouldWrap>
           <Stack space="space.050">
             <Label labelFor="start-team">{t('start.walk.team')}</Label>
-            <Box xcss={shortInput}><Textfield id="start-team" isCompact value={name} onChange={(e) => setName(e.target.value)} /></Box>
+            <Box xcss={shortInput}><Textfield key={`team-${nameRev}`} id="start-team" isCompact defaultValue={name} onChange={(e) => setName(e.target.value)} /></Box>
           </Stack>
           <Box xcss={shortInput}><Picked id="start-group" label={t('start.walk.group')} placeholder={t('start.walk.groupPick')} options={groups} value={group} onChange={setGroup} onInputChange={search} /></Box>
           <ActionButton kind="plain" onPress={add}>{t('start.walk.addTeam')}</ActionButton>
@@ -94,6 +95,7 @@ function TeamsStep({ config, projectKey, save, ro }) {
 
 function RulesStep({ config, save, ro }) {
   const [draft, setDraft] = useState({ op: 'above', value: '' });
+  const [valueRev, setValueRev] = useState(0); // the value box starts empty again after each add
   const [missing, setMissing] = useState(false);
   const fields = config.fields.map((f) => option(f.id, f.name));
   const teams = config.teams.map((x) => option(x.id, x.name));
@@ -101,7 +103,7 @@ function RulesStep({ config, save, ro }) {
   const add = async () => {
     const next = withRule(config, draft);
     setMissing(!next);
-    if (next && (await save(next))) setDraft({ op: draft.op, value: '' });
+    if (next && (await save(next))) { setDraft({ op: draft.op, value: '' }); setValueRev((r) => r + 1); }
   };
   return (
     <Stack space="space.150">
@@ -112,7 +114,7 @@ function RulesStep({ config, save, ro }) {
           <Text>{t('start.walk.when')}</Text>
           <Select spacing="compact" options={fields} value={fields.find((o) => o.value === draft.field) ?? null} onChange={(o) => set({ field: o?.value })} />
           <Select spacing="compact" options={OPS.map((op) => option(op, opText(op)))} value={option(draft.op, opText(draft.op))} onChange={(o) => o && set({ op: o.value })} />
-          {takesValue(draft.op) ? <Textfield isCompact width={80} placeholder={t('start.walk.value')} value={draft.value} onChange={(e) => set({ value: e.target.value })} /> : null}
+          {takesValue(draft.op) ? <Textfield key={`value-${valueRev}`} isCompact width={80} placeholder={t('start.walk.value')} defaultValue={draft.value} onChange={(e) => set({ value: e.target.value })} /> : null}
           <Text>{t('start.walk.ask')}</Text>
           <Select spacing="compact" options={teams} value={teams.find((o) => o.value === draft.team) ?? null} onChange={(o) => set({ team: o?.value })} />
           <ActionButton kind="plain" onPress={add}>{t('start.walk.addRule')}</ActionButton>

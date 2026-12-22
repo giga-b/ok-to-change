@@ -39,7 +39,10 @@ function Pick({ field, value, choices, onChange, isDisabled }) {
   );
 }
 
-function FieldRow({ field, now, value, rules, choices, onChange, isDisabled }) {
+/** The key of a text box: the detail and the view it started from. Never the value, so typing keeps the box and its focus. */
+export const boxKey = (id, rev) => `${id}-${rev}`;
+
+function FieldRow({ field, rev, now, value, rules, choices, onChange, isDisabled }) {
   const changed = value !== now;
   return (
     <Box backgroundColor={changed ? 'color.background.information' : 'elevation.surface'} paddingBlock="space.100" paddingInline="space.200">
@@ -56,7 +59,7 @@ function FieldRow({ field, now, value, rules, choices, onChange, isDisabled }) {
           <Stack space="space.050">
             {choices?.length
               ? <Pick field={field} value={value} choices={choices} onChange={onChange} isDisabled={isDisabled} />
-              : <Textfield isCompact id={`field-${field.id}`} value={value} isDisabled={isDisabled} onChange={(event) => onChange(field.id, event.target.value)} />}
+              : <Textfield key={boxKey(field.id, rev)} isCompact id={`field-${field.id}`} defaultValue={value} isDisabled={isDisabled} onChange={(event) => onChange(field.id, event.target.value)} />}
             <Text size="small" color="color.text.subtle">{say(fieldHint(rules, field.id))}</Text>
           </Stack>
         </Box>
@@ -65,7 +68,7 @@ function FieldRow({ field, now, value, rules, choices, onChange, isDisabled }) {
   );
 }
 
-export function Form({ view, draft, reason, busy, note, onDraft, onReason, onPreview, onSubmit }) {
+export function Form({ view, rev, draft, reason, busy, note, onDraft, onReason, onPreview, onSubmit }) {
   const { fields, rules } = view.config;
   const idle = !busy;
   return (
@@ -74,7 +77,7 @@ export function Form({ view, draft, reason, busy, note, onDraft, onReason, onPre
       {fields.map((field) => (
         <Stack key={field.id}>
           <Rule />
-          <FieldRow field={field} now={view.values[field.id] ?? ''} value={draft[field.id] ?? ''} rules={rules} choices={view.choices?.[field.id]} onChange={onDraft} isDisabled={!idle} />
+          <FieldRow field={field} rev={rev} now={view.values[field.id] ?? ''} value={draft[field.id] ?? ''} rules={rules} choices={view.choices?.[field.id]} onChange={onDraft} isDisabled={!idle} />
         </Stack>
       ))}
       <Rule />
@@ -82,7 +85,7 @@ export function Form({ view, draft, reason, busy, note, onDraft, onReason, onPre
         <Stack space="space.200">
           <Stack space="space.050">
             <Label labelFor="ticket-reason">{t('ticket.form.reasonLabel')}</Label>
-            <Textfield isCompact id="ticket-reason" value={reason} placeholder={t('ticket.form.reasonPlaceholder')} isDisabled={!idle} onChange={(event) => onReason(event.target.value)} />
+            <Textfield key={boxKey('reason', rev)} isCompact id="ticket-reason" defaultValue={reason} placeholder={t('ticket.form.reasonPlaceholder')} isDisabled={!idle} onChange={(event) => onReason(event.target.value)} />
           </Stack>
           <Inline space="space.100" alignBlock="center" shouldWrap>
             <ActionButton kind="plain" onPress={onPreview} isLoading={busy === 'preview'} isDisabled={!idle}>{t('ticket.button.preview')}</ActionButton>
