@@ -168,6 +168,7 @@
         "notFound": "I cannot find {ticket}, or you cannot see it.",
         "noPermission": "You do not have access to {ticket}.",
         "notNow": "{field} on {ticket} is {value} now, not {from}. Tell me if you still want the change.",
+        "whatIfFirst": "I have not shown you yet who must confirm {field} {value} on {ticket}, or it was more than {minutes} minutes ago. I check that first with what-if-change, then ask again.",
         "nothingWaiting": "No change is waiting on {ticket}.",
         "notThisOne": "The change waiting on {ticket} is {changes}. That is not the one you named.",
         "cannotAnswer": "You cannot answer the change on {ticket}. It is waiting for {who}.",

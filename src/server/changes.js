@@ -301,8 +301,12 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
 
   // ---- who is asking ------------------------------------------------------------------------------------
 
-  /** Reads the ticket as the user and works out who they are. Every ticket call starts here. */
-  async function open({ accountId, issueId, projectId, as }) {
+  /**
+   * Reads the ticket as the user and works out who they are. Every ticket call starts here.
+   * real: Rovo is asking. The person is then always the one calling, even on a sample ticket.
+   * The sample people ("Act as") belong to the panel's sample bar only.
+   */
+  async function open({ accountId, issueId, projectId, as, real = false }) {
     if (!accountId) fail('no-permission');
     if (!issueId) fail('not-found');
     const read = async () => {
@@ -321,9 +325,9 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     if (me.accountId !== accountId) fail('no-permission');
     // Our own list decides what a sample is. A mark on the ticket would not do: anyone who can edit can set one.
     const sample = found?.role === 'ticket' ? found : null;
-    const acting = sample ? (config.teams.find((t) => t.id === as) ?? null) : null;
-    const person = sample ? { accountId: null, name: acting ? leadName(acting) : sample.asker } : me;
-    return { accountId, issue, config, sample, acting, person };
+    const acting = sample && !real ? (config.teams.find((t) => t.id === as) ?? null) : null;
+    const person = sample && !real ? { accountId: null, name: acting ? leadName(acting) : sample.asker } : me;
+    return { accountId, issue, config, sample, acting, person, real: Boolean(real) };
   }
 
   const reread = async (ctx) => ({ ...ctx, issue: await jira.getIssue('user', ctx.issue.id, ctx.config.fields) });
@@ -340,7 +344,9 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     const groups = await jira.groupsOf(accountId);
     return real.filter((t) => groups.has(t.groupId)).map((t) => t.id);
   }
-  const myTeams = async (ctx) => (ctx.sample ? (ctx.acting ? [ctx.acting.id] : []) : teamsOf(ctx.accountId, ctx.config));
+  /** On a sample ticket in the panel the person plays the sample people. Everywhere else they are themselves. */
+  const persona = (ctx) => Boolean(ctx.sample) && !ctx.real;
+  const myTeams = async (ctx) => (persona(ctx) ? (ctx.acting ? [ctx.acting.id] : []) : teamsOf(ctx.accountId, ctx.config));
 
   // ---- checks on what was typed -----------------------------------------------------------------------------
 
@@ -436,6 +442,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     if (state.answers[teamId]) fail('already');
     if (ctx.sample) await mustEdit(ctx);
     if (isAsker && ctx.acting) fail('not-asker'); // on a sample, only the asker confirms for the asker
+    if (isAsker && ctx.real && state.change.by.accountId !== ctx.accountId) fail('not-asker'); // Rovo: only for your own change
     const member = !isAsker && (await myTeams(ctx)).includes(teamId);
     if (ctx.sample && !isAsker && !member) fail('not-member');
     const members = member ? [ctx.accountId] : [];
@@ -457,7 +464,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     const state = await load(await store.getWaiting(ctx.issue.id));
     if (!state) fail('not-needed');
     if (ctx.sample) await mustEdit(ctx);
-    if (ctx.sample ? ctx.acting : state.change.by.accountId !== ctx.accountId) fail('no-permission');
+    if (persona(ctx) ? ctx.acting : state.change.by.accountId !== ctx.accountId) fail('no-permission');
     const result = await close(state, { kind: 'cancelled', person: ctx.person });
     if (result.kind === 'busy') fail('busy');
     return view(await reread(ctx));
@@ -595,8 +602,8 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
       asker: by ?? (sample ? { accountId: null, name: ctx.sample.asker } : ctx.person),
       me: {
         teams,
-        canAnswer: state ? answerable([...teams, ...((sample ? !ctx.acting : by?.accountId === accountId) ? [ASKER] : [])], left, state, accountId, sample) : [],
-        isAsker: sample ? !ctx.acting : !by || by.accountId === accountId,
+        canAnswer: state ? answerable([...teams, ...((persona(ctx) ? !ctx.acting : by?.accountId === accountId) ? [ASKER] : [])], left, state, accountId, sample) : [],
+        isAsker: persona(ctx) ? !ctx.acting : !by || by.accountId === accountId,
       },
       config: { fields: config.fields, teams: config.teams, rules: config.rules, buttons: config.buttons },
       values: issue.values,

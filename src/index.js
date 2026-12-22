@@ -1,12 +1,12 @@
 // What Forge runs. Every name here is a handler in manifest.yml.
 import Resolver from '@forge/resolver';
 import { createRovoActions } from './server/rovo.js';
-import { defineCalls, getOverview, getTicketView, runSetup, runTicket } from './server/resolver.js';
+import { defineCalls, getOverview, getTicketView, noteWhatIf, runSetup, runTicket } from './server/resolver.js';
 
 export const resolver = defineCalls(new Resolver()).getDefinitions();
 export { checkDone, statusTag, ticketChanged } from './server/resolver.js';
 
-const rovo = createRovoActions({ getTicketView, getOverview });
+const rovo = createRovoActions({ getTicketView, getOverview, noteWhatIf });
 export const whatIf = rovo.whatIf;
 export const whatsWaiting = rovo.whatsWaiting;
 

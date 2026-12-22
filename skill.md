@@ -17,7 +17,7 @@ A site admin must turn the tools on first. See "Connect an AI tool" in README.md
 ## Safe order, always
 
 1. **Read first.** Before any change, call the matching check:
-   - before `propose-change`: call `what-if-change` with the same ticket, detail and value;
+   - before `propose-change`: call `what-if-change` with the same ticket, detail and value. `propose-change` refuses (code `whatIfFirst`) unless the same person ran that what-if in the last 10 minutes;
    - before `finish-ticket`: call `can-finish`;
    - before any setup change (`add-rule`, `change-rule`, `remove-item`, `add-team`, `change-team`, `add-detail`, `change-detail`, `change-message`): call `get-setup`, and use only the names and ids it returns;
    - before `answer-change` or `cancel-change`: call `whats-waiting` for the ticket.

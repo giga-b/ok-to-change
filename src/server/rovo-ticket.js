@@ -10,6 +10,8 @@ import { Refusal, choices, clean, given, norm, pick, projectFrom, refuse } from 
 const MAX_ROWS = 10;
 const KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 const HOUR = 3_600_000;
+/** How long a what-if lets propose-change go ahead. */
+export const WHAT_IF_MINUTES = 10;
 
 // Plain words for each list. Anything else is refused.
 const FILTERS = {
@@ -44,7 +46,7 @@ export function ago(at, nowMs) {
   return say('ticket.age.days', { count: count(24 * HOUR) });
 }
 
-export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
+export function createRovoTicket({ changes, jira, store, checkDone, now = Date.now }) {
   /** The ticket key from the chat, or the ticket on screen. */
   function keyOf(payload) {
     const key = clean(payload.ticket).toUpperCase() || clean(payload.context?.jira?.issueKey).toUpperCase();
@@ -55,7 +57,7 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
   /** Opens the ticket as the person, the way every panel call starts. A ticket they cannot see is not found. */
   async function openTicket(accountId, key) {
     try {
-      return await changes.open({ accountId, issueId: key });
+      return await changes.open({ accountId, issueId: key, real: true });
     } catch (error) {
       if (error instanceof AppError && error.code === 'not-found') refuse(tr('notFound'), { ticket: key });
       if (error instanceof AppError && error.code === 'no-permission') refuse(tr('noPermission'), { ticket: key });
@@ -194,6 +196,17 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     const value = clean(payload.value);
     const current = ctx.issue.values[field.id] ?? '';
     if (given(payload.from) && norm(payload.from) !== norm(current)) refuse(tr('notNow'), { ticket: key, field: field.name, value: valueText(current), from: clean(payload.from) });
+    // The what-if card comes first, every time: it is the only place the person sees who would be asked and why.
+    // Rovo's own confirm box does not show that, so a change with no fresh what-if for this person, ticket, detail
+    // and value is refused, and the refusal tells the agent to run the what-if.
+    const seen = await store.getWhatIf(accountId, ctx.issue.id);
+    const fresh = seen && seen.field === field.id && norm(seen.value) === norm(value) && now() - seen.at >= 0 && now() - seen.at <= WHAT_IF_MINUTES * 60_000;
+    if (!fresh) {
+      // A change that waits already is the better answer: no what-if can let a second one start.
+      const view = await changes.getTicket(ctx, { act: false });
+      if (view.waiting) refuse(tr('panel.busy'), { ticket: key }, { summary: busyCard(view, key) });
+      refuse(tr('whatIfFirst'), { ticket: key, field: field.name, value: valueText(value), minutes: WHAT_IF_MINUTES });
+    }
     let result;
     try {
       result = await changes.propose(ctx, { next: { [field.id]: value }, reason: clean(payload.reason), seen: { [field.id]: current } });
@@ -205,6 +218,8 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
       }
       throw refusalFor(error, key);
     }
+    // One what-if, one change. Asking again needs a new look.
+    await store.clearWhatIf(accountId, ctx.issue.id);
     // Read back as the person: what the ticket holds now, and what still waits.
     const view = await changes.getTicket(await openTicket(accountId, key), { act: false });
     let summary;

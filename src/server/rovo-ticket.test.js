@@ -4,12 +4,20 @@ import test from 'node:test';
 import { createRovoActions } from './rovo.js';
 import { answerSetup } from './rovo-setup.js';
 import { TICKET_ACTIONS, ago, filterOf } from './rovo-ticket.js';
-import { ready } from './testkit.js';
+import { ready, world } from './testkit.js';
 
 test.beforeEach(({ mock }) => mock.method(console, 'error', () => {}));
 
-/** One Rovo action, as this person. */
-const run = (w, user, name, payload = {}) => answerSetup(w.server(user).rovoTicket, name, payload, { accountId: user }, 'ticket.error.failed');
+/** The what-if, as this person, with the note it leaves for propose-change. */
+const whatIf = (w, user, payload) => {
+  const server = w.server(user);
+  return createRovoActions({ getTicketView: server.getTicketView, getOverview: server.getOverview, noteWhatIf: server.noteWhatIf }).whatIf(payload, { accountId: user });
+};
+/** One Rovo action, as this person. A propose-change first runs its what-if, as the agent must, unless noWhatIf is set. */
+async function run(w, user, name, { noWhatIf = false, ...payload } = {}) {
+  if (name === 'proposeChange' && !noWhatIf) await whatIf(w, user, { issueKey: payload.ticket ?? payload.context?.jira?.issueKey, field: payload.detail, value: payload.value });
+  return answerSetup(w.server(user).rovoTicket, name, payload, { accountId: user }, 'ticket.error.failed');
+}
 const list = (w, user, filter, more = {}) => run(w, user, 'listChanges', { project: 'EVT', filter, ...more });
 
 test('lists: waiting for me, asked by me, for a team, all, as on the Overview page', async () => {
@@ -137,7 +145,9 @@ test('ask: refused without edit rights, for an unknown or hidden ticket, an old 
   assert.equal(old.summary, '⛔ **Not changed**\n- **Why:** Guests on EVT-1 is 25 now, not 20. Tell me if you still want the change.');
   assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Attendees', value: '36' })).code, 'unknown');
   assert.equal((await run(w, 'ann', 'proposeChange', { detail: 'Guests', value: '36' })).code, 'badTicket');
-  assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: 'lots' })).code, 'number');
+  // A value the what-if refuses leaves no note, so propose-change refuses too, before anything is asked.
+  assert.equal((await whatIf(w, 'ann', { issueKey: 'EVT-1', field: 'Guests', value: 'lots' })).code, 'number');
+  assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: 'lots' })).code, 'whatIfFirst');
   assert.deepEqual([w.writes, w.keys('waiting:')], [[], []]);
 });
 
@@ -380,4 +390,45 @@ test('an empty value reads "empty" in replies, as in the panel and Confluence', 
   const src = readFileSync(new URL('./rovo.js', import.meta.url), 'utf8') + readFileSync(new URL('./rovo-ticket.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /\|\| '-'/, 'no dash for an empty value');
   assert.doesNotMatch(readFileSync(new URL('../../manifest.yml', import.meta.url), 'utf8'), /- Change Guests on EVT-12 to 30/, 'no one-click real change as a starter');
+});
+
+test('propose-change needs a fresh what-if by the same person for the same ticket, detail and value', async () => {
+  const w = ready();
+  const ask = (user) => run(w, user, 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '36', noWhatIf: true });
+  const none = await ask('ann');
+  assert.deepEqual([none.code, none.changed], ['whatIfFirst', false]);
+  assert.equal(none.summary, '⛔ **Not changed**\n- **Why:** I have not shown you yet who must confirm Guests 36 on EVT-1, or it was more than 10 minutes ago. I check that first with what-if-change, then ask again.');
+  await whatIf(w, 'ann', { issueKey: 'EVT-1', field: 'Guests', value: '40' });
+  assert.equal((await ask('ann')).code, 'whatIfFirst', 'a what-if for another value does not count');
+  await whatIf(w, 'cat', { issueKey: 'EVT-1', field: 'Guests', value: '36' });
+  assert.equal((await ask('ann')).code, 'whatIfFirst', 'nor one by someone else');
+  await whatIf(w, 'ann', { issueKey: 'EVT-1', field: 'guests', value: '36' });
+  w.time += 11 * 60_000;
+  assert.equal((await ask('ann')).code, 'whatIfFirst', 'nor one from too long ago');
+  assert.deepEqual(w.keys('waiting:'), [], 'nothing was asked');
+  await whatIf(w, 'ann', { issueKey: 'EVT-1', field: 'Guests', value: '36' });
+  w.time += 9 * 60_000;
+  assert.equal((await ask('ann')).outcome, 'waiting');
+  assert.deepEqual(w.keys('whatif:ann'), [], 'one what-if lets one change through');
+  const p = readFileSync(new URL('../rovo/agent-prompt.txt', import.meta.url), 'utf8');
+  assert.match(p, /Without one it refuses with ⛔ \*\*Not changed\*\*: then call what-if-change, show its card, and ask again/);
+});
+
+test('on a sample ticket Rovo acts as the real person, never as a sample person from "Act as"', async () => {
+  const w = world();
+  await w.ok('adam', 'addSamples', { template: 'event' }, null);
+  const [id, sample] = w.keys('sample:').map((k) => [k.slice(7), w.kvs.data.get(k)]).find(([, s]) => s.main);
+  const ticket = w.issues.get(id).key;
+  const r = await run(w, 'ann', 'proposeChange', { ticket, detail: 'Guests', value: '40', reason: 'More guests' });
+  assert.deepEqual([r.outcome, r.changed], ['waiting', true]);
+  const { by } = w.kvs.data.get(`waiting:${id}`);
+  assert.deepEqual([by.accountId, by.name], ['ann', 'Ann Asker'], `not the sample asker ${sample.asker}`);
+  // The panel's sample bar still plays the sample people. Rovo's view of the same ticket does not.
+  const panel = await w.ok('ann', 'getTicket', {}, id);
+  assert.equal(panel.me.isAsker, true);
+  const view = await w.server('cat').getTicketView({ accountId: 'cat', issueKey: ticket });
+  assert.deepEqual([view.me.isAsker, view.me.canAnswer], [false, []], 'cat did not ask and is in no sample team');
+  // Only Ann may cancel it through Rovo, as with any other change.
+  assert.equal((await run(w, 'cat', 'cancelChange', { ticket })).code, 'notYours');
+  assert.equal((await run(w, 'ann', 'cancelChange', { ticket })).outcome, 'cancelled');
 });

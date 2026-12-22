@@ -150,7 +150,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     checkDone: done,
     // For Rovo. These only read: they never finish a change.
     getTicketView: async ({ accountId, issueKey }) => {
-      const ctx = await changes.open({ accountId, issueId: isIssue(issueKey) ? issueKey : null });
+      const ctx = await changes.open({ accountId, issueId: isIssue(issueKey) ? issueKey : null, real: true });
       const [view, isBlocked] = await Promise.all([changes.getTicket(ctx, { act: false }), changes.isBlocked(ctx.issue.id)]);
       return { ...view, isBlocked };
     },
@@ -158,7 +158,9 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     // For Rovo: reads and changes a project's setup. Changes go through setup.saveRules, like the Rules page.
     rovoSetup: createRovoSetup({ setup, jira, changes, newId }),
     // For Rovo: lists, and asking, answering, cancelling and finishing, through the same paths as the panel.
-    rovoTicket: createRovoTicket({ changes, jira, checkDone: done, now }),
+    rovoTicket: createRovoTicket({ changes, jira, store, checkDone: done, now }),
+    // For Rovo: a what-if that could go ahead is noted, so propose-change knows the person saw what it would do.
+    noteWhatIf: ({ accountId, issueId, field, value }) => store.noteWhatIf(accountId, issueId, { field, value, at: now() }),
   };
 }
 
@@ -209,5 +211,6 @@ export const ticketChanged = async (event) => (await live()).ticketChanged(event
 export const checkDone = async (args) => (await live()).checkDone(args);
 export const getTicketView = async (question) => (await live()).getTicketView(question);
 export const getOverview = async (question) => (await live()).getOverview(question);
+export const noteWhatIf = async (note) => (await live()).noteWhatIf(note);
 export const runSetup = async (name, payload, context) => answerSetup((await live()).rovoSetup, name, payload, context);
 export const runTicket = async (name, payload, context) => answerSetup((await live()).rovoTicket, name, payload, context, 'ticket.error.failed');

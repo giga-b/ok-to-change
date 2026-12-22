@@ -26,6 +26,8 @@ const key = {
   chainHead: (project) => `chain-head:${project}`,
   history: (project, at, id) => `history:${project}:${String(LAST - at).padStart(13, '0')}:${id}`,
   tips: (account) => `tips:${account}`,
+  whatIf: (account, issue) => `whatif:${account}:${issue}`,
+  rovoUsed: (account) => `rovo-used:${account}`,
 };
 
 export function createStore({ kvs, beginsWith, newId, now = Date.now }) {
@@ -216,5 +218,15 @@ export function createStore({ kvs, beginsWith, newId, now = Date.now }) {
     // ---- tips, per person --------------------------------------------------------------------
     getTips: async (account) => (await kvs.get(key.tips(account))) ?? [],
     setTips: (account, hidden) => kvs.set(key.tips(account), hidden),
+
+    // ---- Rovo: the last what-if per person and ticket, and whether a person has used Rovo ----------
+    // Kvs drops an expired key late (up to 48 hours), so the reader checks the time in the value too.
+    noteWhatIf: (account, issue, note) => kvs.set(key.whatIf(account, issue), note, { ttl: { value: 1, unit: 'HOURS' } }),
+    getWhatIf: async (account, issue) => (await kvs.get(key.whatIf(account, issue))) ?? null,
+    clearWhatIf: (account, issue) => kvs.delete(key.whatIf(account, issue)),
+    hasUsedRovo: async (account) => Boolean(await kvs.get(key.rovoUsed(account))),
+    async noteRovoUsed(account) {
+      if (!(await kvs.get(key.rovoUsed(account)))) await kvs.set(key.rovoUsed(account), { at: now() });
+    },
   };
 }

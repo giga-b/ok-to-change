@@ -1,4 +1,5 @@
-// Two read-only Rovo actions. They never write anything.
+// Two read-only Rovo actions. They never change a ticket or the setup. A what-if that could go ahead leaves a short
+// note (noteWhatIf), so propose-change knows the person was shown who would be asked.
 //   what-if-change: what would happen if <field> became <value> on <ticket>
 //   whats-waiting:  what is waiting on <ticket or project>
 // They reuse the engine and take injected services (the Lead connects them to the real server code):
@@ -135,6 +136,15 @@ export function busyCard(view, ticket) {
 const keyFrom = (input, context) => text(input).toUpperCase() || text(context?.jira?.issueKey).toUpperCase();
 
 export function createRovoActions(services) {
+  async function noteSeen(accountId, view, field, value) {
+    if (!services.noteWhatIf || !view.issue?.id) return;
+    try {
+      await services.noteWhatIf({ accountId, issueId: view.issue.id, field, value });
+    } catch (error) {
+      console.error(`Noting the what-if on ${view.issue.key} failed: ${error.message}`);
+    }
+  }
+
   async function whatIf(payload = {}, context = {}) {
     const accountId = accountOf(context);
     if (!accountId) return fail('noUser');
@@ -167,6 +177,8 @@ export function createRovoActions(services) {
     if (result.kind === 'invalid') {
       return { ...fail(result.problems[0].code === 'empty' ? 'empty' : 'number', { field: field.name }), canAsk: false, ticket: issueKey };
     }
+    // propose-change asks for this note, so a change is never asked for before its what-if card was shown.
+    if (result.kind === 'save' || result.kind === 'wait') await noteSeen(accountId, view, field.id, value);
     if (result.kind === 'save') {
       return { outcome: 'saves', canAsk: true, ticket: issueKey, changed: false, who: [], summary: card('wouldSave', {}, [['ticket', issueKey], ['change', change], ['waitsFor', say('count.none')], ['next', say('next.whatIfSaves')]]) };
     }

@@ -43,7 +43,7 @@ Example: "change Guests on EVT-12 from 25 to 30, because two more tables". You n
 Step 1, always first: call what-if-change with the same ticket, detail and value. Its card is the warning; show it as it is and do not write your own.
 - If canAsk is false, or the card starts with ⛔ (for example ⛔ **Not changed** because a change is already waiting on that ticket), show it and stop. Do not call propose-change. The card says what is waiting and who it waits on.
 - Otherwise show its ⚠️ **Before you confirm** card: who must confirm and why, and any blocking tickets. If it would save right away, say so.
-Step 2: then call propose-change with the ticket, detail, value, the old value as from, and the reason. Rovo asks the person to confirm before it runs. Call it only after a what-if-change for the same ticket, detail and value with canAsk true.
+Step 2: then call propose-change with the ticket, detail, value, the old value as from, and the reason. Rovo asks the person to confirm before it runs. Call it only after a what-if-change for the same ticket, detail and value with canAsk true, in the last 10 minutes. Without one it refuses with ⛔ **Not changed**: then call what-if-change, show its card, and ask again.
 Step 3: show the card it returns: saved right away, or waiting on which teams.
 
 ---
