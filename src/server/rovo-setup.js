@@ -265,6 +265,18 @@ function neverNote(config, rule) {
   return say(`setup.warn.${issue.code}`, { number: numberOf(config, rule), field: fieldName(config, issue.field) });
 }
 
+/**
+ * One line per rule that can never match, in full or in part, such as "- ⚠️ Rule 2 can never match: Guests is above
+ * 30 and Guests is empty." can-set-up shows them before the save, and set-up-project again after it.
+ */
+function neverLines(config) {
+  return listed(config.rules).flatMap((rule) => {
+    const code = ruleIssue(config.rules, config.rules.indexOf(rule))?.code;
+    if (code !== 'never' && code !== 'neverPart') return [];
+    return [`- ⚠️ ${say(`setup.warn.${code}Check`, { number: numberOf(config, rule), when: whenText(rule, (id) => fieldName(config, id)) })}`];
+  });
+}
+
 /** A rule by its id, or by its number as listed ("2", "rule 2", "#2"). */
 function ruleOf(config, wanted, project) {
   const w = norm(wanted);
@@ -761,20 +773,23 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
     const d = await draftSetUp(payload, true);
     if (store && accountId) await store.noteWhatIf(accountId, checkId(d.project), { inputs: inputsOf(d), at: now() });
     const none = say('setup.read.none');
+    const warnings = neverLines(d.next);
     return {
       outcome: 'ready',
       canSetUp: true,
       changed: false,
       project: d.project.key,
+      warnings,
       summary: card('before', {}, [
         ['project', d.project.key],
         ['template', say(`setup.template.${d.template}`)],
         ['details', list(d.next.fields.map((f) => f.name)) || none],
         ['teams', list(d.next.teams.map((t) => t.name)) || none],
         ...listed(d.next.rules).map((r) => ruleRow(d.next, r)),
+        ...warnings,
         ['samples', d.withSamples ? say('setup.check.samples') : ''],
         ['note', d.replace ? say('setup.check.replaces', { project: d.project.key }) : d.adds ? say('setup.check.adds', { project: d.project.key }) : ''],
-        ['next', say('next.setUpCheck')],
+        ['next', say(warnings.length ? 'next.setUpCheckNever' : 'next.setUpCheck')],
       ]),
     };
   }
@@ -830,6 +845,7 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
         ['details', list(saved.fields.map((f) => f.name)) || none],
         ['teams', list(saved.teams.map((t) => t.name)) || none],
         ...listed(saved.rules).map((r) => ruleRow(saved, r)),
+        ...neverLines(saved),
         ['samples', samples],
         ['note', noGroup.length ? say('setup.made.noGroup', { teams: list(noGroup) }) : ''],
         ...[...new Set(notes)].map((n) => ['note', say(`setup.note.${n}`)]),

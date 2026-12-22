@@ -241,6 +241,30 @@ test('a part of a rule that can never match is named, and the rule still saves',
   assert.match(r.summary, /- \*\*Note:\*\* Part of rule 4 can never match: no Room value meets the conditions joined by and there\. The rest of the rule still works\./);
 });
 
+test('can-set-up flags rules that can never match, in full or in part, and set-up-project repeats them', async () => {
+  const w = world();
+  const ask = { template: 'none', details: 'Guests; Room', teams: 'Catering:food', rules: 'Guests above 30 and Guests is empty needs Catering; Room changes or Guests is 5 and Guests is 6 needs Catering' };
+  const check = await call(w, 'adam', 'canSetUp', ask);
+  assert.equal(check.outcome, 'ready');
+  // Rules 1 and 2 are the "any other change" rules each new detail starts with, so the asked rules are 3 and 4.
+  const lines = [
+    '- ⚠️ Rule 3 can never match: Guests is above 30 and Guests is empty.',
+    '- ⚠️ Part of rule 4 can never match: Room changes, or Guests is 5 and Guests is 6. The rest of it still works.',
+  ];
+  assert.deepEqual(check.warnings, lines);
+  for (const line of lines) assert.ok(check.summary.includes(line), check.summary);
+  assert.match(check.summary, /- \*\*Next step:\*\* Nothing has changed yet\. Fix the rule that can never match, or say save anyway and I will set it up as it is\.$/);
+  // Saved anyway: the result card says it again.
+  const saved = await call(w, 'adam', 'setUpProject', ask);
+  assert.equal(saved.outcome, 'saved');
+  for (const line of lines) assert.ok(saved.summary.includes(line), saved.summary);
+  // A setup with no such rule has no warning and the usual next step.
+  const fine = await call(world(), 'adam', 'canSetUp', { template: 'events' });
+  assert.deepEqual(fine.warnings, []);
+  assert.doesNotMatch(fine.summary, /can never match/);
+  assert.match(fine.summary, /Say yes and I will set it up\.$/);
+});
+
 test('change-rule: by id or number, only what is given changes, read back from storage', async () => {
   const w = ready();
   const r = await run(w, 'adam', 'changeRule', { rule: 'r2', teams: 'Catering, blockers' });

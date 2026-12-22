@@ -235,7 +235,8 @@ test('prompt: a new setup offers both ways first, lists the five things in order
   assert.match(p, /Never offer sample tickets for a real project[^\n]*Try it with sample data on the Get started page/);
   assert.match(p, /ask ONE question per turn, in that order/);
   assert.match(p, /"skip" or "use the template's"/);
-  assert.match(p, /can-set-up, then set-up-project after a yes/);
+  // A rule that can never match is shown by the check, and the person picks: fix it, or save anyway.
+  assert.match(p, /can-set-up; if its card has ⚠️ lines, ask: fix them, or save anyway\? Then set-up-project after a yes\./);
   // The project on the page counts: the check comes first, with no project if none is named.
   assert.match(p, /First, in its own turn, call can-set-up with only the project: the one named, else none, for the page's project \(a Referencing link with \/projects\/EVT\/ means EVT\)\./);
   // A project that is set up already: its own card, one question, asked once.

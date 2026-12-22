@@ -478,6 +478,8 @@
       "warn": {
         "covered": "Rule {number} already covers this.",
         "never": "Rule {number} can never match: no {field} value meets all its conditions. Change or remove a condition.",
+        "neverCheck": "Rule {number} can never match: {when}.",
+        "neverPartCheck": "Part of rule {number} can never match: {when}. The rest of it still works.",
         "neverPart": "Part of rule {number} can never match: no {field} value meets the conditions joined by and there. The rest of the rule still works."
       },
       "read": {
@@ -746,7 +748,8 @@
       "finish": "Say yes and I will move it to Done.",
       "pickWay": "Say which way, and I will move it to Done.",
       "setUp": "Open Ok to Change in {project} to see it, or ask me \"What is waiting for me?\"",
-      "setUpCheck": "Nothing has changed yet. Say yes and I will set it up."
+      "setUpCheck": "Nothing has changed yet. Say yes and I will set it up.",
+      "setUpCheckNever": "Nothing has changed yet. Fix the rule that can never match, or say save anyway and I will set it up as it is."
     },
     "buttons": {
       "yes": "Confirm",
