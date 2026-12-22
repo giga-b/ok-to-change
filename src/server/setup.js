@@ -127,7 +127,8 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
    * What a template adds to a config, without saving it: the Jira fields are made (or reused) and put on screens.
    * Keeps every rule and team that is there. Returns { fieldIds: { templateKey: fieldId }, notes, added: { fields, teams, rules } }.
    */
-  async function templateParts(project, name, old) {
+  /** dry: makes no Jira field and changes no screen, for a check that only shows what would happen. */
+  async function templateParts(project, name, old, { dry = false } = {}) {
     const template = TEMPLATES[name];
     const word = (key) => text(`server.template.${name}.${key}`);
     const fields = [];
@@ -136,11 +137,11 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
       const kind = f.kind === 'text' && project.teamManaged ? 'ours' : f.kind;
       const made = kind === 'ours' || kind === 'text';
       const label = word(`field.${f.key}`);
-      const id = made ? await jira.ensureField(label, kind, text('server.fieldHelp')) : kind;
+      const id = made ? (dry ? `dry-${f.key}` : await jira.ensureField(label, kind, text('server.fieldHelp'))) : kind;
       fields.push({ key: f.key, made, field: { id, name: label, icon: f.icon, source: kind === 'ours' ? 'ours' : 'jira', type: TYPE_OF[kind] } });
     }
     const fieldIds = Object.fromEntries(fields.map((f) => [f.key, f.field.id]));
-    const notes = await showFields(project, fields.filter((f) => f.made).map((f) => f.field.id));
+    const notes = dry ? [] : await showFields(project, fields.filter((f) => f.made).map((f) => f.field.id));
 
     const added = fields.map((f) => f.field).filter((f) => !old.fields.some((o) => o.id === f.id));
     if (!added.length) return { fieldIds, notes, added: { fields: [], teams: [], rules: [] } };

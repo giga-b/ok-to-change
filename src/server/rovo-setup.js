@@ -11,6 +11,8 @@ import { COLORS, ICONS } from './setup.js';
 const PROJECT = /^[A-Z][A-Z0-9_]*$/;
 const ISSUE = /^([A-Z][A-Z0-9_]*)-\d+$/;
 const MAX_CHOICES = 20;
+/** How long a can-set-up card counts as seen. The same as for the what-if card. */
+export const CHECK_MINUTES = 10;
 
 export const clean = (v) => (v === null || v === undefined ? '' : String(v)).trim();
 export const norm = (v) => clean(v).toLowerCase().replace(/\s+/g, ' ');
@@ -256,7 +258,7 @@ export async function projectFrom(jira, payload) {
 
 
 /** services: the server parts. setup.saveRules does every check the Rules page gets. */
-export function createRovoSetup({ setup, jira, changes, sample, newId }) {
+export function createRovoSetup({ setup, jira, changes, sample, newId, store = null, now = Date.now }) {
   const projectOf = (payload) => projectFrom(jira, payload);
 
   async function mustAdminOf(project) {
@@ -620,7 +622,16 @@ export function createRovoSetup({ setup, jira, changes, sample, newId }) {
     rules: config.rules.map((r) => ({ ...r, field: r.field === from ? to : r.field, ...(r.more ? { more: r.more.map((c) => ({ ...c, field: c.field === from ? to : c.field })) } : {}) })),
   });
 
-  async function setUpProject(payload) {
+  /** The same inputs, in one string, so set-up-project can tell it is setting up what can-set-up showed. */
+  const inputsOf = (d) => JSON.stringify([d.template, d.withSamples, d.replace, d.details.map(norm), d.teams.map(norm), d.rules.map(norm)]);
+  // can-set-up leaves a short note under the project, the same kind of note the what-if leaves under a ticket.
+  const checkId = (project) => `setup-${project.id}`;
+
+  /**
+   * Every check set-up-project makes, and the setup it would save, with nothing written. dry: no Jira field is made,
+   * so a detail that is new to Jira keeps a stand-in id that never leaves this function's caller.
+   */
+  async function draftSetUp(payload, dry) {
     const project = await projectOf(payload);
     await mustAdminOf(project);
     const template = templateOf(payload.template);
@@ -638,9 +649,9 @@ export function createRovoSetup({ setup, jira, changes, sample, newId }) {
     // Replace starts again, but keeps the email words.
     let next = replace ? { ...old, fields: [], teams: [], rules: [] } : old;
     const notes = [];
-    // 1. The template, with the same code as the project page. Its Jira fields are made or reused now.
+    // 1. The template, with the same code as the project page. Its Jira fields are made or reused now, unless dry.
     if (template !== 'none') {
-      const parts = await setup.templateParts(await jira.getProject(project.id), template, next);
+      const parts = await setup.templateParts(await jira.getProject(project.id), template, next, { dry });
       const { added } = parts;
       next = { ...next, fields: [...next.fields, ...added.fields], teams: [...next.teams, ...added.teams], rules: [...next.rules, ...added.rules] };
       notes.push(...parts.notes);
@@ -687,6 +698,46 @@ export function createRovoSetup({ setup, jira, changes, sample, newId }) {
       if (issue?.level === 'error') throw saveRefusal({ code: code ?? 'invalid', params: { rule: r.id, field: next.fields.find((f) => f.id === (issue.field ?? r.field))?.name } }, project, next);
     });
     if (model.sameConfig(old, next)) refuse('nothing', { project: project.key });
+    return { project, template, withSamples, replace, details, teams, rules, old, next, toMake, notes };
+  }
+
+  /** What set-up-project would do, read only. Leaves a short note, so set-up-project knows the person saw it. */
+  async function canSetUp(payload, { accountId } = {}) {
+    const d = await draftSetUp(payload, true);
+    if (store && accountId) await store.noteWhatIf(accountId, checkId(d.project), { inputs: inputsOf(d), at: now() });
+    const none = say('setup.read.none');
+    return {
+      outcome: 'ready',
+      canSetUp: true,
+      changed: false,
+      project: d.project.key,
+      summary: card('before', {}, [
+        ['project', d.project.key],
+        ['template', say(`setup.template.${d.template}`)],
+        ['details', list(d.next.fields.map((f) => f.name)) || none],
+        ['teams', list(d.next.teams.map((t) => t.name)) || none],
+        ...listed(d.next.rules).map((r) => ruleRow(d.next, r)),
+        ['samples', d.withSamples ? say('setup.check.samples') : ''],
+        ['note', d.replace ? say('setup.check.replaces', { project: d.project.key }) : ''],
+        ['next', say('next.setUpCheck')],
+      ]),
+    };
+  }
+
+  async function setUpProject(payload, { accountId } = {}) {
+    // Every check first, with nothing written, so a setup that would be refused says why.
+    const checked = await draftSetUp(payload, true);
+    // Rovo's own confirm box shows only the inputs, so a setup with no fresh can-set-up card for this person,
+    // project and inputs is refused, and the refusal tells the agent to run can-set-up.
+    if (store) {
+      const seen = accountId ? await store.getWhatIf(accountId, checkId(checked.project)) : null;
+      const age = seen ? now() - seen.at : -1;
+      if (!seen || seen.inputs !== inputsOf(checked) || age < 0 || age > CHECK_MINUTES * 60_000) refuse('checkFirst', { project: checked.project.key, minutes: CHECK_MINUTES });
+    }
+    // Now for real: the template's Jira fields are made or reused.
+    const draft = await draftSetUp(payload, false);
+    const { project, template, withSamples, old, toMake, notes } = draft;
+    let { next } = draft;
     // 5. The new details, then one save through the Rules page checks.
     for (const f of toMake) {
       const made = await setup.addField(project.id, f.name);
@@ -699,6 +750,7 @@ export function createRovoSetup({ setup, jira, changes, sample, newId }) {
       if (error instanceof AppError) throw saveRefusal(error, project, next);
       throw error;
     }
+    if (store && accountId) await store.clearWhatIf(accountId, checkId(project));
     const saved = await changes.getConfig(project.id);
     // 6. Sample tickets, with the same code as the project page. The setup is saved even if this fails.
     let samples = '';
@@ -731,10 +783,10 @@ export function createRovoSetup({ setup, jira, changes, sample, newId }) {
     };
   }
 
-  return { getSetup, setUpProject, addRule, changeRule, addTeam, changeTeam, addDetail, changeDetail, removeItem, changeMessage };
+  return { getSetup, canSetUp, setUpProject, addRule, changeRule, addTeam, changeTeam, addDetail, changeDetail, removeItem, changeMessage };
 }
 
-export const SETUP_ACTIONS = ['getSetup', 'setUpProject', 'addRule', 'changeRule', 'addTeam', 'changeTeam', 'addDetail', 'changeDetail', 'removeItem', 'changeMessage'];
+export const SETUP_ACTIONS = ['getSetup', 'canSetUp', 'setUpProject', 'addRule', 'changeRule', 'addTeam', 'changeTeam', 'addDetail', 'changeDetail', 'removeItem', 'changeMessage'];
 
 /** Runs one setup action for Rovo. Who is asking comes from the Forge context only, never from the chat. */
 export async function answerSetup(actions, name, payload, context, failed = 'setup.error.failed') {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STEPS, doneCount, firstPick, nextStep, pickable, stepStates } from './steps.js';
+import { POLL_AFTER_ASK_MS, POLL_AFTER_LOAD_MS, STEPS, doneCount, firstPick, newlyDone, nextStep, pickable, shouldPoll, stepStates } from './steps.js';
 
 const words = JSON.parse(readFileSync(new URL('../../../locales/parts/en/shared.json', import.meta.url), 'utf8')).shared.steps;
 
@@ -40,20 +40,24 @@ test('every step has words, with the tagline steps the owner asked for, and no e
   assert.match(start, /Set the rules\. Hold the change\. Ask the right team\./);
   const ai = JSON.parse(start).start;
   assert.match(ai.vsAutomation, /holds the change until the right teams confirm\. Jira Automation runs after a change; Ok to Change runs before it/);
-  // The owner's prompts, most useful first. The first one names the project picked on the page.
+  // The owner's prompts, most useful first. Each names the project picked on the page, so Rovo never asks which one.
   assert.deepEqual(['setup', 'rule', 'team', 'waiting', 'change'].map((k) => ai.ai.prompts[k].text), [
-    'Set up Ok to Change for project {project}', 'Tell Catering when Guests go over 30', 'Add a team called Security, shield icon, red, using the jira-admins group',
-    'What is waiting for me?', 'Change Guests on EVT-12 to 36 because two more tables',
+    'Set up Ok to Change for project {project}', 'In {project}, tell Catering when Guests go over 30', 'In {project}, add a team called Security, shield icon, red, using the jira-admins group',
+    'What is waiting for me in {project}?', 'Change Guests on {project}-1 to 36 because two more tables',
   ]);
+  // "1 detail", never "1 details".
+  assert.deepEqual([ai.setUp.counts, ai.setUp.detailOne, ai.setUp.details, ai.setUp.ruleOne, ai.setUp.teamOne], ['{details}, {rules}, {teams}', '1 detail', '{count} details', '1 rule', '1 team']);
   assert.match(ai.ai.how, /Open Rovo \(top right, Ask Rovo\), pick Ok to Change, and paste one of these/);
   assert.match(ai.ai.intro, /create the whole setup/);
   for (const text of [JSON.stringify(words), start]) assert.doesNotMatch(text, /—/);
 });
 
-test('the manifest has one Get started page, on the resolver, with no sidebar entry of its own', () => {
+test('the manifest has one Get started page, and the same page again in the Jira settings sidebar', () => {
   const manifest = readFileSync(new URL('../../../manifest.yml', import.meta.url), 'utf8');
   assert.match(manifest, /jira:adminPage:\n    - key: okay-start\n      resource: start\n      render: native\n      resolver:\n        function: resolver\n      title:\n        i18n: start\.title\n      useAsGetStarted: true\n/);
   assert.match(manifest, /- key: start\n    path: src\/ui\/start\.jsx/);
+  // Jira lists only an admin page without useAsGetStarted in the sidebar. One of each kind is allowed.
+  assert.match(manifest, /\n    - key: okay-admin\n      resource: start\n      render: native\n      resolver:\n        function: resolver\n      title:\n        i18n: start\.title\n  jira:customFieldType:/);
   // The page opens the project page and the agent by these keys.
   const ui = readFileSync(new URL('../start.jsx', import.meta.url), 'utf8');
   assert.match(ui, /PAGE_MODULE = 'okay-page'/);
@@ -67,8 +71,39 @@ test('Get started: two ways to start, both always on screen; the AI way opens Ro
   assert.match(ui, /<Choice path="ai" chosen=\{path\} onChoose=\{setPath\} \/>\n\s+<Choice path="walk" chosen=\{path\} onChoose=\{setPath\} \/>/);
   assert.match(ui, /export const PROMPTS = \['setup', 'rule', 'team', 'waiting', 'change'\]/);
   assert.match(ui, /rovo\.open\(\{ \.\.\.AGENT, prompt \}\)/);
-  assert.match(ui, /call\('getProgress', \{ projectKey: key \}\)/);
+  assert.match(ui, /useProgress\(\(\) => call\('getProgress', \{ projectKey: key \}\), key\)/);
+  assert.match(ui, /ask\(promptFor\('waiting', key\)\)/, 'step 5 asks about the picked project');
+  assert.doesNotMatch(ui, /kind="quiet"/, 'every step button lines up');
+  assert.match(ui, /<Label labelFor=\{PICKER\}>\{t\('start\.pick'\)\}<\/Label>\n\s+<Box><Select inputId=\{PICKER\}/);
+  // The note about your own names comes before the prompts, so no Ask Rovo button sits on it.
+  assert.ok(ui.indexOf("t('start.ai.yours')") < ui.indexOf('PROMPTS.map('));
   const empty = readFileSync(new URL('../page/empty.jsx', import.meta.url), 'utf8');
-  assert.match(empty, /run\('getProgress'\)/);
+  assert.match(empty, /useProgress\(\(\) => run\('getProgress'\), 'page'\)/);
   assert.match(empty, /<Steps done=\{done\}/);
+});
+
+test('the steps are read again while Rovo works: for a while after load, longer after Ask Rovo, never once all are done', () => {
+  const loadedAt = 1_000_000;
+  const some = { open: true };
+  const all = Object.fromEntries(STEPS.map((k) => [k, true]));
+  assert.equal(shouldPoll({ now: loadedAt + 5_000, loadedAt, done: some }), true);
+  assert.equal(shouldPoll({ now: loadedAt + POLL_AFTER_LOAD_MS, loadedAt, done: some }), false, 'not for ever');
+  const askedAt = loadedAt + POLL_AFTER_LOAD_MS + 60_000;
+  assert.equal(shouldPoll({ now: askedAt + 5_000, loadedAt, askedAt, done: some }), true, 'Ask Rovo starts it again');
+  assert.equal(shouldPoll({ now: askedAt + POLL_AFTER_ASK_MS, loadedAt, askedAt, done: some }), false);
+  assert.equal(shouldPoll({ now: loadedAt + 5_000, loadedAt, done: all }), false, '5 of 5: stop');
+  assert.equal(shouldPoll({ now: loadedAt + 5_000, loadedAt, done: null }), false, 'not before the first read');
+  assert.deepEqual(newlyDone({ open: true }, { open: true, template: true, rovo: true }), ['template', 'rovo']);
+  assert.deepEqual(newlyDone(null, {}), []);
+});
+
+test('the project page links Jira admins to Get started, and removing samples loads every other tab again', () => {
+  const empty = readFileSync(new URL('../page/empty.jsx', import.meta.url), 'utf8');
+  const overview = readFileSync(new URL('../page/overview.jsx', import.meta.url), 'utf8');
+  assert.match(empty, /run\('startLink'\)/);
+  assert.match(empty, /router\.navigate\(url\)/);
+  assert.match(empty, /<Steps done=\{done\} actions=\{\{ template: pick \}\} \/>\n\s+<StartLink \/>/, 'on the first view');
+  assert.match(overview, /<StartLink \/>\n\s+<\/Stack><\/Page>/, 'on the Overview');
+  const remove = overview.slice(overview.indexOf('async function removeSamples'));
+  assert.match(remove.slice(0, remove.indexOf('\n  }\n')), /changed\('overview'\)/);
 });

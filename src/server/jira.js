@@ -147,6 +147,11 @@ export function createJira({ request, typeId }) {
       const { permissions = {} } = await send('user', route`/rest/api/3/mypermissions?${query}`);
       return ['ADMINISTER_PROJECTS', 'ADMINISTER'].some((p) => permissions[p]?.havePermission === true);
     },
+    /** Is the user a Jira admin? A global permission, so no project is named. */
+    async isJiraAdmin() {
+      const { permissions = {} } = await send('user', route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
+      return permissions.ADMINISTER?.havePermission === true;
+    },
     /** Ids of the groups this person is in. As 'user', Jira checks that the asker may browse users and groups. */
     async groupsOf(accountId, who = 'app') {
       const groups = await send(who, route`/rest/api/3/user/groups?accountId=${accountId}`);

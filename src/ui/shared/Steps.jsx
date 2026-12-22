@@ -1,9 +1,65 @@
 // Numbered steps: done ones get a tick, the next one to do is highlighted, later ones wait. Above them, "3 of 5 done".
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Inline, ProgressBar, Stack, xcss } from '@forge/react';
 import { Text } from './Text.jsx';
 import { t } from './text.js';
-import { STEPS, doneCount, stepStates } from './steps.js';
+import { POLL_MS, STEPS, doneCount, shouldPoll, stepStates } from './steps.js';
+
+const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+
+/**
+ * The steps for one project: [done, asked]. load() is one getProgress call. key: the project, or null for none yet.
+ * Read again every few seconds while shouldPoll says so and the page is in view, so the list ticks itself off while
+ * Rovo works in the side panel. Call asked() when Ask Rovo is pressed, to keep reading for longer.
+ */
+export function useProgress(load, key) {
+  const [done, setDone] = useState(null);
+  const [wake, setWake] = useState(0);
+  const times = useRef({ loadedAt: Date.now(), askedAt: 0 });
+  const latest = useRef(null);
+  const busy = useRef(false);
+
+  // The first read, and again when another project is picked. Nothing ticked if it cannot be read.
+  useEffect(() => {
+    if (key === null) return undefined;
+    let live = true;
+    latest.current = null;
+    setDone(null);
+    times.current.loadedAt = Date.now();
+    load().then((res) => {
+      if (!live) return;
+      latest.current = res?.data?.steps ?? {};
+      setDone(latest.current);
+    });
+    return () => { live = false; };
+  }, [key]);
+
+  // Then every few seconds, while it is worth it. One read at a time; a failed read keeps the last answer.
+  useEffect(() => {
+    if (key === null) return undefined;
+    let live = true;
+    const timer = setInterval(async () => {
+      const state = { now: Date.now(), ...times.current, done: latest.current };
+      if (latest.current && !shouldPoll(state)) return clearInterval(timer);
+      if (!latest.current || busy.current || !visible()) return undefined;
+      busy.current = true;
+      const res = await load();
+      busy.current = false;
+      if (live && res?.data?.steps) {
+        latest.current = res.data.steps;
+        setDone(res.data.steps);
+      }
+      return undefined;
+    }, POLL_MS);
+    return () => { live = false; clearInterval(timer); };
+  }, [key, wake]);
+
+  const asked = useCallback(() => {
+    times.current.askedAt = Date.now();
+    setWake((n) => n + 1);
+  }, []);
+  return [done, asked];
+}
 
 const BADGE = xcss({ width: '24px', height: '24px', minWidth: '24px', borderRadius: 'radius.full' });
 const ROW = xcss({ borderRadius: 'radius.medium', width: '100%' });

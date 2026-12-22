@@ -22,7 +22,10 @@ import { createWatch } from './watch.js';
 const isIssue = (v) => typeof v === 'string' && /^(\d{1,20}|[A-Za-z]\w*-\d{1,20})$/.test(v);
 
 /** Joins the parts. Tests pass fakes for kvs, request, syncScreen, links, pages and log. */
-export function createServer({ kvs: storage, beginsWith, request, typeId, text, syncScreen: sync, links, pages, newId = randomUUID, now = Date.now, log = console.log }) {
+/** Where Jira shows the Get started page, built from this app's own ids as Forge gives them at run time. */
+export const startUrl = (app) => (app?.appId && app?.environmentId ? `/jira/settings/apps/get-started/${app.appId}/${app.environmentId}` : null);
+
+export function createServer({ kvs: storage, beginsWith, request, typeId, text, syncScreen: sync, links, pages, app = null, newId = randomUUID, now = Date.now, log = console.log }) {
   // One server per request, so this counts the Jira calls of one request. Only for the timing line in the log.
   let jiraCalls = 0;
   const counted = (...args) => { jiraCalls += 1; return request(...args); };
@@ -136,6 +139,11 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     getStarted: ({ context }) => start.getStarted(context.accountId),
     // The getting-started steps, done or not, for the project on screen or the one picked on Get started.
     getProgress: async (req) => start.progress(await projectOrKey(req), req.context.accountId),
+    // A link to Get started, only for Jira admins: only they may open it. Manage apps no longer shows it.
+    startLink: async ({ context }) => {
+      const url = startUrl(app);
+      return { url: url && context.accountId && (await jira.isJiraAdmin()) ? url : null };
+    },
     getTips: async ({ context }) => ({ hidden: context.accountId ? await store.getTips(context.accountId) : [] }),
     setTips: async ({ payload, context }) => {
       if (!context.accountId) fail('no-permission');
@@ -167,7 +175,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     },
     getOverview: async ({ accountId, projectKey }) => changes.getOverview({ accountId, projectId: (await jira.getProject(projectKey)).id, act: false }),
     // For Rovo: reads and changes a project's setup. Changes go through setup.saveRules, like the Rules page.
-    rovoSetup: createRovoSetup({ setup, jira, changes, sample, newId }),
+    rovoSetup: createRovoSetup({ setup, jira, changes, sample, newId, store, now }),
     // For Rovo: lists, and asking, answering, cancelling and finishing, through the same paths as the panel.
     rovoTicket: createRovoTicket({ changes, jira, store, checkDone: done, now }),
     // For Rovo: a what-if that could go ahead is noted, so propose-change knows the person saw what it would do.
@@ -199,6 +207,7 @@ async function live() {
     beginsWith: WhereConditions.beginsWith,
     request: (who, path, options) => (who === 'user' ? api.asUser() : api.asApp()).requestJira(path, options),
     typeId: moduleId({ appId: appAri.appId, environmentId: environmentAri.environmentId }, 'protected-text'),
+    app: { appId: appAri.appId, environmentId: environmentAri.environmentId },
     text: (key, params = {}) => translate(key).replace(/\{(\w+)\}/g, (all, k) => (Object.hasOwn(params, k) ? String(params[k]) : all)),
     syncScreen,
     links: (question) => findLinks({ api: forgeApi(), ...question }),
@@ -209,7 +218,7 @@ async function live() {
 export const CALLS = [
   'getTicket', 'catchUp', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
   'getOverview', 'getRules', 'saveRules', 'addField', 'findGroups', 'listFields', 'getHistory', 'addSamples', 'removeSamples', 'getTips', 'setTips',
-  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo', 'getStarted', 'getProgress',
+  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo', 'getStarted', 'getProgress', 'startLink',
 ];
 
 /** defineCalls(new Resolver()).getDefinitions() is the resolver handler. */

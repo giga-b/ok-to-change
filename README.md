@@ -4,11 +4,11 @@ A Jira app that holds a change to a watched ticket detail, such as a guest count
 
 ## Get started
 
-After install, a Jira admin finds **Get started** in Settings, Apps, Manage apps, under Ok to Change. It offers two ways to start: **Walk me through it** (five steps, each ticked off from what is really saved) or **Set it up with AI** (prompts to paste into Rovo; the first one, "Set up Ok to Change for project EVT", makes the whole setup in one save after you confirm). The project page shows the same steps on its first view.
+A Jira admin opens **Get started** from Settings, Apps, where the sidebar lists **Get started with Ok to Change**, or from the **Open Get started** link on the project page. It offers two ways to start: **Walk me through it** (five steps, each ticked off from what is really saved) or **Set it up with AI** (prompts to paste into Rovo; the first one, "Set up Ok to Change for project EVT", makes the whole setup in one save after you confirm). The project page shows the same steps on its first view. Both lists tick themselves off every few seconds while Rovo works in the side panel.
 
 ## Connect an AI tool (MCP)
 
-Ok to Change shares all 18 of its chat tools through Atlassian's MCP server, so Rovo Studio agents and outside AI tools such as Claude can use them. Rules for those agents are in [skill.md](skill.md).
+Ok to Change shares all 19 of its chat tools through Atlassian's MCP server, so Rovo Studio agents and outside AI tools such as Claude can use them. Rules for those agents are in [skill.md](skill.md).
 
 Each tool runs as the person who signed in, with that person's own Jira rights. If the app cannot tell who is asking, the tool refuses and changes nothing.
 

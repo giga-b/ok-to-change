@@ -71,3 +71,12 @@ test('progress: a project the person cannot see is not found, and nobody signed 
   assert.equal((await ask('ann')).ok, true);
   assert.equal((await ask(undefined)).error.code, 'no-permission');
 });
+
+test('startLink: the Get started address from the app\'s own ids, only for a Jira admin', async () => {
+  const w = ready();
+  assert.deepEqual((await w.call('jo', 'startLink', {}, null)).data, { url: '/jira/settings/apps/get-started/app/env' });
+  for (const user of ['adam', 'ann', 'eve']) assert.deepEqual((await w.call(user, 'startLink', {}, null)).data, { url: null }, `${user} is not a Jira admin`);
+  const { startUrl } = await import('./resolver.js');
+  assert.equal(startUrl(null), null, 'no ids, no link');
+  assert.equal(startUrl({ appId: 'a1' }), null);
+});

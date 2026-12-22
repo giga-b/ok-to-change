@@ -26,3 +26,18 @@ export function pickable({ setUp = [], others = [] } = {}) {
 export function firstPick({ setUp = [] } = {}, options = []) {
   return options.find((o) => o.value === setUp[0]?.key) ?? options[0] ?? null;
 }
+
+// While Rovo works in the side panel, the steps are read again every few seconds: for a few minutes after the page
+// opens, and for longer after Ask Rovo is pressed. Never once every step is done, and never for ever.
+export const POLL_MS = 5_000;
+export const POLL_AFTER_LOAD_MS = 5 * 60_000;
+export const POLL_AFTER_ASK_MS = 10 * 60_000;
+
+/** Read the steps again now? now, loadedAt and askedAt (0 for never) in ms; done as from getProgress. */
+export function shouldPoll({ now, loadedAt, askedAt = 0, done }) {
+  if (!done || doneCount(done) === STEPS.length) return false;
+  return now - loadedAt < POLL_AFTER_LOAD_MS || (askedAt > 0 && now - askedAt < POLL_AFTER_ASK_MS);
+}
+
+/** The steps done in after that were not done in before. */
+export const newlyDone = (before, after) => STEPS.filter((k) => after?.[k] && !before?.[k]);

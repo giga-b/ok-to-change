@@ -19,6 +19,7 @@ A site admin must turn the tools on first. See "Connect an AI tool" in README.md
 1. **Read first.** Before any change, call the matching check:
    - before `propose-change`: call `what-if-change` with the same ticket, detail and value. `propose-change` refuses (code `whatIfFirst`) unless the same person ran that what-if in the last 10 minutes;
    - before `finish-ticket`: call `can-finish`;
+   - before `set-up-project`: call `can-set-up` with the same inputs. `set-up-project` refuses (code `checkFirst`) unless the same person ran that check in the last 10 minutes;
    - before any setup change (`add-rule`, `change-rule`, `remove-item`, `add-team`, `change-team`, `add-detail`, `change-detail`, `change-message`): call `get-setup`, and use only the names and ids it returns;
    - before `answer-change` or `cancel-change`: call `whats-waiting` for the ticket.
 2. **A ⛔ card means stop.** If a check returns a summary that starts with ⛔, or `canAsk` or `canFinish` is false, show that card and stop. Do not call the write tool after it.
@@ -44,6 +45,7 @@ Read tools change nothing. Write tools run only after the person says yes.
 | `list-changes` | Someone asks for a list: waiting for me, asked by me, done by me, history, or what waits for a team or person. | `project`; `filter` one of all, for-me, asked-by-me, done-by-me, history, team, person; `name` team or person name |
 | `can-finish` | Someone wants a ticket marked Done. Always before `finish-ticket`. | `ticket` ticket key |
 | `get-setup` | Before any setup change, or when someone asks what the rules are. | `project` project key |
+| `can-set-up` | Before `set-up-project`, with the same inputs. Shows what it would make, or why it is refused. Changes nothing. | the same inputs as `set-up-project` |
 | `set-up-project` | A project with no setup yet: everything in one save. Refuses a set up project unless `replace` is yes. Admins only. | `project`; `template` Event booking, Software release (web shop), IT service desk or none; `addSamples` yes or no; `teams` `Name:jira-group; Name`; `details` Jira field names split by `;`; `rules` in add-rule words split by `;`; `replace` yes only when asked |
 
 ### Ticket changes (write)

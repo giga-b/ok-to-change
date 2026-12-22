@@ -8,7 +8,12 @@ test.beforeEach(({ mock }) => mock.method(console, 'error', () => {}));
 
 const TEXT = 'com.atlassian.jira.plugin.system.customfieldtypes:textfield';
 /** One Rovo action, as this person, with the project named in the chat unless the payload says otherwise. */
-const run = (w, user, name, payload = {}) => answerSetup(w.server(user).rovoSetup, name, { project: 'EVT', ...payload }, { accountId: user });
+const call = (w, user, name, payload = {}) => answerSetup(w.server(user).rovoSetup, name, { project: 'EVT', ...payload }, { accountId: user });
+// As the agent must: can-set-up in one turn, set-up-project in the next. noCheck leaves the check out.
+const run = async (w, user, name, { noCheck, ...payload } = {}) => {
+  if (name === 'setUpProject' && !noCheck) await call(w, user, 'canSetUp', payload);
+  return call(w, user, name, payload);
+};
 const version = (w) => w.config().version;
 
 test('get-setup: details, teams and rules in plain words, and who may change them', async () => {
@@ -385,12 +390,15 @@ test('conditions in plain words', () => {
 test('the manifest offers every setup action to the agent, and every write asks first', () => {
   const manifest = readFileSync(new URL('../../manifest.yml', import.meta.url), 'utf8');
   const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-  const keys = { getSetup: 'get-setup', setUpProject: 'set-up-project', addRule: 'add-rule', changeRule: 'change-rule', addTeam: 'add-team', changeTeam: 'change-team', addDetail: 'add-detail', changeDetail: 'change-detail', removeItem: 'remove-item', changeMessage: 'change-message' };
+  const keys = { getSetup: 'get-setup', canSetUp: 'can-set-up', setUpProject: 'set-up-project', addRule: 'add-rule', changeRule: 'change-rule', addTeam: 'add-team', changeTeam: 'change-team', addDetail: 'add-detail', changeDetail: 'change-detail', removeItem: 'remove-item', changeMessage: 'change-message' };
   assert.deepEqual(Object.keys(keys), SETUP_ACTIONS);
   for (const [handler, key] of Object.entries(keys)) {
     const block = manifest.split(/\n    - key: /).find((b) => b.startsWith(`${key}\n`));
     assert.ok(block, `${key} is an action`);
-    assert.match(block, handler === 'getSetup' ? /actionVerb: GET/ : /actionVerb: (CREATE|UPDATE|DELETE)/);
+    const reads = ['getSetup', 'canSetUp'].includes(handler);
+    assert.match(block, reads ? /actionVerb: GET/ : /actionVerb: (CREATE|UPDATE|DELETE)/);
+    // The planner reads these words: each write names the read-only check that comes first.
+    if (!reads) assert.match(block, /\n      description: Call (get-setup|can-set-up) first/, `${key} names its check`);
     assert.match(manifest, new RegExp(`\\n        - ${key}\\n`), `${key} is offered to the agent`);
     assert.match(manifest, new RegExp(`handler: index\\.${handler}\\n`));
     assert.match(index, new RegExp(`export const ${handler} = `));
@@ -525,4 +533,72 @@ test('set-up-project: only a project or Jira admin, and unclear asks are refused
   assert.equal((await run(w, 'jo', 'setUpProject', { template: 'gardening' })).code, 'badChoice');
   assert.deepEqual([w.config(), w.issues.size, w.keys('samples:').length], [undefined, 0, 0]);
   assert.equal((await run(w, 'jo', 'setUpProject', { template: 'web shop' })).outcome, 'saved', 'a Jira admin may');
+});
+
+test('can-set-up shows what set-up-project would make, and changes nothing', async () => {
+  const w = world();
+  const fields = w.fields.length;
+  const r = await call(w, 'adam', 'canSetUp', { template: 'event booking', addSamples: 'yes', teams: 'Catering:food; Security', rules: 'Guests above 100 needs Security, Catering' });
+  assert.deepEqual([r.outcome, r.canSetUp, r.changed, r.project], ['ready', true, false, 'EVT']);
+  const lines = r.summary.split('\n');
+  assert.equal(lines[0], '⚠️ **Before you confirm**');
+  assert.ok(lines.includes('- **Template:** Event booking'));
+  assert.ok(lines.includes('- **Details:** Guests, Start time and Room'));
+  assert.ok(lines.includes('- **Teams:** Catering, Room setup, Entertainment and Security'));
+  assert.ok(lines.includes('- **Rule 4:** when Guests goes above 100, the change waits for Security and Catering.'));
+  assert.ok(lines.includes('- **Sample tickets:** Added after the setup, to try it with'));
+  assert.equal(lines.at(-1), '- **Next step:** Nothing has changed yet. Say yes and I will set it up.');
+  assert.deepEqual([w.config(), w.fields.length, w.issues.size], [undefined, fields, 0], 'no setup, no Jira field, no ticket');
+  // Replace is said out loud.
+  const v = ready();
+  const again = await call(v, 'adam', 'canSetUp', { template: 'web shop', replace: 'yes' });
+  assert.match(again.summary, /- \*\*Note:\*\* This replaces every detail, team and rule EVT has now\. The email words stay\./);
+});
+
+test('B1: "Set up project EVT with the Event booking template" on a set up project is refused by the check, before any confirm box', async () => {
+  const w = ready();
+  const before = JSON.stringify(w.config());
+  const r = await call(w, 'adam', 'canSetUp', { template: 'Event booking' });
+  assert.deepEqual([r.code, r.changed], ['alreadySetUp', false]);
+  assert.match(r.summary, /^❓ \*\*I need one more thing\*\*\n- \*\*Why:\*\* EVT is set up already/);
+  assert.equal(w.keys('whatif:').length, 0, 'a refused check leaves no note');
+  // Even if the agent skipped the check, the write says the same and saves nothing.
+  assert.equal((await call(w, 'adam', 'setUpProject', { template: 'Event booking' })).code, 'alreadySetUp');
+  assert.equal(JSON.stringify(w.config()), before);
+});
+
+test('set-up-project needs a fresh can-set-up by the same person, for the same inputs', async () => {
+  const w = world();
+  const ask = { template: 'events', teams: 'Catering:food' };
+  const none = await call(w, 'adam', 'setUpProject', ask);
+  assert.deepEqual([none.code, none.changed], ['checkFirst', false]);
+  assert.equal(none.summary, '⛔ **Not changed**\n- **Why:** I have not shown you yet what this setup of EVT would make, or it was more than 10 minutes ago. I check that first with can-set-up, then ask again.');
+  assert.equal(w.config(), undefined);
+  // Someone else's check, or a check of other inputs, does not count.
+  await call(w, 'jo', 'canSetUp', ask);
+  assert.equal((await call(w, 'adam', 'setUpProject', ask)).code, 'checkFirst');
+  await call(w, 'adam', 'canSetUp', { template: 'events' });
+  assert.equal((await call(w, 'adam', 'setUpProject', ask)).code, 'checkFirst');
+  // Too old.
+  await call(w, 'adam', 'canSetUp', ask);
+  w.time += 11 * 60_000;
+  assert.equal((await call(w, 'adam', 'setUpProject', ask)).code, 'checkFirst');
+  assert.equal(w.config(), undefined, 'nothing was made on the way');
+  // Fresh, with the same inputs in other letters: saved, and the note is used up.
+  await call(w, 'adam', 'canSetUp', ask);
+  w.time += 9 * 60_000;
+  assert.equal((await call(w, 'adam', 'setUpProject', { template: 'Events', teams: 'catering:food' })).outcome, 'saved');
+  assert.equal(w.keys('whatif:adam:setup-').length, 0);
+});
+
+test('every action description fits Forge\'s 255 characters, and every input description fits 100', async () => {
+  const { parse } = await import('yaml');
+  const manifest = parse(readFileSync(new URL('../../manifest.yml', import.meta.url), 'utf8'));
+  for (const a of manifest.modules.action) {
+    assert.ok(a.description.length <= 255, `${a.key}: ${a.description.length}`);
+    for (const [k, input] of Object.entries(a.inputs ?? {})) {
+      assert.ok(input.description.length <= 100, `${a.key}.${k}`);
+      assert.doesNotMatch(input.title, /:/, `${a.key}.${k} title`);
+    }
+  }
 });

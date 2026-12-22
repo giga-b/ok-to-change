@@ -234,6 +234,7 @@ export function world() {
     kvs: w.kvs,
     beginsWith: (start) => start,
     typeId: TYPE,
+    app: { appId: 'app', environmentId: 'env' }, // the same made-up ids as TYPE
     text,
     newId: () => `id-${++ids}`,
     now: () => w.time,

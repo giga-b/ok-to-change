@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Box, Heading, Inline, Select, Stack } from '@forge/react';
+import { router } from '@forge/bridge';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote } from '../shared/ui.jsx';
-import { Steps } from '../shared/Steps.jsx';
+import { Steps, useProgress } from '../shared/Steps.jsx';
+import { newlyDone } from '../shared/steps.js';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
 import { firstTemplate, useSetup } from './setup.js';
@@ -27,20 +29,45 @@ function useTemplate() {
 }
 
 /**
- * A first visit: the getting-started steps, ticked off from what is really saved (getProgress).
- * The template step holds the picker: add sample tickets, or go and set up rules.
+ * For Jira admins only: a link to the Get started page, which Manage apps no longer shows. The server builds the
+ * address from the app's own ids, and sends none to anyone else, so nothing shows for them.
  */
-export default function Empty({ onAdded, onOwn }) {
+export function StartLink() {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    run('startLink').then((res) => setUrl(res.data?.url ?? null));
+  }, []);
+  if (!url) return null;
+  return (
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      <Text size="small" color="color.text.subtle">{t('page.start.text')}</Text>
+      <ActionButton kind="plain" onPress={() => router.navigate(url)}>{t('page.start.open')}</ActionButton>
+    </Inline>
+  );
+}
+
+/**
+ * A first visit: the getting-started steps, ticked off from what is really saved (getProgress), and again every few
+ * seconds while Rovo may be setting the project up. The template step holds the picker: add sample tickets, or go
+ * and set up rules. onSetUp: something was set up elsewhere, such as by Rovo, so the page should load again.
+ */
+export default function Empty({ onAdded, onOwn, onSetUp = () => {} }) {
   const [template, setTemplate, options] = useTemplate();
   const { changed } = useSetup();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [done, setDone] = useState(null);
+  const [done] = useProgress(() => run('getProgress'), 'page');
+  const before = useRef(null);
 
+  // A setup or sample tickets that came from somewhere else, such as Rovo: every tab loads again.
   useEffect(() => {
-    // If it cannot be read, the steps still show, with nothing ticked.
-    run('getProgress').then((res) => setDone(res.data?.steps ?? {}));
-  }, []);
+    const was = before.current;
+    before.current = done;
+    if (was && newlyDone(was, done).some((k) => k === 'open' || k === 'template')) {
+      changed('overview');
+      onSetUp();
+    }
+  }, [done]);
 
   async function add() {
     setBusy(true);
@@ -81,6 +108,7 @@ export default function Empty({ onAdded, onOwn }) {
         <Heading as="h3" size="medium">{t('page.empty.title')}</Heading>
         <Text color="color.text.subtle">{t('page.empty.text')}</Text>
         <Steps done={done} actions={{ template: pick }} />
+        <StartLink />
       </Stack>
     </Box>
   );

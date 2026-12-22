@@ -134,7 +134,8 @@
         "samplesNeedTemplate": "Sample tickets come with a template. Pick Event booking, Software release or IT service desk, or leave the samples out.",
         "setUpNothing": "Pick a template, or name at least one ticket detail to watch, such as Budget.",
         "ruleWords": "I cannot read the rule \"{name}\". Write it like this: Guests above 30 needs Catering, Rooms.",
-        "tooManyItems": "That is too many {what} at once. Give at most {count}, and add the rest after."
+        "tooManyItems": "That is too many {what} at once. Give at most {count}, and add the rest after.",
+        "checkFirst": "I have not shown you yet what this setup of {project} would make, or it was more than {minutes} minutes ago. I check that first with can-set-up, then ask again."
       },
       "look": "icon {icon}, {color}",
       "template": {
@@ -142,6 +143,10 @@
         "release": "Software release (web shop)",
         "itsm": "IT service desk",
         "none": "None, only the details you named"
+      },
+      "check": {
+        "samples": "Added after the setup, to try it with",
+        "replaces": "This replaces every detail, team and rule {project} has now. The email words stay."
       },
       "made": {
         "samples": "{count} added, to try it with",
@@ -340,7 +345,8 @@
       "keepsOldBlockers": "{ticket} keeps the old value until the blocking tickets are done.",
       "finish": "Say yes and I will move it to Done.",
       "pickWay": "Say which way, and I will move it to Done.",
-      "setUp": "Open Ok to Change in {project} to see it, or ask me \"What is waiting for me?\""
+      "setUp": "Open Ok to Change in {project} to see it, or ask me \"What is waiting for me?\"",
+      "setUpCheck": "Nothing has changed yet. Say yes and I will set it up."
     },
     "buttons": {
       "yes": "Confirm",

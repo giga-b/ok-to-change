@@ -12,7 +12,13 @@
     "noProjects": "You cannot see any Jira projects yet. Make a project first, then come back here.",
     "setUp": {
       "title": "Already set up",
-      "counts": "{details} details, {rules} rules, {teams} teams",
+      "counts": "{details}, {rules}, {teams}",
+      "detailOne": "1 detail",
+      "details": "{count} details",
+      "ruleOne": "1 rule",
+      "rules": "{count} rules",
+      "teamOne": "1 team",
+      "teams": "{count} teams",
       "noGroupOne": "1 team has no Jira group yet, so it gets no email.",
       "noGroupMany": "{count} teams have no Jira group yet, so they get no email."
     },
@@ -43,19 +49,19 @@
         },
         "rule": {
           "label": "Add a rule",
-          "text": "Tell Catering when Guests go over 30"
+          "text": "In {project}, tell Catering when Guests go over 30"
         },
         "team": {
           "label": "Add a team with its Jira group",
-          "text": "Add a team called Security, shield icon, red, using the jira-admins group"
+          "text": "In {project}, add a team called Security, shield icon, red, using the jira-admins group"
         },
         "waiting": {
           "label": "See what waits for you",
-          "text": "What is waiting for me?"
+          "text": "What is waiting for me in {project}?"
         },
         "change": {
           "label": "Ask for a change",
-          "text": "Change Guests on EVT-12 to 36 because two more tables"
+          "text": "Change Guests on {project}-1 to 36 because two more tables"
         }
       }
     }

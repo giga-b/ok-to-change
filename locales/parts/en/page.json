@@ -48,6 +48,10 @@
       "own": "Set up my own rules",
       "itsm": "IT service desk"
     },
+    "start": {
+      "text": "Jira admins: set up a project step by step, or with Rovo, on the Get started page.",
+      "open": "Open Get started"
+    },
     "rules": {
       "title": "Rules",
       "intro": "Decide who must confirm before a detail can change. Saves as you go.",

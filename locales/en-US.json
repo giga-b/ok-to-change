@@ -84,6 +84,10 @@
       "own": "Set up my own rules",
       "itsm": "IT service desk"
     },
+    "start": {
+      "text": "Jira admins: set up a project step by step, or with Rovo, on the Get started page.",
+      "open": "Open Get started"
+    },
     "rules": {
       "title": "Rules",
       "intro": "Decide who must confirm before a detail can change. Saves as you go.",
@@ -515,7 +519,8 @@
         "samplesNeedTemplate": "Sample tickets come with a template. Pick Event booking, Software release or IT service desk, or leave the samples out.",
         "setUpNothing": "Pick a template, or name at least one ticket detail to watch, such as Budget.",
         "ruleWords": "I cannot read the rule \"{name}\". Write it like this: Guests above 30 needs Catering, Rooms.",
-        "tooManyItems": "That is too many {what} at once. Give at most {count}, and add the rest after."
+        "tooManyItems": "That is too many {what} at once. Give at most {count}, and add the rest after.",
+        "checkFirst": "I have not shown you yet what this setup of {project} would make, or it was more than {minutes} minutes ago. I check that first with can-set-up, then ask again."
       },
       "look": "icon {icon}, {color}",
       "template": {
@@ -523,6 +528,10 @@
         "release": "Software release (web shop)",
         "itsm": "IT service desk",
         "none": "None, only the details you named"
+      },
+      "check": {
+        "samples": "Added after the setup, to try it with",
+        "replaces": "This replaces every detail, team and rule {project} has now. The email words stay."
       },
       "made": {
         "samples": "{count} added, to try it with",
@@ -721,7 +730,8 @@
       "keepsOldBlockers": "{ticket} keeps the old value until the blocking tickets are done.",
       "finish": "Say yes and I will move it to Done.",
       "pickWay": "Say which way, and I will move it to Done.",
-      "setUp": "Open Ok to Change in {project} to see it, or ask me \"What is waiting for me?\""
+      "setUp": "Open Ok to Change in {project} to see it, or ask me \"What is waiting for me?\"",
+      "setUpCheck": "Nothing has changed yet. Say yes and I will set it up."
     },
     "buttons": {
       "yes": "Confirm",
@@ -989,7 +999,13 @@
     "noProjects": "You cannot see any Jira projects yet. Make a project first, then come back here.",
     "setUp": {
       "title": "Already set up",
-      "counts": "{details} details, {rules} rules, {teams} teams",
+      "counts": "{details}, {rules}, {teams}",
+      "detailOne": "1 detail",
+      "details": "{count} details",
+      "ruleOne": "1 rule",
+      "rules": "{count} rules",
+      "teamOne": "1 team",
+      "teams": "{count} teams",
       "noGroupOne": "1 team has no Jira group yet, so it gets no email.",
       "noGroupMany": "{count} teams have no Jira group yet, so they get no email."
     },
@@ -1020,19 +1036,19 @@
         },
         "rule": {
           "label": "Add a rule",
-          "text": "Tell Catering when Guests go over 30"
+          "text": "In {project}, tell Catering when Guests go over 30"
         },
         "team": {
           "label": "Add a team with its Jira group",
-          "text": "Add a team called Security, shield icon, red, using the jira-admins group"
+          "text": "In {project}, add a team called Security, shield icon, red, using the jira-admins group"
         },
         "waiting": {
           "label": "See what waits for you",
-          "text": "What is waiting for me?"
+          "text": "What is waiting for me in {project}?"
         },
         "change": {
           "label": "Ask for a change",
-          "text": "Change Guests on EVT-12 to 36 because two more tables"
+          "text": "Change Guests on {project}-1 to 36 because two more tables"
         }
       }
     }

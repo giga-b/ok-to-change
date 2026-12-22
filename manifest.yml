@@ -41,6 +41,15 @@ modules:
       title:
         i18n: start.title
       useAsGetStarted: true
+    # The same page again, without useAsGetStarted, so it is listed under Apps in the Jira settings sidebar.
+    # Jira hides a Get started page from that sidebar, and Manage apps no longer links to it.
+    - key: okay-admin
+      resource: start
+      render: native
+      resolver:
+        function: resolver
+      title:
+        i18n: start.title
   jira:customFieldType:
     - key: protected-text
       name: Watched detail
@@ -108,6 +117,7 @@ modules:
         - what-if-change
         - whats-waiting
         - get-setup
+        - can-set-up
         - set-up-project
         - add-rule
         - change-rule
@@ -130,6 +140,7 @@ modules:
         - what-if-change
         - whats-waiting
         - get-setup
+        - can-set-up
         - set-up-project
         - add-rule
         - change-rule
@@ -197,13 +208,56 @@ modules:
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
+    - key: can-set-up
+      name: Check a project setup
+      function: canSetUp
+      actionVerb: GET
+      description: Checks what set-up-project would make, with the same inputs, and shows it as a
+        card. Says if the project is set up already. Changes nothing. Always call it first, in its
+        own turn, before set-up-project.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        template:
+          title: Template
+          type: string
+          required: false
+          description: Event booking, Software release (web shop), IT service desk, or none.
+        addSamples:
+          title: Add sample tickets
+          type: string
+          required: false
+          description: yes to add 3 sample tickets to try it with. Needs a template.
+        teams:
+          title: Teams
+          type: string
+          required: false
+          description: Teams split by ; such as Catering:catering-group; Rooms. The Jira group is optional.
+        details:
+          title: Details
+          type: string
+          required: false
+          description: Jira field names to watch, split by ; such as Budget; Room. A missing one is made.
+        rules:
+          title: Rules
+          type: string
+          required: false
+          description: Rules split by ; such as Guests above 30 needs Catering, Rooms; Room changes needs Rooms
+        replace:
+          title: Replace the setup
+          type: string
+          required: false
+          description: yes only if the person said replace. It removes every detail, team and rule there.
     - key: set-up-project
       name: Set up a project
       function: setUpProject
       actionVerb: CREATE
-      description: Sets up Ok to Change in one Jira project in one save, from a template or from the
-        details, teams and rules the person names. Refuses a project that is set up already,
-        unless the person said replace. Only project and Jira admins.
+      description: Call can-set-up first with the same inputs, in an earlier turn, and wait for a yes.
+        Sets up Ok to Change in one Jira project in one save, from a template or from the details,
+        teams and rules the person names. Only project and Jira admins.
       inputs:
         project:
           title: Project
@@ -244,10 +298,10 @@ modules:
       name: Add a rule
       function: addRule
       actionVerb: CREATE
-      description: Adds one rule to a project. When the watched detail meets the
-        condition, the change waits until the named teams confirm. A rule can
-        also have up to 3 more conditions, joined by and or or. Only project
-        admins can do this.
+      description: Call get-setup first, show what you will set, and wait for a yes.
+        Adds one rule. When the watched detail meets the condition, the change
+        waits until the named teams confirm. Up to 3 more conditions, joined by and
+        or or. Project admins only.
       inputs:
         project:
           title: Project
@@ -289,7 +343,8 @@ modules:
       name: Change a rule
       function: changeRule
       actionVerb: UPDATE
-      description: Changes one rule in a project. Only the parts given change. Only
+      description: Call get-setup first, show what you will set, and wait for a yes.
+        Changes one rule in a project. Only the parts given change. Only
         project admins can do this.
       inputs:
         project:
@@ -338,7 +393,8 @@ modules:
       name: Remove a rule, team or detail
       function: removeItem
       actionVerb: DELETE
-      description: Removes one rule, one team, or one watched detail from a project. A
+      description: Call get-setup first, show what you will set, and wait for a yes.
+        Removes one rule, one team, or one watched detail from a project. A
         removed team leaves every rule. A removed detail takes its rules with it.
         Only project admins can do this.
       inputs:
@@ -362,7 +418,8 @@ modules:
       name: Add a team
       function: addTeam
       actionVerb: CREATE
-      description: Adds a team that rules can name. Its members come from a Jira group.
+      description: Call get-setup first, show what you will set, and wait for a yes.
+        Adds a team that rules can name. Its members come from a Jira group.
         Only project admins can do this.
       inputs:
         project:
@@ -395,7 +452,8 @@ modules:
       name: Change a team
       function: changeTeam
       actionVerb: UPDATE
-      description: Renames a team, or changes its Jira group, icon or color. Only the
+      description: Call get-setup first, show what you will set, and wait for a yes.
+        Renames a team, or changes its Jira group, icon or color. Only the
         parts given change. Only project admins can do this.
       inputs:
         project:
@@ -432,7 +490,8 @@ modules:
       name: Watch a detail
       function: addDetail
       actionVerb: CREATE
-      description: Starts watching a ticket detail in a project, using a Jira field
+      description: Call get-setup first, show what you will set, and wait for a yes.
+        Starts watching a ticket detail in a project, using a Jira field
         with that name. Can add its first rule in the same save, so the person
         confirms once. Only project admins can do this.
       inputs:
@@ -480,7 +539,8 @@ modules:
       name: Change a detail
       function: changeDetail
       actionVerb: UPDATE
-      description: Changes the icon or color of a watched detail. Only project admins
+      description: Call get-setup first, show what you will set, and wait for a yes.
+        Changes the icon or color of a watched detail. Only project admins
         can do this.
       inputs:
         project:
@@ -507,7 +567,8 @@ modules:
       name: Change the email words
       function: changeMessage
       actionVerb: UPDATE
-      description: Changes the first line of the email teams get, and the words on its
+      description: Call get-setup first, show what you will set, and wait for a yes.
+        Changes the first line of the email teams get, and the words on its
         two buttons. Only project admins can do this.
       inputs:
         project:
@@ -558,9 +619,9 @@ modules:
       name: Ask for a change
       function: proposeChange
       actionVerb: UPDATE
-      description: Asks for a change to one watched detail on a ticket, the same way as the Ok to
-        Change panel. It saves at once inside the rules, or waits for the teams that must confirm.
-        Call what-if-change first.
+      description: Call what-if-change first with the same ticket, detail and value, in an earlier
+        turn, and wait for a yes. Asks for a change to one watched detail on a ticket, as the panel
+        does. It saves at once, or waits for the teams that must confirm.
       inputs:
         ticket:
           title: Ticket
@@ -591,7 +652,8 @@ modules:
       name: Confirm or decline
       function: answerChange
       actionVerb: UPDATE
-      description: Confirms or declines the change waiting on a ticket, for a team the person is in,
+      description: Call whats-waiting first, show what is waiting, and wait for the answer.
+        Confirms or declines the change waiting on a ticket, for a team the person is in,
         the same way as the Ok to Change panel.
       inputs:
         ticket:
@@ -623,7 +685,8 @@ modules:
       name: Cancel my change
       function: cancelChange
       actionVerb: DELETE
-      description: Cancels the change waiting on a ticket. Only the person who asked for it can
+      description: Call whats-waiting first, show what is waiting, and wait for a yes.
+        Cancels the change waiting on a ticket. Only the person who asked for it can
         cancel it. The ticket keeps the old value.
       inputs:
         ticket:
@@ -647,7 +710,8 @@ modules:
       name: Mark Done
       function: finishTicket
       actionVerb: UPDATE
-      description: Moves a ticket to a Done status, as the person. It is refused while a change is
+      description: Call can-finish first, in an earlier turn, and wait for a yes.
+        Moves a ticket to a Done status, as the person. It is refused while a change is
         waiting on the ticket.
       inputs:
         ticket:
@@ -675,6 +739,8 @@ modules:
       handler: index.whatsWaiting
     - key: getSetup
       handler: index.getSetup
+    - key: canSetUp
+      handler: index.canSetUp
     - key: setUpProject
       handler: index.setUpProject
     - key: addRule

@@ -4,11 +4,12 @@ import { Text } from '../shared/Text.jsx';
 import { ActionButton, ChangeCell, ErrorNote, Panel, PanelBody, PersonChip, StatusTag, TeamTile } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
-import Empty, { Notes, onceNotes } from './empty.jsx';
+import Empty, { Notes, StartLink, onceNotes } from './empty.jsx';
 import PageTip from './tip.jsx';
 import { Card, Cell, HeaderRow, Page, Row, Table } from './parts.jsx';
 import { ASKER, BLOCKERS, answerTeams, fieldName, filterOverview, overviewCounts, showEmptyCard, teamOf, whenText } from './model.js';
 import { actAsLabel } from '../shared/people.js';
+import { useSetup } from './setup.js';
 
 // Shares of the full width, with floors that fit a page about 800px wide. The buttons end at the far right.
 const COLS = {
@@ -37,6 +38,7 @@ export default function Overview({ goTo }) {
   const [reasonError, setReasonError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [askRemove, setAskRemove] = useState(false);
+  const { changed } = useSetup();
 
   const load = useCallback(async (who) => {
     const res = await run('getOverview', { as: who });
@@ -58,7 +60,7 @@ export default function Overview({ goTo }) {
   const { rows, hasSamples, people } = data;
   if (showEmptyCard(data)) return (
     <Page><Stack space="space.200">
-      <Card><Empty onAdded={(added) => { setNotes(onceNotes(added)); loadRules(); load(''); }} onOwn={() => goTo('rules')} /></Card>
+      <Card><Empty onAdded={(added) => { setNotes(onceNotes(added)); loadRules(); load(''); }} onOwn={() => goTo('rules')} onSetUp={() => { loadRules(); load(''); }} /></Card>
     </Stack></Page>
   );
 
@@ -108,6 +110,8 @@ export default function Overview({ goTo }) {
       setError(null);
       setAs('');
       setFlash(t('page.sample.removed'));
+      // The samples' rows leave History too, so every other tab loads again, as after an add.
+      changed('overview');
       await load('');
     }
   }
@@ -231,6 +235,7 @@ export default function Overview({ goTo }) {
       ) : (
         <Text color="color.text.subtle">{filter === 'all' ? t('page.overview.none') : as || !hasSamples ? t('page.overview.noneMine') : t('page.overview.noneMinePick')}</Text>
       )}
+      <StartLink />
     </Stack></Page>
   );
 }
