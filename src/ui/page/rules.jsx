@@ -368,7 +368,7 @@ export default function Rules({ goTo }) {
           {!ro ? (
             <Inline space="space.100" alignBlock="center">
               {config.fields.length ? <ActionButton kind="add" onPress={() => update((c) => m.addRule(c))}>{t('page.rules.check.addRule')}</ActionButton> : <Text color="color.text.subtle">{t('page.rules.check.noFields')}</Text>}
-              <ActionButton kind="quiet" onPress={() => { setOpen((o) => ({ ...o, teams: true })); setGroupsFor('add'); }}>{t('page.rules.check.moreTeams')}</ActionButton>
+              <ActionButton kind="add" onPress={() => { setOpen((o) => ({ ...o, teams: true })); setGroupsFor('add'); }}>{t('page.rules.check.moreTeams')}</ActionButton>
             </Inline>
           ) : null}
           <Text size="small" color="color.text.subtle">{t('page.rules.check.default')}</Text>
