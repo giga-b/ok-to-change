@@ -200,7 +200,7 @@ test('answer: the asker confirms a change no rule covers, and cannot decline it'
   assert.equal((await run(w, 'ann', 'answerChange', { ticket: 'EVT-1', decision: 'decline', reason: 'x' })).code, 'askerNoDecline');
   assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'confirm' })).code, 'cannotAnswer');
   const r = await run(w, 'ann', 'answerChange', { ticket: 'EVT-1', decision: 'confirm' });
-  assert.match(r.summary, /^✅ \*\*Confirm for the person asking: saved\*\*\n- \*\*Ticket:\*\* EVT-1\n- \*\*Change:\*\* Day - → 2027-01-05\n/);
+  assert.match(r.summary, /^✅ \*\*Confirm for the person asking: saved\*\*\n- \*\*Ticket:\*\* EVT-1\n- \*\*Change:\*\* Day empty → 2027-01-05\n/);
 });
 
 test('cancel: only my own change, through the panel path', async () => {
@@ -352,7 +352,7 @@ test('the manifest offers every ticket action to the agent, and every write asks
     assert.match(index, new RegExp(`export const ${handler} = `));
   }
   assert.doesNotMatch(manifest, /It never changes a\s+ticket/);
-  assert.match(manifest, /- What is waiting for me\?\n\s+- Change Guests on EVT-12 to 30\n/);
+  assert.match(manifest, /- What is waiting for me\?\n\s+- What would happen if Guests on EVT-12 became 50\?\n/);
 });
 
 test('MCP: outside AI tools get every agent action, and skill.md explains each one and the safe order', () => {
@@ -372,4 +372,12 @@ test('MCP: outside AI tools get every agent action, and skill.md explains each o
   assert.match(manifest, /id: ari:cloud:ecosystem::app\/2d05e321-340d-43d1-a169-10a1584f072a/, 'the address uses this app');
   const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
   for (const text of [skill, readme]) assert.doesNotMatch(text, /—/, 'no em dashes');
+});
+
+test('an empty value reads "empty" in replies, as in the panel and Confluence', async () => {
+  const { valueText } = await import('./rovo.js');
+  assert.deepEqual([valueText(''), valueText('  '), valueText(null), valueText('25')], ['empty', 'empty', 'empty', '25']);
+  const src = readFileSync(new URL('./rovo.js', import.meta.url), 'utf8') + readFileSync(new URL('./rovo-ticket.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /\|\| '-'/, 'no dash for an empty value');
+  assert.doesNotMatch(readFileSync(new URL('../../manifest.yml', import.meta.url), 'utf8'), /- Change Guests on EVT-12 to 30/, 'no one-click real change as a starter');
 });

@@ -101,7 +101,7 @@ modules:
         - What would happen if Guests became 36?
         - What is waiting on this ticket?
         - What is waiting for me?
-        - Change Guests on EVT-12 to 30
+        - What would happen if Guests on EVT-12 became 50?
         - Show me the rules for this project
         - Tell Catering when Guests go over 30
       actions:

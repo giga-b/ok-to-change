@@ -4,7 +4,7 @@
 import { ASKER, BLOCKERS } from '../engine/engine.js';
 import * as model from '../ui/page/model.js';
 import { AppError } from './jira.js';
-import { askerText, busyCard, buttonsOf, card, item, keepsOldText, leftText, list, say, waitCount } from './rovo.js';
+import { askerText, busyCard, buttonsOf, card, item, keepsOldText, leftText, list, say, valueText, waitCount } from './rovo.js';
 import { Refusal, choices, clean, given, norm, pick, projectFrom, refuse } from './rovo-setup.js';
 
 const MAX_ROWS = 10;
@@ -25,7 +25,7 @@ const YES = ['confirm', 'yes', 'approve', 'accept', 'ok', 'okay'];
 const NO = ['decline', 'no', 'reject', 'deny', 'refuse'];
 
 const tr = (key) => `ticket.error.${key}`;
-const changeText = (field, from, to) => say('ticket.change', { field, from: from || '-', to: to || '-' });
+const changeText = (field, from, to) => say('ticket.change', { field, from: valueText(from), to: valueText(to) });
 
 export function filterOf(wanted) {
   const w = norm(wanted) || 'all';
@@ -193,7 +193,7 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     const field = pick(ctx.config.fields, payload.detail, 'detail', ctx.issue.projectKey);
     const value = clean(payload.value);
     const current = ctx.issue.values[field.id] ?? '';
-    if (given(payload.from) && norm(payload.from) !== norm(current)) refuse(tr('notNow'), { ticket: key, field: field.name, value: current || '-', from: clean(payload.from) });
+    if (given(payload.from) && norm(payload.from) !== norm(current)) refuse(tr('notNow'), { ticket: key, field: field.name, value: valueText(current), from: clean(payload.from) });
     let result;
     try {
       result = await changes.propose(ctx, { next: { [field.id]: value }, reason: clean(payload.reason), seen: { [field.id]: current } });

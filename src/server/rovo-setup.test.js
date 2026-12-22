@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { SETUP_ACTIONS, answerSetup, conditionOf, joinWord, moreOf } from './rovo-setup.js';
+import { SETUP_ACTIONS, answerSetup, conditionOf, joinWord, listed, moreOf } from './rovo-setup.js';
 import { ready } from './testkit.js';
 
 test.beforeEach(({ mock }) => mock.method(console, 'error', () => {}));
@@ -62,7 +62,7 @@ test('add-rule: "notify catering if guests go over 50" is saved and read back', 
   assert.equal(r.summary, [
     "✅ **Rule added**",
     "- **Project:** EVT",
-    "- **Rule 4:** when Guests goes above 50, the change waits for Catering and Rooms.",
+    "- **Rule 3:** when Guests goes above 50, the change waits for Catering and Rooms.",
     "- **Note:** Rule 1 already covers this.",
   ].join('\n'));
   assert.equal(version(w), 2);
@@ -140,12 +140,12 @@ test('add-rule with more conditions: "Guests above 30 and Room is Hall A" in one
   const r = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '30', teams: 'Catering', andOr: 'and', more: 'Room is Hall A' });
   assert.equal(r.outcome, 'saved');
   assert.deepEqual(w.config().rules.at(-1), { id: 'rule-4', field: 'customfield_1', op: 'above', value: '30', needs: ['catering'], join: 'and', more: [{ field: 'customfield_2', op: 'is', value: 'Hall A' }] });
-  assert.match(r.summary, /- \*\*Rule 4:\*\* when Guests is above 30 and Room is Hall A, the change waits for Catering\./);
+  assert.match(r.summary, /- \*\*Rule 3:\*\* when Guests is above 30 and Room is Hall A, the change waits for Catering\./);
   const or = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'over', value: '40', teams: 'Rooms', andOr: 'either', more: 'Guests less than 10; Room changes' });
   assert.deepEqual(w.config().rules.at(-1).more, [{ field: 'customfield_1', op: 'below', value: '10' }, { field: 'customfield_2', op: 'changes', value: '' }]);
   assert.match(or.summary, /when Guests is above 40 or Guests is below 10 or Room changes, the change waits for Rooms\./);
   const setup = await run(w, 'ann', 'getSetup');
-  assert.equal(setup.rules.at(-1).text, 'when Guests is above 40 or Guests is below 10 or Room changes, the change waits for Rooms.');
+  assert.equal(setup.rules.find((x) => x.id === 'rule-5').text, 'when Guests is above 40 or Guests is below 10 or Room changes, the change waits for Rooms.');
 });
 
 test('more conditions are read strictly and anything unclear is refused with the choices', async () => {
@@ -317,8 +317,8 @@ test('add-detail with a rule: watch a new detail and add its rule in one save', 
     "- **Project:** EVT",
     "- **Detail:** Budget",
     "- **Look:** icon tag, no color",
-    "- **Also added:** Rule 4: any other change to Budget waits for the person asking. That keeps every change on record. Change that rule to let it save right away.",
-    "- **Rule 5:** when Budget goes above 500, the change waits for Catering.",
+    "- **Rule 4:** when Budget goes above 500, the change waits for Catering.",
+    "- **Also added:** Rule 5: any other change to Budget waits for the person asking. That keeps every change on record. Change that rule to let it save right away.",
   ].join('\n'));
 });
 
@@ -414,7 +414,7 @@ test('"is not" and "is empty": add-rule and change-rule read the plain words, an
   const both = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '50', teams: 'Catering', andOr: 'and', more: 'Room is not Hall A; Day is empty' });
   assert.deepEqual(w.config().rules.at(-1).more, [{ field: 'customfield_2', op: 'isnot', value: 'Hall A' }, { field: 'duedate', op: 'empty', value: '' }]);
   assert.match(both.summary, /when Guests is above 50 and Room is not Hall A and Day is empty, the change waits for Catering\./);
-  assert.equal((await run(w, 'ann', 'getSetup')).rules.at(-1).text, 'when Guests is above 50 and Room is not Hall A and Day is empty, the change waits for Catering.');
+  assert.equal((await run(w, 'ann', 'getSetup')).rules.find((x) => x.id === 'rule-6').text, 'when Guests is above 50 and Room is not Hall A and Day is empty, the change waits for Catering.');
   // "is empty" with a value, and "is not" without one, are refused and nothing is saved.
   const before = version(w);
   const withValue = await run(w, 'adam', 'addRule', { detail: 'Room', condition: 'is empty', value: 'Hall A', teams: 'Rooms' });
@@ -429,5 +429,22 @@ test('"is not" and "is empty": add-rule and change-rule read the plain words, an
   const changed = await run(w, 'adam', 'changeRule', { rule: 'rule-4', condition: 'is empty' });
   assert.equal(changed.outcome, 'saved');
   assert.deepEqual(w.config().rules.find((r) => r.id === 'rule-4'), { id: 'rule-4', field: 'customfield_2', op: 'empty', value: '', needs: ['rooms'] });
-  assert.match((await run(w, 'ann', 'getSetup')).summary, /- \*\*Rule 4:\*\* when Room is empty, the change waits for Rooms\./);
+  assert.match((await run(w, 'ann', 'getSetup')).summary, /- \*\*Rule 3:\*\* when Room is empty, the change waits for Rooms\./);
+});
+
+test('get-setup lists a detail\'s "any other change" rule after its other rules; ids, numbers and the saved order agree', async () => {
+  const w = ready();
+  const config = w.config();
+  // As saved: Day's "any other change" rule comes before Day's "changes" rule.
+  const rules = [...config.rules, { id: 'rule-4', field: 'duedate', op: 'other', value: '', needs: [] }, { id: 'rule-5', field: 'duedate', op: 'changes', value: '', needs: ['rooms'] }];
+  w.kvs.data.set('config:100', { ...config, rules });
+  assert.deepEqual(listed(rules).map((r) => r.id), ['r1', 'r2', 'r3', 'rule-5', 'rule-4']);
+  assert.deepEqual(listed(config.rules).map((r) => r.id), ['r1', 'r2', 'r3'], 'already in order: unchanged');
+  const r = await run(w, 'ann', 'getSetup');
+  assert.deepEqual(r.rules.slice(3).map((x) => [x.number, x.id]), [[4, 'rule-5'], [5, 'rule-4']]);
+  assert.match(r.summary, /- \*\*Rule 4:\*\* when Day changes, the change waits for Rooms\.\n- \*\*Rule 5:\*\* any other change to Day saves right away\./);
+  // A number means the rule shown with that number. The saved order is left as it was.
+  await run(w, 'adam', 'changeRule', { rule: '4', teams: 'Catering' });
+  assert.deepEqual(w.config().rules.map((x) => x.id), ['r1', 'r2', 'r3', 'rule-4', 'rule-5']);
+  assert.deepEqual(w.config().rules.find((x) => x.id === 'rule-5').needs, ['catering']);
 });

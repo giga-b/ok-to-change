@@ -170,9 +170,27 @@ export function ruleText(config, rule) {
   const when = whenText(rule, (id) => fieldName(config, id));
   return rule.needs.length ? say('setup.rule.waits', { when, who }) : say('setup.rule.nobody', { when });
 }
-const ruleLine = (config, rule) => say('setup.rule.line', { number: config.rules.indexOf(rule) + 1, text: ruleText(config, rule) });
+/**
+ * The rules in the order the chat lists them: as saved, except that a detail's "any other change" rule
+ * comes after that detail's other rules, so it reads as "the rest". Ids and the saved order never change.
+ */
+export function listed(rules) {
+  const out = [...rules];
+  for (const rule of rules.filter((r) => r.op === 'other')) {
+    const from = out.indexOf(rule);
+    const last = out.reduce((at, r, i) => (r.op !== 'other' && r.field === rule.field ? i : at), -1);
+    if (last > from) {
+      out.splice(from, 1);
+      out.splice(last, 0, rule);
+    }
+  }
+  return out;
+}
+/** A rule's number as the chat lists it, from 1. change-rule and remove-item read numbers the same way. */
+const numberOf = (config, rule) => listed(config.rules).indexOf(rule) + 1;
+const ruleLine = (config, rule) => say('setup.rule.line', { number: numberOf(config, rule), text: ruleText(config, rule) });
 /** A rule as a bullet with its number as the label: "- **Rule 4:** when ...". */
-const ruleRow = (config, rule) => `- **${say('setup.rule.label', { number: config.rules.indexOf(rule) + 1 })}:** ${ruleText(config, rule)}`;
+const ruleRow = (config, rule) => `- **${say('setup.rule.label', { number: numberOf(config, rule) })}:** ${ruleText(config, rule)}`;
 
 /** "2 rules" and the like. Empty for none, so the row is left out. */
 const rulesCount = (count) => (count ? say(count === 1 ? 'count.ruleOne' : 'count.rules', { count }) : '');
@@ -183,7 +201,7 @@ const lost = (p) => card('lost', {}, [['why', say('setup.saved.lost', { project:
 /** A note when a saved rule is covered by another one. Errors never reach here: saveRules refuses them. */
 function ruleNote(config, rule) {
   const issue = ruleIssue(config.rules, config.rules.indexOf(rule));
-  return issue?.code === 'covered' ? say('setup.warn.covered', { number: issue.other + 1 }) : '';
+  return issue?.code === 'covered' ? say('setup.warn.covered', { number: numberOf(config, config.rules[issue.other]) }) : '';
 }
 
 /** A rule by its id, or by its number as listed ("2", "rule 2", "#2"). */
@@ -193,9 +211,10 @@ function ruleOf(config, wanted, project) {
   const byId = config.rules.find((r) => norm(r.id) === w);
   if (byId) return byId;
   const n = /^(?:rule\s*)?#?\s*(\d{1,3})$/.exec(w);
-  if (n && config.rules[Number(n[1]) - 1]) return config.rules[Number(n[1]) - 1];
+  const shown = listed(config.rules);
+  if (n && shown[Number(n[1]) - 1]) return shown[Number(n[1]) - 1];
   if (!config.rules.length) refuse('noChoices', { what: say('setup.what.rule'), project });
-  return refuse('unknown', { what: say('setup.what.rule'), name: clean(wanted), project, choices: choices(config.rules.map((r) => ruleLine(config, r))) });
+  return refuse('unknown', { what: say('setup.what.rule'), name: clean(wanted), project, choices: choices(listed(config.rules).map((r) => ruleLine(config, r))) });
 }
 
 // ---- the actions ----------------------------------------------------------------------------------------
@@ -296,7 +315,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       canEdit,
       details: config.fields.map((f) => ({ id: f.id, name: f.name, icon: f.icon, color: f.color ?? null })),
       teams: config.teams.map((t) => ({ id: t.id, name: t.name, hasGroup: Boolean(t.groupId), icon: t.icon, color: t.color })),
-      rules: config.rules.map((r, i) => ({ number: i + 1, id: r.id, text: ruleText(config, r) })),
+      rules: listed(config.rules).map((r, i) => ({ number: i + 1, id: r.id, text: ruleText(config, r) })),
       message: config.message,
       buttons: config.buttons,
       choices: { conditions: OPS.map((o) => say(`setup.op.${o}`)), joins: ['and', 'or'], maxMore: MAX_MORE, icons: ICONS, colors: COLORS, emailWords: model.MESSAGE_WORDS.map((w) => `{${w}}`) },
@@ -304,7 +323,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
         ['details', list(config.fields.map((f) => f.name)) || none],
         ['teams', list(config.teams.map((t) => t.name)) || none],
         ['rules', rulesCount(config.rules.length) || none],
-        ...config.rules.map((r) => ruleRow(config, r)),
+        ...listed(config.rules).map((r) => ruleRow(config, r)),
         ['edit', say(canEdit ? 'setup.read.canEdit' : 'setup.read.readOnly')],
       ]),
     };
@@ -475,7 +494,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
         after: (saved, p) => {
           const got = saved.fields.find((f) => f.id === field.id);
           if (!got) return lost(p);
-          const rules = saved.rules.filter((r) => r.field === got.id);
+          const rules = listed(saved.rules).filter((r) => r.field === got.id);
           return card(rule ? 'detailAddedRule' : 'detailAdded', {}, [
             ['project', p.key], ['detail', got.name], ['look', lookText(got.icon, got.color)],
             // Every new detail also gets the standard rule. Say so plainly, so it never looks like a surprise.

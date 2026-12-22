@@ -20,6 +20,9 @@ export function say(path, params = {}) {
   return text.replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? ''));
 }
 
+/** A value as the replies show it: "empty" when there is none, as the panel and Confluence say. */
+export const valueText = (v) => (v === null || v === undefined || String(v).trim() === '' ? say('empty') : v);
+
 export const list = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${say('and')} ${items.at(-1)}`);
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
 const text = (v) => (v === null || v === undefined ? '' : String(v).trim());
@@ -81,7 +84,7 @@ export const askerText = (name) => (name ? say('askerNamed', { name }) : say('as
 const teamName = (view, id, asker = say('asker')) => (id === 'asker' ? asker : view.config.teams.find((t) => t.id === id)?.name ?? id);
 /** Who a row of the Overview waits for. The page says "The person asking"; mid-sentence it is lower case, or a name. */
 export const leftText = (row) => list((row.left ?? []).map((l) => (l.id === 'asker' ? askerText(row.by?.name) : l.label)));
-const changeText = (view, c) => say('change', { field: fieldName(view, c.field), from: c.from || '-', to: c.to || '-' });
+const changeText = (view, c) => say('change', { field: fieldName(view, c.field), from: valueText(c.from), to: valueText(c.to) });
 export const DEFAULT_BUTTONS = { yes: say('buttons.yes'), no: say('buttons.no') };
 /** The project's own yes and no words, as set on the Rules page. */
 export const buttonsOf = (view) => ({ yes: view?.config?.buttons?.yes || DEFAULT_BUTTONS.yes, no: view?.config?.buttons?.no || DEFAULT_BUTTONS.no });
@@ -151,8 +154,8 @@ export function createRovoActions(services) {
 
     const value = text(payload.value);
     const now = view.values ?? {};
-    const base = { ticket: issueKey, field: field.name, from: text(now[field.id]) || '-', value };
-    const change = say('change', { field: field.name, from: base.from, to: value || '-' });
+    const base = { ticket: issueKey, field: field.name, from: valueText(text(now[field.id])), value };
+    const change = say('change', { field: field.name, from: base.from, to: valueText(value) });
 
     // A change already waits: say so first, so nobody is shown a confirm box for a change that cannot start.
     if (view.waiting) return { outcome: 'busy', canAsk: false, ticket: issueKey, changed: false, summary: busyCard(view, issueKey) };
@@ -232,7 +235,7 @@ export function createRovoActions(services) {
     const rows = got.data.rows ?? [];
     if (!rows.length) return { outcome: 'none', project: projectKey, changed: false, count: 0, summary: card('nothingWaiting', {}, [['project', projectKey]]) };
     const shown = rows.slice(0, MAX_ROWS).map((r) => {
-      const changes = list(r.changes.map((c) => say('change', { field: c.field, from: c.from || '-', to: c.to || '-' })));
+      const changes = list(r.changes.map((c) => say('change', { field: c.field, from: valueText(c.from), to: valueText(c.to) })));
       const who = leftText(r);
       return {
         ticket: r.issue.key, state: r.state, changes, waitingFor: who,

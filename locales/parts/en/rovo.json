@@ -4,6 +4,7 @@
     "blockers": "every blocking ticket to be done ({keys})",
     "blockersOnly": "every blocking ticket to be done",
     "change": "{field} {from} → {to}",
+    "empty": "empty",
     "reason": {
       "changes": "{field} changes",
       "above": "{field} goes above {value}",
