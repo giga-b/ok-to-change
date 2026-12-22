@@ -224,7 +224,7 @@ modules:
           title: Template
           type: string
           required: false
-          description: Event booking, Software release (web shop), IT service desk, or none.
+          description: Event booking, Software release, IT service desk, or none.
         addSamples:
           title: Add sample tickets
           type: string
@@ -267,7 +267,7 @@ modules:
           title: Template
           type: string
           required: false
-          description: Event booking, Software release (web shop), IT service desk, or none.
+          description: Event booking, Software release, IT service desk, or none.
         addSamples:
           title: Add sample tickets
           type: string

@@ -47,7 +47,7 @@ Read tools change nothing. Write tools run only after the person says yes.
 | `can-finish` | Someone wants a ticket marked Done. Always before `finish-ticket`. | `ticket` ticket key |
 | `get-setup` | Before any setup change, or when someone asks what the rules are. | `project` project key |
 | `can-set-up` | Before `set-up-project`, with the same inputs. Shows what it would make, or why it is refused. Changes nothing. | the same inputs as `set-up-project` |
-| `set-up-project` | A project with no setup yet: everything in one save. Refuses a set up project unless `replace` is yes. Admins only. | `project`; `template` Event booking, Software release (web shop), IT service desk or none; `addSamples` yes only for the Get started demo project; `teams` `Name:jira-group; Name`; `details` Jira field names split by `;`; `rules` in add-rule words split by `;`; `replace` yes only when asked |
+| `set-up-project` | A project with no setup yet: everything in one save. Refuses a set up project unless `replace` is yes. Admins only. | `project`; `template` Event booking, Software release, IT service desk or none; `addSamples` yes only for the Get started demo project; `teams` `Name:jira-group; Name`; `details` Jira field names split by `;`; `rules` in add-rule words split by `;`; `replace` yes only when asked |
 
 ### Ticket changes (write)
 

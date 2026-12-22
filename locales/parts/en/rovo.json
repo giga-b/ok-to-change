@@ -146,7 +146,7 @@
       "look": "icon {icon}, {color}",
       "template": {
         "event": "Event booking",
-        "release": "Software release (web shop)",
+        "release": "Software release",
         "itsm": "IT service desk",
         "none": "None, only the details you named"
       },

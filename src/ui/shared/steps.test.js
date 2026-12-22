@@ -126,3 +126,21 @@ test('the project page links Jira admins to Get started, and removing samples lo
   const remove = overview.slice(overview.indexOf('async function removeSamples'));
   assert.match(remove.slice(0, remove.indexOf('\n  }\n')), /changed\('overview'\)/);
 });
+
+test('templates read Event booking, Software release, IT service desk, in that order, everywhere a person sees them', async () => {
+  const { readFileSync: read } = await import('node:fs');
+  const json = (part) => JSON.parse(read(new URL(`../../../locales/parts/en/${part}.json`, import.meta.url), 'utf8'));
+  const names = ['Event booking', 'Software release', 'IT service desk'];
+  const keys = ['event', 'release', 'itsm'];
+  assert.deepEqual(keys.map((k) => json('start').start.templates[k]), names, 'Get started demo picker');
+  assert.deepEqual(keys.map((k) => json('page').page.empty[k]), names, 'project page picker');
+  assert.deepEqual(keys.map((k) => json('rovo').rovo.setup.template[k]), names, 'Rovo cards');
+  // The pickers list them in that order, by the keys saved data uses.
+  assert.match(read(new URL('../start/model.js', import.meta.url), 'utf8'), /TEMPLATES = \['event', 'release', 'itsm'\]/);
+  assert.match(read(new URL('../page/empty.jsx', import.meta.url), 'utf8'), /\['event', 'release', 'itsm'\]\.map/);
+  const prompt = read(new URL('../../rovo/agent-prompt.txt', import.meta.url), 'utf8');
+  assert.match(prompt, /Starting template: Event booking, Software release, IT service desk, or none/);
+  const manifest = read(new URL('../../../manifest.yml', import.meta.url), 'utf8');
+  assert.equal((manifest.match(/description: Event booking, Software release, IT service desk, or none\./g) ?? []).length, 2);
+  assert.doesNotMatch(manifest + JSON.stringify(json('rovo')), /web shop/, 'the old name is gone; "web shop" is still understood when typed');
+});
