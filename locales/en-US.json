@@ -32,8 +32,7 @@
       "intro": "Watched changes for {target}",
       "none": "Nothing is waiting in {target}.",
       "notFound": "{target} is not a ticket or project set up for Ok to Change, or you cannot open it.",
-      "label": "Ticket or project key",
-      "help": "A ticket key such as EVT-12, or a project key such as EVT."
+      "help": "Ticket key such as EVT-12, or project key such as EVT"
     }
   },
   "page": {

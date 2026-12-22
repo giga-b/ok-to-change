@@ -1,6 +1,6 @@
 // Entry for the Confluence macro "Ok to Change status". Its one setting is a ticket key or a project key.
 import React from 'react';
-import ForgeReconciler, { Box, HelperMessage, Label, Textfield, useConfig, useProductContext } from '@forge/react';
+import ForgeReconciler, { Box, Textfield, useConfig, useProductContext } from '@forge/react';
 import { Text } from './shared/Text.jsx';
 import { addStrings, t } from './shared/text.js';
 import strings from '../../locales/parts/en/confluence.json';
@@ -8,14 +8,11 @@ import { StatusList } from './confluence/StatusList.jsx';
 
 addStrings(strings);
 
+// Confluence checks macro config components when it draws them, and refused HelperMessage. The only one the installed
+// @forge/react proves for config is a Textfield with a name (its reconciler test), so the hint is its placeholder.
+// The saved key stays "target".
 function Config() {
-  return (
-    <>
-      <Label labelFor="target">{t('confluence.macro.label')}</Label>
-      <Textfield id="target" name="target" placeholder="EVT-12" />
-      <HelperMessage>{t('confluence.macro.help')}</HelperMessage>
-    </>
-  );
+  return <Textfield name="target" placeholder={t('confluence.macro.help')} />;
 }
 
 function App() {
