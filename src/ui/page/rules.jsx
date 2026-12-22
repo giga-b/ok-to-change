@@ -8,16 +8,23 @@ import { run } from './api.js';
 import PageTip from './tip.jsx';
 import Details from './details.jsx';
 import { SampleTools } from './empty.jsx';
-import { Cell, Chip, Fold, HeaderRow, Page, Row, Table } from './parts.jsx';
+import { Cell, Chip, Fold, GAP, HeaderRow, Page, Row, Table } from './parts.jsx';
 import { LookPicker } from './look.jsx';
 import * as m from './model.js';
 
 const SAVE_DELAY = 900;
-// Sized to fit a page about 800px wide: detail, check, value, who (takes the rest), and the two buttons stacked.
-const WIDTHS = ['150px', '130px', '80px', undefined, '100px'];
+// Shares of the full width, with floors that fit a page about 800px wide. The teams wrap inside their column.
+// The buttons (Add, + and/or, Remove) sit in one thin line at the far right, so they get a fixed width.
+const COLS = {
+  detail: { grow: 3, min: '140px' },
+  op: { grow: 2, min: '110px' },
+  value: { grow: 2, min: '80px' },
+  needs: { grow: 4, min: '140px' },
+};
+const ACT = { w: '230px', isEnd: true };
 // An extra condition line starts with the and/or word, so its detail, check and value sit indented under the rule.
-const JOIN_WIDTH = '80px';
-const header = () => ['detail', 'op', 'value', 'needs'].map((k, i) => ({ w: WIDTHS[i], label: t(`page.rules.check.col.${k}`) })).concat({ w: WIDTHS[4], label: '' });
+const JOIN_WIDTH = '72px';
+const header = (ro) => Object.entries(COLS).map(([k, c]) => ({ ...c, label: t(`page.rules.check.col.${k}`) })).concat(ro ? [] : [{ ...ACT, label: '' }]);
 const mailBox = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 const fakeButton = xcss({ borderRadius: 'radius.small' });
 
@@ -143,24 +150,26 @@ export default function Rules({ goTo }) {
     return (
       <Stack space="space.075">
         {rule.more.map((cond, j) => (
-          <Inline key={`${j}-${rule.more.length}`} space="space.150" alignBlock="center">
+          <Inline key={`${j}-${rule.more.length}`} space={GAP} alignBlock="center">
             <Cell w={JOIN_WIDTH}>
               {j === 0
                 ? <Select spacing="compact" isDisabled={ro} options={joinOptions} value={joinOptions.find((o) => o.value === m.joinOf(rule))} onChange={(o) => o && update((c) => m.setJoin(c, i, o.value))} />
                 : <Text size="small" weight="bold" color="color.text.subtle">{joinText(m.joinOf(rule))}</Text>}
             </Cell>
-            <Cell w={WIDTHS[0]}>
+            <Cell {...COLS.detail}>
               <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === cond.field) || null} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { field: o.value }))} />
             </Cell>
-            <Cell w={WIDTHS[1]}>
+            <Cell {...COLS.op}>
               <Select spacing="compact" isDisabled={ro} options={moreOpOptions} value={moreOpOptions.find((o) => o.value === cond.op)} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { op: o.value }))} />
             </Cell>
-            <Cell w={WIDTHS[2]}>
+            <Cell {...COLS.value}>
               {cond.op === 'changes'
                 ? <Textfield key="any" isCompact isDisabled value={t('page.rules.check.any')} />
                 : <Textfield key="v" isCompact isDisabled={ro} defaultValue={cond.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.at === j + 1)} onChange={(e) => update((c) => m.setCondition(c, i, j, { value: e.target.value }))} />}
             </Cell>
-            {ro ? null : <CloseButton label={t('page.rules.check.removeCondition')} onPress={() => update((c) => m.removeCondition(c, i, j))} />}
+            {/* Room under the teams, then the x under the rule's buttons, so each line's buttons end at the far right. */}
+            <Cell grow={COLS.needs.grow} />
+            {ro ? null : <Cell {...ACT}><CloseButton label={t('page.rules.check.removeCondition')} onPress={() => update((c) => m.removeCondition(c, i, j))} /></Cell>}
           </Inline>
         ))}
       </Stack>
@@ -232,25 +241,25 @@ export default function Rules({ goTo }) {
 
       <Fold title={t('page.rules.check.title')} hint={open.check ? t('page.rules.check.hint') : config.rules.length === 1 ? t('page.rules.check.countOne') : t('page.rules.check.countMany', { count: config.rules.length })} open={open.check} onToggle={() => toggle('check')} isFlush>
         <Stack>
-          <Table min="720px">
-              <HeaderRow cols={header()} isPlain />
+          <Table>
+              <HeaderRow cols={header(ro)} isPlain />
               {config.rules.map((rule, i) => {
                 const issue = problems[i];
                 const choices = m.needChoices(config, i);
                 return (
                   <Row key={`${rule.id}-${rev}`} tone={issue ? (issue.level === 'error' ? 'bad' : 'warn') : undefined} below={conditionLines(rule, i, issue)}>
-                    <Cell w={WIDTHS[0]}>
+                    <Cell {...COLS.detail}>
                       <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === rule.field) || null} onChange={(o) => o && update((c) => m.setRule(c, i, { field: o.value }))} />
                     </Cell>
-                    <Cell w={WIDTHS[1]}>
+                    <Cell {...COLS.op}>
                       <Select spacing="compact" isDisabled={ro} options={opOptions} value={opOptions.find((o) => o.value === rule.op)} onChange={(o) => o && update((c) => m.setRule(c, i, { op: o.value }))} />
                     </Cell>
-                    <Cell w={WIDTHS[2]}>
+                    <Cell {...COLS.value}>
                       {rule.op === 'changes' || rule.op === 'other'
                         ? <Textfield key={rule.op} isCompact isDisabled value={t(rule.op === 'other' ? 'page.rules.check.rest' : 'page.rules.check.any')} />
                         : <Textfield key="v" isCompact isDisabled={ro} defaultValue={rule.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.code !== 'duplicate' && !issue.at)} onChange={(e) => update((c) => m.setRule(c, i, { value: e.target.value }))} />}
                     </Cell>
-                    <Cell w={WIDTHS[3]}>
+                    <Cell {...COLS.needs}>
                       <Stack space="space.050">
                         <Inline space="space.100" rowSpace="space.050" shouldWrap>
                           {rule.needs.length ? rule.needs.map((id) => {
@@ -266,20 +275,20 @@ export default function Rules({ goTo }) {
                         {issue ? <Text size="small" color={issue.level === 'error' ? 'color.text.danger' : 'color.text.warning'}>{issueText(config, issue, opText, joinText)}</Text> : null}
                       </Stack>
                     </Cell>
-                    <Cell w={WIDTHS[4]}>
-                      {ro ? null : (
-                        <Stack space="space.050" alignInline="end">
+                    {ro ? null : (
+                      <Cell {...ACT}>
+                        <Inline space="space.075" alignBlock="center">
                           {choices.length ? (
                             <Menu
-                              label={t('page.rules.check.add')} onPick={(id) => update((c) => m.addNeed(c, i, id))}
+                              isCompact label={t('page.rules.check.add')} onPick={(id) => update((c) => m.addNeed(c, i, id))}
                               items={choices.map((id) => ({ id, name: find(config, id).name, team: find(config, id) }))}
                             />
                           ) : null}
-                          {m.canAddCondition(rule) ? <ActionButton kind="quiet" onPress={() => update((c) => m.addCondition(c, i))}>{t('page.rules.check.addCondition')}</ActionButton> : null}
-                          <ActionButton kind="no" onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
-                        </Stack>
-                      )}
-                    </Cell>
+                          {m.canAddCondition(rule) ? <ActionButton kind="quiet" isCompact onPress={() => update((c) => m.addCondition(c, i))}>{t('page.rules.check.addCondition')}</ActionButton> : null}
+                          <ActionButton kind="no" isCompact onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
+                        </Inline>
+                      </Cell>
+                    )}
                   </Row>
                 );
               })}

@@ -105,7 +105,7 @@
           "detail": "When this detail",
           "op": "Does this",
           "value": "Value",
-          "needs": "These must happen first"
+          "needs": "Must confirm first"
         },
         "any": "Any",
         "nobody": "Nobody yet",
@@ -299,7 +299,7 @@
         "status": "Status",
         "by": "Started by",
         "answered": "Answered by",
-        "note": "Note"
+        "note": "Notes"
       },
       "status": {
         "saved": "Saved right away",

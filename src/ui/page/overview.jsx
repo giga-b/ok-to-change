@@ -10,16 +10,17 @@ import { Card, Cell, HeaderRow, Page, Row, Table } from './parts.jsx';
 import { ASKER, BLOCKERS, answerTeams, fieldName, filterOverview, overviewCounts, showEmptyCard, teamOf, whenText } from './model.js';
 import { actAsLabel } from '../shared/people.js';
 
-const COLS = [
-  { w: '150px', label: 'ticket' },
-  { w: '170px', label: 'change' },
-  { w: '160px', label: 'waitingFor' },
-  { w: '130px', label: 'askedBy' },
-  { w: '120px', label: 'status' },
-  { label: '' },
-];
+// Shares of the full width, with floors that fit a page about 800px wide. The buttons end at the far right.
+const COLS = {
+  ticket: { grow: 3, min: '120px' },
+  change: { grow: 3, min: '120px' },
+  waitingFor: { grow: 3, min: '110px' },
+  askedBy: { grow: 2, min: '100px' },
+  status: { grow: 2, min: '78px' },
+  act: { grow: 2, min: '160px', isEnd: true },
+};
 // Words are read at render time, after the strings are added.
-const header = () => COLS.map((c) => ({ w: c.w, label: c.label ? t(`page.overview.col.${c.label}`) : '' }));
+const header = () => Object.entries(COLS).map(([k, c]) => ({ ...c, label: k === 'act' ? '' : t(`page.overview.col.${k}`) }));
 
 const BAR = xcss({ borderRadius: 'radius.small' });
 
@@ -154,7 +155,7 @@ export default function Overview({ goTo }) {
       </Inline>
       {shown.length ? (
         <Card>
-          <Table min="960px">
+          <Table>
             <HeaderRow cols={header()} />
             {shown.map((row, n) => {
               const mine = answerTeams(row);
@@ -162,18 +163,18 @@ export default function Overview({ goTo }) {
               return (
                 <Stack key={row.issue.id}>
                   <Row isLast={!open && n === shown.length - 1}>
-                    <Cell w={COLS[0].w}>
+                    <Cell {...COLS.ticket}>
                       <Stack>
                         <Link href={row.issue.url}>{row.issue.key}</Link>
                         <Text size="small" color="color.text.subtle">{row.issue.summary}</Text>
                       </Stack>
                     </Cell>
-                    <Cell w={COLS[1].w}>
+                    <Cell {...COLS.change}>
                       <Stack space="space.050">
                         {row.changes.map((c) => <ChangeCell key={c.field} from={c.from} to={c.to} field={name(c.field)} />)}
                       </Stack>
                     </Cell>
-                    <Cell w={COLS[2].w}>
+                    <Cell {...COLS.waitingFor}>
                       <Stack space="space.050">
                         {row.left.map((l) => (
                           <Inline key={l.id} space="space.100" alignBlock="center">
@@ -183,14 +184,14 @@ export default function Overview({ goTo }) {
                         ))}
                       </Stack>
                     </Cell>
-                    <Cell w={COLS[3].w}><PersonChip person={row.by} /></Cell>
-                    <Cell w={COLS[4].w}>
+                    <Cell {...COLS.askedBy}><PersonChip person={row.by} /></Cell>
+                    <Cell {...COLS.status}>
                       <Stack space="space.050">
                         <StatusTag kind={row.state === 'declined' ? 'bad' : 'wait'} text={row.state === 'declined' ? t('page.overview.declined') : t('page.overview.waiting')} />
                         <Text size="small" color="color.text.subtle">{whenText(row.at, t('page.when.today'))}</Text>
                       </Stack>
                     </Cell>
-                    <Cell>
+                    <Cell {...COLS.act}>
                       {mine.length ? (
                         <Stack space="space.100" alignInline="end">
                           {mine.map((id) => (
@@ -203,7 +204,7 @@ export default function Overview({ goTo }) {
                           ))}
                         </Stack>
                       ) : (
-                        <Inline alignInline="end"><LinkButton href={row.issue.url}>{t('page.overview.open')}</LinkButton></Inline>
+                        <LinkButton href={row.issue.url}>{t('page.overview.open')}</LinkButton>
                       )}
                     </Cell>
                   </Row>

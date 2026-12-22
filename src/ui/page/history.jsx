@@ -9,24 +9,18 @@ import { Card, Cell, HeaderRow, Page, Row, Table } from './parts.jsx';
 import { chainTag, checkLines } from './check.js';
 import { EMPTY_FILTERS, filterHistory, hasFilters, hasSteps, historyChoices, nobodyKey, statusKind, whenText } from './model.js';
 
-// Sized to fit a page about 800px wide. "Answered by" takes the room that is left; the note goes on its own line under the row.
-const COLS = [
-  { w: '110px', key: 'when' },
-  { w: '70px', key: 'ticket' },
-  { w: '160px', key: 'change' },
-  { w: '120px', key: 'status' },
-  { w: '120px', key: 'by' },
-  { key: 'answered' },
-];
-const header = () => COLS.map((c) => ({ w: c.w, label: t(`page.history.col.${c.key}`) }));
-/** The line under a row, indented past When and Ticket so it starts under the Change text. Empty cells keep the same widths as the columns. */
-const NoteLine = ({ children }) => (
-  <Inline space="space.150" alignBlock="start">
-    <Cell w={COLS[0].w} />
-    <Cell w={COLS[1].w} />
-    <Cell><Inline space="space.150" alignBlock="center" shouldWrap>{children}</Inline></Cell>
-  </Inline>
-);
+// Shares of the full width, with floors that fit a page about 800px wide. Notes sit at the far right:
+// the written note on top, any email warning under it, and Show steps with the record tag at the bottom.
+const COLS = {
+  when: { grow: 2, min: '80px' },
+  ticket: { grow: 2, min: '64px' },
+  change: { grow: 3, min: '120px' },
+  status: { grow: 2, min: '96px' },
+  by: { grow: 2, min: '96px' },
+  answered: { grow: 2, min: '96px' },
+  note: { grow: 4, min: '120px' },
+};
+const header = () => Object.entries(COLS).map(([k, c]) => ({ ...c, label: t(`page.history.col.${k}`) }));
 const NOTE = { good: ['color.background.success', 'status-success', 'color.icon.success'], bad: ['color.background.danger', 'error', 'color.icon.danger'], info: ['color.background.neutral.subtle', 'information', 'color.icon.information'] };
 /** One line of the check's answer: a colored note with an icon, or a quiet line. */
 function CheckLine({ tone, text }) {
@@ -95,28 +89,35 @@ export default function History({ goTo }) {
         ) : null}
       </Inline>
       <Card>
-        <Table min="760px">
+        <Table>
           <HeaderRow cols={header()} />
           {shown.length ? shown.map((row, n) => {
             const open = openId === row.id;
-            const steps = hasSteps(row) ? <ActionButton kind="plain" onPress={() => setOpenId(open ? null : row.id)}>{t(open ? 'page.history.hideSteps' : 'page.history.showSteps', { count: row.steps.length })}</ActionButton> : null;
-            const note = row.note ? <Text size="small" color="color.text.subtle">{row.note}</Text> : null;
+            const steps = hasSteps(row) ? <ActionButton kind="plain" isCompact onPress={() => setOpenId(open ? null : row.id)}>{t(open ? 'page.history.hideSteps' : 'page.history.showSteps', { count: row.steps.length })}</ActionButton> : null;
             const link = chainTag(row);
             const tag = link ? <Text size="small" color="color.text.subtlest">{t('page.history.check.tag', link)}</Text> : null;
+            const unmailed = (row.steps ?? []).filter((s) => s.code === 'mailFailed' && s.note);
             return (
               <Stack key={row.id}>
-                <Row isLast={!open && n === shown.length - 1} below={steps || note || tag ? <NoteLine>{steps}{note}{tag}</NoteLine> : null}>
-                  <Cell w={COLS[0].w}><Text>{whenText(row.at, t('page.when.today'))}</Text></Cell>
-                  <Cell w={COLS[1].w}><Link href={row.issue.url}>{row.issue.key}</Link></Cell>
-                  <Cell w={COLS[2].w}>
+                <Row isLast={!open && n === shown.length - 1}>
+                  <Cell {...COLS.when}><Text>{whenText(row.at, t('page.when.today'))}</Text></Cell>
+                  <Cell {...COLS.ticket}><Link href={row.issue.url}>{row.issue.key}</Link></Cell>
+                  <Cell {...COLS.change}>
                     <ChangeCell from={row.change.from} to={row.change.to} field={row.change.field} />
                   </Cell>
-                  <Cell w={COLS[3].w}><StatusTag kind={statusKind(row.status)} text={t(`page.history.status.${row.status}`)} /></Cell>
-                  <Cell w={COLS[4].w}><PersonChip person={row.by} /></Cell>
-                  <Cell>
+                  <Cell {...COLS.status}><StatusTag kind={statusKind(row.status)} text={t(`page.history.status.${row.status}`)} /></Cell>
+                  <Cell {...COLS.by}><PersonChip person={row.by} /></Cell>
+                  <Cell {...COLS.answered}>
                     {row.answered.length
                       ? <Stack space="space.050">{row.answered.map((p, i) => <PersonChip key={`${p.accountId || p.name}-${i}`} person={p} />)}</Stack>
                       : <Text size="small" color="color.text.subtle">{t(`page.history.nobody.${nobodyKey(row.status)}`)}</Text>}
+                  </Cell>
+                  <Cell {...COLS.note}>
+                    <Stack space="space.075">
+                      {row.note ? <Text size="small" color="color.text.subtle">{row.note}</Text> : null}
+                      {unmailed.map((s, i) => <WarningNote key={i}>{s.note}</WarningNote>)}
+                      {steps || tag ? <Inline space="space.100" alignBlock="center" shouldWrap>{steps}{tag}</Inline> : null}
+                    </Stack>
                   </Cell>
                 </Row>
                 {open ? (
