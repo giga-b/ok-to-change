@@ -1,14 +1,14 @@
-// Get started: the page Jira links from Manage apps after install. What the app does, then the steps to try it.
-// It has no project on screen, so it lists the projects the person can see and opens the chosen one's page.
+// Get started: the page Jira links from Manage apps after install. What the app does, then two ways to start:
+// step by step, or with Rovo. It has no project on screen, so it lists the projects the person can see.
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Box, Heading, Inline, Select, Stack } from '@forge/react';
+import ForgeReconciler, { Box, CodeBlock, Heading, Inline, Select, Stack, xcss } from '@forge/react';
 import { rovo, router } from '@forge/bridge';
 import { Text } from './shared/Text.jsx';
 import { ActionButton, ErrorNote } from './shared/ui.jsx';
 import { addStrings, t } from './shared/text.js';
 import { call } from './shared/call.js';
-import { Steps } from './shared/Steps.jsx';
-import { pickable, startStep } from './shared/steps.js';
+import { Progress, Steps } from './shared/Steps.jsx';
+import { firstPick, nextStep, pickable } from './shared/steps.js';
 import { Card, Page } from './page/parts.jsx';
 import startStrings from '../../locales/parts/en/start.json';
 
@@ -16,7 +16,11 @@ addStrings(startStrings);
 
 const PAGE_MODULE = 'okay-page'; // the project page, as in the manifest
 const AGENT = { type: 'forge', agentKey: 'okay-agent', agentName: 'Ok to Change' }; // the Rovo agent, as in the manifest
+// The prompts for "Set it up with AI", the most useful first.
+export const PROMPTS = ['setup', 'rule', 'team', 'waiting', 'change'];
 const open = (projectKey) => router.navigate({ target: 'module', moduleKey: PAGE_MODULE, projectKey });
+const askRovo = (prompt) => rovo.open({ ...AGENT, prompt });
+const CHOICE = xcss({ borderRadius: 'radius.large', borderWidth: 'border.width', borderStyle: 'solid', borderColor: 'color.border', flexGrow: 1, minWidth: '260px' });
 
 /** One project that already uses the app: its name, what it has, and Open. */
 function SetUpRow({ project }) {
@@ -36,11 +40,55 @@ function SetUpRow({ project }) {
   );
 }
 
+/** One of the two ways to start. The chosen one is highlighted; the other stays, to switch back. */
+function Choice({ path, chosen, onChoose }) {
+  const isOn = chosen === path;
+  return (
+    <Box xcss={CHOICE} padding="space.200" backgroundColor={isOn ? 'color.background.selected' : 'elevation.surface'}>
+      <Stack space="space.100">
+        <Heading as="h3" size="small">{t(`start.paths.${path}.title`)}</Heading>
+        <Text size="small" color="color.text.subtle">{t(`start.paths.${path}.text`)}</Text>
+        <Box><ActionButton kind={isOn ? 'primary' : 'plain'} isSelected={isOn} onPress={() => onChoose(path)}>{t(`start.paths.${path}.title`)}</ActionButton></Box>
+      </Stack>
+    </Box>
+  );
+}
+
+/** "Set it up with AI": what Rovo can do, then the prompts to paste, each with Ask Rovo when Rovo is on. */
+function WithAi({ project, hasRovo }) {
+  return (
+    <Card>
+      <Box padding="space.200">
+        <Stack space="space.200">
+          <Stack space="space.100">
+            <Text>{t('start.ai.intro')}</Text>
+            <Text size="small" color="color.text.subtle">{t('start.ai.how')}</Text>
+            {hasRovo ? null : <Text size="small" color="color.text.warning">{t('start.ai.noRovo')}</Text>}
+          </Stack>
+          {PROMPTS.map((key, i) => {
+            const prompt = t(`start.ai.prompts.${key}.text`, { project: project || 'EVT' });
+            return (
+              <Stack key={key} space="space.075">
+                <Text weight="medium">{`${i + 1}. ${t(`start.ai.prompts.${key}.label`)}`}</Text>
+                <CodeBlock text={prompt} language="text" shouldWrapLongLines />
+                {hasRovo ? <Box><ActionButton kind={i === 0 ? 'primary' : 'plain'} onPress={() => askRovo(prompt)}>{t('start.askRovo')}</ActionButton></Box> : null}
+              </Stack>
+            );
+          })}
+          <Text size="small" color="color.text.subtle">{t('start.ai.yours')}</Text>
+        </Stack>
+      </Box>
+    </Card>
+  );
+}
+
 function App() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [picked, setPicked] = useState(null);
   const [hasRovo, setHasRovo] = useState(false);
+  const [path, setPath] = useState(null);
+  const [done, setDone] = useState(null);
 
   useEffect(() => {
     call('getStarted').then((res) => (res.error ? setError(res.error) : setData(res.data)));
@@ -48,18 +96,21 @@ function App() {
   }, []);
 
   const options = data ? pickable(data) : [];
-  const chosen = picked ?? options[0] ?? null;
+  const chosen = picked ?? firstPick(data ?? {}, options);
+  const key = chosen?.value ?? null;
 
+  // The steps for the chosen project, read again when another one is picked. Nothing ticked if it cannot be read.
+  useEffect(() => {
+    if (!key) return;
+    setDone(null);
+    call('getProgress', { projectKey: key }).then((res) => setDone(res.data?.steps ?? {}));
+  }, [key]);
+
+  const openButton = <Box><ActionButton kind="primary" isDisabled={!key} onPress={() => key && open(key)}>{t('start.open')}</ActionButton></Box>;
+  const now = nextStep(done ?? {});
   const actions = {
-    open: options.length ? (
-      <Inline space="space.100" alignBlock="center" shouldWrap>
-        <Box><Select appearance="default" spacing="compact" options={options} value={chosen} onChange={(o) => o && setPicked(o)} /></Box>
-        <ActionButton kind="primary" isDisabled={!chosen} onPress={() => chosen && open(chosen.value)}>{t('start.open')}</ActionButton>
-      </Inline>
-    ) : data ? <Text size="small" color="color.text.warning">{t('start.noProjects')}</Text> : null,
-    rovo: hasRovo ? (
-      <Box><ActionButton kind="quiet" onPress={() => rovo.open({ ...AGENT, prompt: t('shared.steps.rovo.prompt') })}>{t('start.askRovo')}</ActionButton></Box>
-    ) : null,
+    ...(now && now !== 'rovo' ? { [now]: openButton } : {}),
+    rovo: hasRovo ? <Box><ActionButton kind="quiet" onPress={() => askRovo(t('shared.steps.rovo.prompt'))}>{t('start.askRovo')}</ActionButton></Box> : null,
   };
 
   return (
@@ -70,18 +121,46 @@ function App() {
           <Text>{t('start.what.watch')}</Text>
           <Text>{t('start.what.hold')}</Text>
           <Text>{t('start.what.see')}</Text>
+          <Text color="color.text.subtle">{t('start.vsAutomation')}</Text>
         </Stack>
 
         <Card>
           <Box padding="space.200">
             <Stack space="space.150">
-              <Heading as="h3" size="small">{t('shared.steps.title')}</Heading>
               {error ? <ErrorNote code={error.code} params={error.params} /> : null}
               {!data && !error ? <Text>{t('shared.loading')}</Text> : null}
-              {data ? <Steps current={startStep(data)} actions={actions} /> : null}
+              {data && !options.length ? <Text color="color.text.warning">{t('start.noProjects')}</Text> : null}
+              {options.length ? (
+                <Inline space="space.100" alignBlock="center" shouldWrap>
+                  <Text weight="medium">{t('start.pick')}</Text>
+                  <Box><Select appearance="default" spacing="compact" options={options} value={chosen} onChange={(o) => o && setPicked(o)} /></Box>
+                  <ActionButton kind="plain" isDisabled={!key} onPress={() => key && open(key)}>{t('start.open')}</ActionButton>
+                </Inline>
+              ) : null}
+              {key ? <Progress done={done} /> : null}
             </Stack>
           </Box>
         </Card>
+
+        <Stack space="space.150">
+          <Heading as="h3" size="small">{t('start.paths.title')}</Heading>
+          <Inline space="space.200" alignBlock="stretch" shouldWrap>
+            <Choice path="ai" chosen={path} onChoose={setPath} />
+            <Choice path="walk" chosen={path} onChoose={setPath} />
+          </Inline>
+        </Stack>
+
+        {path === 'ai' ? <WithAi project={key} hasRovo={hasRovo} /> : null}
+        {path === 'walk' ? (
+          <Card>
+            <Box padding="space.200">
+              <Stack space="space.150">
+                <Heading as="h3" size="small">{t('shared.steps.title')}</Heading>
+                <Steps done={done} actions={actions} progress={false} />
+              </Stack>
+            </Box>
+          </Card>
+        ) : null}
 
         {data?.setUp?.length ? (
           <Card>

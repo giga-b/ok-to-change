@@ -53,11 +53,11 @@
     "empty": "empty",
     "glance": " ",
     "steps": {
-      "title": "Get started in 4 steps",
+      "title": "Get started",
       "optional": "(optional)",
       "open": {
-        "title": "Pick a project and open Ok to Change",
-        "text": "Look for Ok to Change in the project's sidebar or tabs."
+        "title": "Set up a project",
+        "text": "Open Ok to Change in the project's sidebar or tabs. Pick a template, or save a first rule. Rovo can do it for you too."
       },
       "template": {
         "title": "Start from a template",
@@ -69,13 +69,15 @@
       },
       "try": {
         "title": "Try it",
-        "text": "On a sample ticket, change a watched detail. Then confirm it with \"Act as\", as each team would."
+        "text": "Change a watched detail on a ticket and see it saved or confirmed. On a sample ticket, confirm with \"Act as\", as each team would."
       },
       "rovo": {
         "title": "Ask Rovo",
-        "text": "Ask Rovo \"What is waiting for me?\" to see the same list in chat.",
+        "text": "Ask Rovo \"What is waiting for me?\", or ask it to set things up. It counts once you have used Ok to Change in Rovo.",
         "prompt": "What is waiting for me?"
-      }
+      },
+      "progress": "{done} of {total} done",
+      "allDone": "All done. Ok to Change is ready to use."
     }
   }
 }

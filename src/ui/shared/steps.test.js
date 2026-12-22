@@ -1,23 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STEPS, pickable, startStep, stepStates } from './steps.js';
+import { STEPS, doneCount, firstPick, nextStep, pickable, stepStates } from './steps.js';
 
 const words = JSON.parse(readFileSync(new URL('../../../locales/parts/en/shared.json', import.meta.url), 'utf8')).shared.steps;
 
-test('steps: done before the current one, now for it, next after it, and Rovo is optional', () => {
-  assert.deepEqual(stepStates('template').map((s) => [s.n, s.key, s.state]), [
-    [1, 'open', 'done'], [2, 'template', 'now'], [3, 'groups', 'next'], [4, 'try', 'next'], [5, 'rovo', 'next'],
-  ]);
-  assert.deepEqual(stepStates('nope').map((s) => s.state)[0], 'now', 'an unknown step starts at the first');
-  assert.deepEqual(stepStates('open').filter((s) => s.optional).map((s) => s.key), ['rovo']);
+test('steps: ticked from what is saved; the next one is the first not done, and Rovo only when the rest are', () => {
+  const states = (done) => stepStates(done).map((s) => s.state).join(' ');
+  assert.equal(states({}), 'now next next next next');
+  assert.equal(states({ open: true, template: true }), 'done done now next next');
+  assert.equal(states({ open: true, groups: true, rovo: true }), 'done now done next done', 'a later step can be done first');
+  assert.equal(states({ open: true, template: true, groups: true, try: true }), 'done done done done now');
+  assert.equal(nextStep({ open: true, template: true, groups: true, try: true, rovo: true }), null);
+  assert.deepEqual([doneCount({}), doneCount({ open: true, rovo: true }), doneCount(undefined)], [0, 2, 0]);
+  assert.deepEqual(stepStates({}).filter((s) => s.optional).map((s) => s.key), ['rovo']);
+  assert.deepEqual(stepStates({}).map((s) => s.n), [1, 2, 3, 4, 5]);
 });
 
-test('where a site stands: nothing set up, a team with no group, or ready to try', () => {
-  assert.equal(startStep({ setUp: [] }), 'open');
-  assert.equal(startStep(undefined), 'open');
-  assert.equal(startStep({ setUp: [{ noGroup: 0 }, { noGroup: 2 }] }), 'groups');
-  assert.equal(startStep({ setUp: [{ noGroup: 0 }] }), 'try');
+test('Get started shows a set-up project first, so its progress means something', () => {
+  const options = [{ label: 'Events (EVT)', value: 'EVT' }, { label: 'IT help (ITS)', value: 'ITS' }];
+  assert.equal(firstPick({ setUp: [{ key: 'ITS' }] }, options).value, 'ITS');
+  assert.equal(firstPick({ setUp: [] }, options).value, 'EVT');
+  assert.equal(firstPick({}, []), null);
 });
 
 test('the project picker lists every project once, by name, with its key', () => {
@@ -31,8 +35,18 @@ test('every step has words, with the tagline steps the owner asked for, and no e
   assert.match(words.template.text, /Event booking, Software release or IT service desk/);
   assert.match(words.try.text, /"Act as"/);
   assert.equal(words.rovo.prompt, 'What is waiting for me?');
+  assert.equal(words.progress, '{done} of {total} done');
   const start = readFileSync(new URL('../../../locales/parts/en/start.json', import.meta.url), 'utf8');
   assert.match(start, /Set the rules\. Hold the change\. Ask the right team\./);
+  const ai = JSON.parse(start).start;
+  assert.match(ai.vsAutomation, /holds the change until the right teams confirm\. Jira Automation runs after a change; Ok to Change runs before it/);
+  // The owner's prompts, most useful first. The first one names the project picked on the page.
+  assert.deepEqual(['setup', 'rule', 'team', 'waiting', 'change'].map((k) => ai.ai.prompts[k].text), [
+    'Set up Ok to Change for project {project}', 'Tell Catering when Guests go over 30', 'Add a team called Security, shield icon, red, using the jira-admins group',
+    'What is waiting for me?', 'Change Guests on EVT-12 to 36 because two more tables',
+  ]);
+  assert.match(ai.ai.how, /Open Rovo \(top right, Ask Rovo\), pick Ok to Change, and paste one of these/);
+  assert.match(ai.ai.intro, /create the whole setup/);
   for (const text of [JSON.stringify(words), start]) assert.doesNotMatch(text, /—/);
 });
 
@@ -46,4 +60,15 @@ test('the manifest has one Get started page, on the resolver, with no sidebar en
   assert.match(manifest, /jira:projectPage:\n    - key: okay-page\n/);
   assert.match(ui, /agentKey: 'okay-agent'/);
   assert.match(manifest, /rovo:agent:\n    - key: okay-agent\n/);
+});
+
+test('Get started: two ways to start, both always on screen; the AI way opens Rovo with each prompt', () => {
+  const ui = readFileSync(new URL('../start.jsx', import.meta.url), 'utf8');
+  assert.match(ui, /<Choice path="ai" chosen=\{path\} onChoose=\{setPath\} \/>\n\s+<Choice path="walk" chosen=\{path\} onChoose=\{setPath\} \/>/);
+  assert.match(ui, /export const PROMPTS = \['setup', 'rule', 'team', 'waiting', 'change'\]/);
+  assert.match(ui, /rovo\.open\(\{ \.\.\.AGENT, prompt \}\)/);
+  assert.match(ui, /call\('getProgress', \{ projectKey: key \}\)/);
+  const empty = readFileSync(new URL('../page/empty.jsx', import.meta.url), 'utf8');
+  assert.match(empty, /run\('getProgress'\)/);
+  assert.match(empty, /<Steps done=\{done\}/);
 });

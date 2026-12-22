@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Box, Heading, Inline, Select, Stack } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote } from '../shared/ui.jsx';
@@ -27,14 +27,20 @@ function useTemplate() {
 }
 
 /**
- * A first visit: the getting-started steps, with step 1 (open this page) done and step 2 highlighted.
- * Step 2 holds the template picker: add sample tickets, or go and set up rules.
+ * A first visit: the getting-started steps, ticked off from what is really saved (getProgress).
+ * The template step holds the picker: add sample tickets, or go and set up rules.
  */
 export default function Empty({ onAdded, onOwn }) {
   const [template, setTemplate, options] = useTemplate();
   const { changed } = useSetup();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [done, setDone] = useState(null);
+
+  useEffect(() => {
+    // If it cannot be read, the steps still show, with nothing ticked.
+    run('getProgress').then((res) => setDone(res.data?.steps ?? {}));
+  }, []);
 
   async function add() {
     setBusy(true);
@@ -74,7 +80,7 @@ export default function Empty({ onAdded, onOwn }) {
       <Stack space="space.150">
         <Heading as="h3" size="medium">{t('page.empty.title')}</Heading>
         <Text color="color.text.subtle">{t('page.empty.text')}</Text>
-        <Steps current="template" actions={{ template: pick }} />
+        <Steps done={done} actions={{ template: pick }} />
       </Stack>
     </Box>
   );

@@ -16,6 +16,48 @@
       "noGroupOne": "1 team has no Jira group yet, so it gets no email.",
       "noGroupMany": "{count} teams have no Jira group yet, so they get no email."
     },
-    "whoSees": "Only Jira admins see this page. Everyone else finds Ok to Change in the project sidebar and on each ticket."
+    "whoSees": "Only Jira admins see this page. Everyone else finds Ok to Change in the project sidebar and on each ticket.",
+    "vsAutomation": "Ok to Change holds the change until the right teams confirm. Jira Automation runs after a change; Ok to Change runs before it.",
+    "pick": "Project",
+    "paths": {
+      "title": "How do you want to start?",
+      "walk": {
+        "title": "Walk me through it",
+        "text": "Five short steps, one at a time, each ticked off when it is done."
+      },
+      "ai": {
+        "title": "Set it up with AI",
+        "text": "Tell Rovo what you need. It creates the setup for you and shows all of it before it saves."
+      },
+      "back": "Pick the other way"
+    },
+    "ai": {
+      "intro": "Rovo can create the whole setup for you: the details to watch, the teams, the rules and sample tickets. It shows you everything first, and saves only when you say yes.",
+      "how": "Open Rovo (top right, Ask Rovo), pick Ok to Change, and paste one of these. The first one is the most useful.",
+      "yours": "Change the names and the ticket key to your own.",
+      "noRovo": "Rovo is not turned on for this site, so there is no Ask Rovo button here. You can paste these once it is on.",
+      "prompts": {
+        "setup": {
+          "label": "Set up a whole project",
+          "text": "Set up Ok to Change for project {project}"
+        },
+        "rule": {
+          "label": "Add a rule",
+          "text": "Tell Catering when Guests go over 30"
+        },
+        "team": {
+          "label": "Add a team with its Jira group",
+          "text": "Add a team called Security, shield icon, red, using the jira-admins group"
+        },
+        "waiting": {
+          "label": "See what waits for you",
+          "text": "What is waiting for me?"
+        },
+        "change": {
+          "label": "Ask for a change",
+          "text": "Change Guests on EVT-12 to 36 because two more tables"
+        }
+      }
+    }
   }
 }

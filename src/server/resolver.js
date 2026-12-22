@@ -7,6 +7,7 @@ import { createConfluence } from './confluence.js';
 import { createDone } from './done.js';
 import { AppError, createJira, fail } from './jira.js';
 import { findLinks, forgeApi } from './links.js';
+import { accountOf } from './rovo.js';
 import { answerSetup, createRovoSetup } from './rovo-setup.js';
 import { createRovoTicket } from './rovo-ticket.js';
 import { createSample } from './sample.js';
@@ -133,6 +134,8 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     macroStatus: ({ payload, context }) => confluence.forTarget({ accountId: context.accountId, target: payload.target }),
     // The Get started page, which has no project on screen: projects to pick, and the ones already set up.
     getStarted: ({ context }) => start.getStarted(context.accountId),
+    // The getting-started steps, done or not, for the project on screen or the one picked on Get started.
+    getProgress: async (req) => start.progress(await projectOrKey(req), req.context.accountId),
     getTips: async ({ context }) => ({ hidden: context.accountId ? await store.getTips(context.accountId) : [] }),
     setTips: async ({ payload, context }) => {
       if (!context.accountId) fail('no-permission');
@@ -149,6 +152,14 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     statusTag: createTag({ store, changes, text }),
     checkDone: done,
     // For Rovo. These only read: they never finish a change.
+    /** Someone used Ok to Change in Rovo: the optional fifth Get started step. One read, and one write the first time. */
+    noteRovo: async (accountId) => {
+      try {
+        if (accountId) await store.noteRovoUsed(accountId);
+      } catch (error) {
+        console.error(`Noting Rovo use failed: ${error.message}`);
+      }
+    },
     getTicketView: async ({ accountId, issueKey }) => {
       const ctx = await changes.open({ accountId, issueId: isIssue(issueKey) ? issueKey : null, real: true });
       const [view, isBlocked] = await Promise.all([changes.getTicket(ctx, { act: false }), changes.isBlocked(ctx.issue.id)]);
@@ -198,7 +209,7 @@ async function live() {
 export const CALLS = [
   'getTicket', 'catchUp', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
   'getOverview', 'getRules', 'saveRules', 'addField', 'findGroups', 'listFields', 'getHistory', 'addSamples', 'removeSamples', 'getTips', 'setTips',
-  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo', 'getStarted',
+  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo', 'getStarted', 'getProgress',
 ];
 
 /** defineCalls(new Resolver()).getDefinitions() is the resolver handler. */
@@ -209,8 +220,14 @@ export function defineCalls(resolver) {
 export const statusTag = async (payload) => (await live()).statusTag(payload);
 export const ticketChanged = async (event) => (await live()).ticketChanged(event);
 export const checkDone = async (args) => (await live()).checkDone(args);
-export const getTicketView = async (question) => (await live()).getTicketView(question);
-export const getOverview = async (question) => (await live()).getOverview(question);
+/** Rovo calls only. Each one also marks that this person has used Rovo, for the Get started steps. */
+const forRovo = async (accountId, work) => {
+  const server = await live();
+  const [result] = await Promise.all([work(server), server.noteRovo(accountId)]);
+  return result;
+};
+export const getTicketView = (question) => forRovo(question.accountId, (s) => s.getTicketView(question));
+export const getOverview = (question) => forRovo(question.accountId, (s) => s.getOverview(question));
 export const noteWhatIf = async (note) => (await live()).noteWhatIf(note);
-export const runSetup = async (name, payload, context) => answerSetup((await live()).rovoSetup, name, payload, context);
-export const runTicket = async (name, payload, context) => answerSetup((await live()).rovoTicket, name, payload, context, 'ticket.error.failed');
+export const runSetup = (name, payload, context) => forRovo(accountOf(context ?? {}), (s) => answerSetup(s.rovoSetup, name, payload, context));
+export const runTicket = (name, payload, context) => forRovo(accountOf(context ?? {}), (s) => answerSetup(s.rovoTicket, name, payload, context, 'ticket.error.failed'));

@@ -76,7 +76,7 @@
     },
     "empty": {
       "title": "Welcome to Ok to Change",
-      "text": "Set the rules. Hold the change. Ask the right team. Four short steps get you started.",
+      "text": "Set the rules. Hold the change. Ask the right team. These steps get you started, and each one ticks itself off when it is done.",
       "pick": "Pick a sample set",
       "event": "Event booking",
       "release": "Software release",
@@ -949,11 +949,11 @@
     "empty": "empty",
     "glance": " ",
     "steps": {
-      "title": "Get started in 4 steps",
+      "title": "Get started",
       "optional": "(optional)",
       "open": {
-        "title": "Pick a project and open Ok to Change",
-        "text": "Look for Ok to Change in the project's sidebar or tabs."
+        "title": "Set up a project",
+        "text": "Open Ok to Change in the project's sidebar or tabs. Pick a template, or save a first rule. Rovo can do it for you too."
       },
       "template": {
         "title": "Start from a template",
@@ -965,13 +965,15 @@
       },
       "try": {
         "title": "Try it",
-        "text": "On a sample ticket, change a watched detail. Then confirm it with \"Act as\", as each team would."
+        "text": "Change a watched detail on a ticket and see it saved or confirmed. On a sample ticket, confirm with \"Act as\", as each team would."
       },
       "rovo": {
         "title": "Ask Rovo",
-        "text": "Ask Rovo \"What is waiting for me?\" to see the same list in chat.",
+        "text": "Ask Rovo \"What is waiting for me?\", or ask it to set things up. It counts once you have used Ok to Change in Rovo.",
         "prompt": "What is waiting for me?"
-      }
+      },
+      "progress": "{done} of {total} done",
+      "allDone": "All done. Ok to Change is ready to use."
     }
   },
   "start": {
@@ -991,7 +993,49 @@
       "noGroupOne": "1 team has no Jira group yet, so it gets no email.",
       "noGroupMany": "{count} teams have no Jira group yet, so they get no email."
     },
-    "whoSees": "Only Jira admins see this page. Everyone else finds Ok to Change in the project sidebar and on each ticket."
+    "whoSees": "Only Jira admins see this page. Everyone else finds Ok to Change in the project sidebar and on each ticket.",
+    "vsAutomation": "Ok to Change holds the change until the right teams confirm. Jira Automation runs after a change; Ok to Change runs before it.",
+    "pick": "Project",
+    "paths": {
+      "title": "How do you want to start?",
+      "walk": {
+        "title": "Walk me through it",
+        "text": "Five short steps, one at a time, each ticked off when it is done."
+      },
+      "ai": {
+        "title": "Set it up with AI",
+        "text": "Tell Rovo what you need. It creates the setup for you and shows all of it before it saves."
+      },
+      "back": "Pick the other way"
+    },
+    "ai": {
+      "intro": "Rovo can create the whole setup for you: the details to watch, the teams, the rules and sample tickets. It shows you everything first, and saves only when you say yes.",
+      "how": "Open Rovo (top right, Ask Rovo), pick Ok to Change, and paste one of these. The first one is the most useful.",
+      "yours": "Change the names and the ticket key to your own.",
+      "noRovo": "Rovo is not turned on for this site, so there is no Ask Rovo button here. You can paste these once it is on.",
+      "prompts": {
+        "setup": {
+          "label": "Set up a whole project",
+          "text": "Set up Ok to Change for project {project}"
+        },
+        "rule": {
+          "label": "Add a rule",
+          "text": "Tell Catering when Guests go over 30"
+        },
+        "team": {
+          "label": "Add a team with its Jira group",
+          "text": "Add a team called Security, shield icon, red, using the jira-admins group"
+        },
+        "waiting": {
+          "label": "See what waits for you",
+          "text": "What is waiting for me?"
+        },
+        "change": {
+          "label": "Ask for a change",
+          "text": "Change Guests on EVT-12 to 36 because two more tables"
+        }
+      }
+    }
   },
   "ticket": {
     "loadingTitle": "Loading this ticket",

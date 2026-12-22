@@ -1,23 +1,28 @@
 // The getting-started steps, shared by the Get started page and the project page's first view.
+// Whether each one is done comes from the server (getProgress), from what is really saved.
 export const STEPS = ['open', 'template', 'groups', 'try', 'rovo'];
 export const OPTIONAL = ['rovo'];
 
-/** Each step with its number and state: done before the current one, now for it, next after it. */
-export function stepStates(current) {
-  const at = Math.max(0, STEPS.indexOf(current));
-  return STEPS.map((key, i) => ({ key, n: i + 1, state: i < at ? 'done' : i === at ? 'now' : 'next', optional: OPTIONAL.includes(key) }));
+/** The step to do next: the first one not done, an optional one only when every other is done. Null when all are done. */
+export function nextStep(done = {}) {
+  return STEPS.find((k) => !done[k] && !OPTIONAL.includes(k)) ?? STEPS.find((k) => !done[k]) ?? null;
 }
 
-/**
- * Where a site stands, from the Get started data. Nothing set up: open a project.
- * Some team has no Jira group: link the groups. Otherwise: try it.
- */
-export function startStep({ setUp = [] } = {}) {
-  if (!setUp.length) return 'open';
-  return setUp.some((p) => p.noGroup > 0) ? 'groups' : 'try';
+/** Each step with its number and state: done, now (the next to do) or next. */
+export function stepStates(done = {}) {
+  const now = nextStep(done);
+  return STEPS.map((key, i) => ({ key, n: i + 1, state: done[key] ? 'done' : key === now ? 'now' : 'next', optional: OPTIONAL.includes(key) }));
 }
+
+/** How many are done, out of all of them. */
+export const doneCount = (done = {}) => STEPS.filter((k) => done[k]).length;
 
 /** Every project to pick from, set up or not, by name. */
 export function pickable({ setUp = [], others = [] } = {}) {
   return [...setUp, ...others].map((p) => ({ label: `${p.name} (${p.key})`, value: p.key })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** The project to show first: one that is set up, so its progress means something, or else the first one. */
+export function firstPick({ setUp = [] } = {}, options = []) {
+  return options.find((o) => o.value === setUp[0]?.key) ?? options[0] ?? null;
 }

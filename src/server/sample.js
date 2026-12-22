@@ -54,7 +54,8 @@ export function createSample({ store, jira, text, changes, setup, syncScreen, ne
     }
     if (status !== 'declined') steps.push({ at: iso(at), code: status, person: by, note: '' });
     return {
-      id: newId(), started: at, at: iso(at), issueId: ticket.id, status, by, answered: person ? [person] : [], note, steps,
+      // seeded: made up with the samples, so the Get started steps do not count it as a change someone tried.
+      id: newId(), started: at, at: iso(at), issueId: ticket.id, status, by, answered: person ? [person] : [], note, steps, seeded: true,
       changes: [{ field: config.fields.find((f) => f.id === fieldIds[past.field]).name, from: value(past.from), to: value(past.to) }],
     };
   }
