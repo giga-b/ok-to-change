@@ -18,8 +18,8 @@ export const given = (v) => clean(v) !== '';
 
 // Plain words a person may use for each condition. Anything else is refused.
 const CONDITIONS = {
-  above: ['above', 'over', 'goes over', 'goes above', 'is above', 'is over', 'more than', 'greater than', 'higher than', 'bigger than', 'exceeds', '>'],
-  below: ['below', 'under', 'goes under', 'goes below', 'is below', 'is under', 'less than', 'fewer than', 'lower than', 'smaller than', '<'],
+  above: ['above', 'over', 'goes over', 'goes above', 'go over', 'go above', 'is above', 'is over', 'more than', 'greater than', 'higher than', 'bigger than', 'exceeds', '>'],
+  below: ['below', 'under', 'goes under', 'goes below', 'go under', 'go below', 'is below', 'is under', 'less than', 'fewer than', 'lower than', 'smaller than', '<'],
   is: ['is', 'equals', 'is equal to', 'becomes', 'set to', '='],
   isnot: ['is not', 'isnot', 'not', 'is anything but', 'anything but', 'is other than', 'is not equal to', 'not equal to', 'does not equal', 'is no longer', '!='],
   empty: ['is empty', 'empty', 'is blank', 'blank', 'is cleared', 'cleared', 'becomes empty', 'has no value'],
@@ -31,7 +31,7 @@ const ASKER_WORDS = ['asker', 'the person asking', 'person asking', 'the asker',
 const NOBODY_WORDS = ['nobody', 'no one', 'none', 'noone'];
 
 // Refusals that need one more answer from the person, so the reply asks instead of saying "not changed".
-const QUESTIONS = ['missing', 'unknown', 'ambiguous', 'badChoice', 'choice', 'needTeams', 'badProject', 'badTicket', 'noField', 'noChoices', 'whichTeam', 'whichMove', 'needReason', 'unknownGroup', 'emptyName', 'unknownCondition', 'unclearCondition', 'noMore'];
+const QUESTIONS = ['alreadySetUp', 'samplesNeedTemplate', 'setUpNothing', 'ruleWords', 'missing', 'unknown', 'ambiguous', 'badChoice', 'choice', 'needTeams', 'badProject', 'badTicket', 'noField', 'noChoices', 'whichTeam', 'whichMove', 'needReason', 'unknownGroup', 'emptyName', 'unknownCondition', 'unclearCondition', 'noMore'];
 
 /**
  * A refusal with plain words. Nothing has been saved when one is thrown. A key with a dot is a full path, such as
@@ -79,6 +79,19 @@ export function yesNo(wanted, what) {
   return refuse('badChoice', { what: say(`setup.what.${what}`), name: clean(wanted), choices: list(['yes', 'no']) });
 }
 
+// A template by the words people use. The ids are the ones setup.js TEMPLATES has.
+const TEMPLATE_WORDS = {
+  event: ['event', 'events', 'event booking', 'event bookings', 'booking', 'bookings'],
+  release: ['release', 'releases', 'software release', 'software', 'web shop', 'webshop', 'shop'],
+  itsm: ['itsm', 'it service desk', 'service desk', 'it', 'it support', 'help desk', 'helpdesk'],
+  none: ['', 'none', 'no', 'no template', 'nothing', 'blank', 'custom', 'my own', 'own'],
+};
+export function templateOf(wanted) {
+  const w = norm(wanted).replace(/\s+template$/, '');
+  const found = Object.keys(TEMPLATE_WORDS).find((k) => TEMPLATE_WORDS[k].includes(w));
+  return found ?? refuse('badChoice', { what: say('setup.what.template'), name: clean(wanted), choices: list(Object.keys(TEMPLATE_WORDS).map((k) => say(`setup.template.${k}`))) });
+}
+
 /** A word from a fixed list, such as an icon or a color. */
 function fixed(wanted, options, what) {
   const w = norm(wanted);
@@ -112,26 +125,33 @@ export function moreOf(config, wanted, project) {
   const parts = text.split(/\s*;\s*/).filter(Boolean);
   if (!parts.length) refuse('missing', { what: say('setup.what.more') });
   if (parts.length > MAX_MORE) refuse('tooMany', { count: MAX_MORE });
+  return parts.map((raw) => conditionPart(config, raw, project));
+}
+
+/**
+ * One condition in plain words, such as "Guests above 30": a watched detail's exact name, a condition word, then
+ * the value. allowOther: "Guests any other change" is fine too, for a rule's main condition.
+ */
+export function conditionPart(config, raw, project, { allowOther = false } = {}) {
   const names = [...config.fields].sort((a, b) => b.name.length - a.name.length);
-  const words = MORE_OPS.flatMap((op) => CONDITIONS[op].map((w) => ({ op, w }))).sort((a, b) => b.w.length - a.w.length);
+  const ops = allowOther ? OPS : MORE_OPS;
+  const words = ops.flatMap((op) => CONDITIONS[op].map((w) => ({ op, w }))).sort((a, b) => b.w.length - a.w.length);
   const startsWith = (s, w) => norm(s) === w || norm(s).startsWith(`${w} `) || (/^[<>=]$/.test(w) && norm(s).startsWith(w));
-  return parts.map((raw) => {
-    const part = raw.replace(/\s+/g, ' ');
-    const field = names.find((f) => startsWith(part, norm(f.name)));
-    if (!field) refuse('unknownCondition', { name: part, project, choices: choices(config.fields.map((f) => f.name)) });
-    const rest = clean(part.slice(norm(field.name).length));
-    if (CONDITIONS.other.some((w) => norm(rest) === w)) refuse('otherMore');
-    const word = words.find(({ w }) => startsWith(rest, w));
-    if (!word) refuse('badChoice', { what: say('setup.what.condition'), name: rest || part, choices: list(MORE_OPS.map((o) => say(`setup.op.${o}`))) });
-    const value = clean(rest.slice(word.w.length));
-    if (word.op === 'changes' && value) refuse('unclearCondition', { name: part });
-    if (word.op === 'empty' && value) refuse('noValue', { field: field.name });
-    if (word.op !== 'changes' && word.op !== 'empty' && !value) refuse('empty', { field: field.name });
-    // "Room is Hall A and Budget above 5000" in one part could mean two conditions. Ask for a semicolon instead.
-    const spaced = ` ${norm(value)} `;
-    if (config.fields.some((f) => ['and', 'or'].some((j) => spaced.includes(` ${j} ${norm(f.name)} `)))) refuse('unclearCondition', { name: part });
-    return { field: field.id, op: word.op, value };
-  });
+  const part = clean(raw).replace(/\s+/g, ' ');
+  const field = names.find((f) => startsWith(part, norm(f.name)));
+  if (!field) refuse('unknownCondition', { name: part, project, choices: choices(config.fields.map((f) => f.name)) });
+  const rest = clean(part.slice(norm(field.name).length));
+  if (!allowOther && CONDITIONS.other.some((w) => norm(rest) === w)) refuse('otherMore');
+  const word = words.find(({ w }) => startsWith(rest, w));
+  if (!word) refuse('badChoice', { what: say('setup.what.condition'), name: rest || part, choices: list(ops.map((o) => say(`setup.op.${o}`))) });
+  const value = clean(rest.slice(word.w.length));
+  if ((word.op === 'changes' || word.op === 'other') && value) refuse('unclearCondition', { name: part });
+  if (word.op === 'empty' && value) refuse('noValue', { field: field.name });
+  if (model.takesValue(word.op) && !value) refuse('empty', { field: field.name });
+  // "Room is Hall A and Budget above 5000" in one part could mean two conditions. Ask for a semicolon instead.
+  const spaced = ` ${norm(value)} `;
+  if (config.fields.some((f) => ['and', 'or'].some((j) => spaced.includes(` ${j} ${norm(f.name)} `)))) refuse('unclearCondition', { name: part });
+  return { field: field.id, op: word.op, value };
 }
 
 /** "Catering, Rooms and blocking tickets" as ids. Commas split; "and" splits only when the whole part is not a name. */
@@ -236,8 +256,17 @@ export async function projectFrom(jira, payload) {
 
 
 /** services: the server parts. setup.saveRules does every check the Rules page gets. */
-export function createRovoSetup({ setup, jira, changes, newId }) {
+export function createRovoSetup({ setup, jira, changes, sample, newId }) {
   const projectOf = (payload) => projectFrom(jira, payload);
+
+  async function mustAdminOf(project) {
+    try {
+      await setup.mustAdmin(project.id);
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'not-admin') refuse('notAdmin', { project: project.key });
+      throw error;
+    }
+  }
 
   /** Turns a refusal from the Rules page checks into plain words. */
   function saveRefusal(error, project, next) {
@@ -264,12 +293,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
    */
   async function write(payload, change) {
     const project = await projectOf(payload);
-    try {
-      await setup.mustAdmin(project.id);
-    } catch (error) {
-      if (error instanceof AppError && error.code === 'not-admin') refuse('notAdmin', { project: project.key });
-      throw error;
-    }
+    await mustAdminOf(project);
     const old = await changes.getConfig(project.id);
     const next = await change(old, project);
     if (model.sameConfig(old, next.config)) refuse('nothing', { project: project.key });
@@ -571,10 +595,146 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
     });
   }
 
-  return { getSetup, addRule, changeRule, addTeam, changeTeam, addDetail, changeDetail, removeItem, changeMessage };
+  // ---- set-up-project: a whole setup in one go -------------------------------------------------------
+
+  /** Many items from one chat answer, split by ; or a new line, and by commas where a name never has one. "none" is none. */
+  function itemsOf(wanted, { commas = true, max = 10, what }) {
+    const text = clean(wanted);
+    if (!text || NOBODY_WORDS.includes(norm(text))) return [];
+    const items = text.split(commas ? /\s*[;,\n]\s*/ : /\s*[;\n]\s*/).map(clean).filter(Boolean);
+    if (items.length > max) refuse('tooManyItems', { what: say(`setup.what.${what}`), count: max });
+    return items;
+  }
+
+  /** A rule in add-rule's words: "Guests above 30 needs Catering, Rooms". Returns the condition text and the teams text. */
+  function ruleWordsOf(line) {
+    const at = /\s+(?:needs|need|waits for|asks|ask|->|→)\s+/i.exec(line);
+    if (!at) refuse('ruleWords', { name: line });
+    return [line.slice(0, at.index), line.slice(at.index + at[0].length)];
+  }
+
+  /** The new id for a detail that is only a name so far. Swapped for the real Jira field id just before the save. */
+  const swapField = (config, from, to) => ({
+    ...config,
+    fields: config.fields.map((f) => (f.id === from ? { ...f, id: to } : f)),
+    rules: config.rules.map((r) => ({ ...r, field: r.field === from ? to : r.field, ...(r.more ? { more: r.more.map((c) => ({ ...c, field: c.field === from ? to : c.field })) } : {}) })),
+  });
+
+  async function setUpProject(payload) {
+    const project = await projectOf(payload);
+    await mustAdminOf(project);
+    const template = templateOf(payload.template);
+    const withSamples = yesNo(payload.addSamples, 'addSamples');
+    const replace = yesNo(payload.replace, 'replace');
+    if (withSamples && template === 'none') refuse('samplesNeedTemplate');
+    const old = await changes.getConfig(project.id);
+    const counts = { details: old.fields.length, teams: old.teams.length, rules: old.rules.length };
+    if ((counts.details || counts.teams || counts.rules) && !replace) refuse('alreadySetUp', { project: project.key, ...counts });
+    const details = itemsOf(payload.details, { what: 'details' });
+    const teams = itemsOf(payload.teams, { what: 'teams' });
+    const rules = itemsOf(payload.rules, { commas: false, max: 20, what: 'rules' });
+    if (template === 'none' && !details.length) refuse('setUpNothing');
+
+    // Replace starts again, but keeps the email words.
+    let next = replace ? { ...old, fields: [], teams: [], rules: [] } : old;
+    const notes = [];
+    // 1. The template, with the same code as the project page. Its Jira fields are made or reused now.
+    if (template !== 'none') {
+      const parts = await setup.templateParts(await jira.getProject(project.id), template, next);
+      const { added } = parts;
+      next = { ...next, fields: [...next.fields, ...added.fields], teams: [...next.teams, ...added.teams], rules: [...next.rules, ...added.rules] };
+      notes.push(...parts.notes);
+    }
+    // 2. Details by name: a Jira field with that name, or a new one of ours, made only after every check below.
+    const offered = model.fieldChoices(next, await jira.listFields(project.id));
+    const toMake = [];
+    for (const name of details.map((d) => d.slice(0, 100))) {
+      if (next.fields.some((f) => norm(f.name) === norm(name))) continue;
+      const exact = offered.filter((f) => norm(f.name) === norm(name));
+      if (exact.length > 1) refuse('ambiguous', { what: say('setup.what.field'), name, project: project.key, choices: choices(exact.map((f) => `${f.name} (${f.id})`)) });
+      const field = exact[0] ?? { id: `new-detail-${toMake.length + 1}`, name, source: 'ours' };
+      if (!exact.length) toMake.push(field);
+      next = model.addField(next, { id: field.id, name: field.name, source: field.source, icon: 'tag' });
+    }
+    // 3. Teams: "Catering:catering-group". A name the template has already gets the group.
+    for (const item of teams) {
+      const [rawName, rawGroup] = item.split(/\s*:\s*/, 2);
+      const name = clean(rawName).slice(0, 100);
+      if (!name) refuse('emptyName');
+      const group = given(rawGroup) ? await groupOf(rawGroup) : null;
+      const found = next.teams.find((t) => norm(t.name) === norm(name));
+      if (group) checkGroupFree(next, group.groupId, found?.id);
+      if (found) {
+        if (group) next = model.setTeam(next, found.id, { groupId: group.groupId });
+        continue;
+      }
+      const used = next.teams.map((t) => t.color);
+      const color = COLORS.find((c) => !used.includes(c)) || COLORS[next.teams.length % COLORS.length];
+      next = { ...next, teams: [...next.teams, { id: `team-${newId()}`, name, groupId: group?.groupId ?? null, icon: 'user', color }] };
+    }
+    // 4. Rules in add-rule's words. "Any other change" takes the place of the rule a new detail starts with.
+    for (const line of rules) {
+      const [when, who] = ruleWordsOf(line);
+      const c = conditionPart(next, when, project.key, { allowOther: true });
+      const needs = teamIds(next, who, project.key);
+      const other = c.op === 'other' ? next.rules.findIndex((r) => r.field === c.field && r.op === 'other') : -1;
+      next = other >= 0 ? model.setRule(next, other, { needs }) : { ...next, rules: [...next.rules, { id: model.newRuleId(next.rules), ...c, needs }] };
+    }
+    // The checks the Rules page makes, now, so no new Jira field is made for a setup that would be refused.
+    next.rules.forEach((r, i) => {
+      const issue = ruleIssue(next.rules, i);
+      const code = { duplicate: 'same', repeat: 'same', value: 'empty', number: 'number', noValue: 'no-value' }[issue?.code];
+      if (issue?.level === 'error') throw saveRefusal({ code: code ?? 'invalid', params: { rule: r.id, field: next.fields.find((f) => f.id === (issue.field ?? r.field))?.name } }, project, next);
+    });
+    if (model.sameConfig(old, next)) refuse('nothing', { project: project.key });
+    // 5. The new details, then one save through the Rules page checks.
+    for (const f of toMake) {
+      const made = await setup.addField(project.id, f.name);
+      notes.push(...made.notes);
+      next = swapField(next, f.id, made.field.id);
+    }
+    try {
+      await setup.saveRules(project.id, { ...next, version: old.version });
+    } catch (error) {
+      if (error instanceof AppError) throw saveRefusal(error, project, next);
+      throw error;
+    }
+    const saved = await changes.getConfig(project.id);
+    // 6. Sample tickets, with the same code as the project page. The setup is saved even if this fails.
+    let samples = '';
+    if (withSamples) {
+      try {
+        const added = await sample.addSamples(project.id, template);
+        notes.push(...added.notes);
+        samples = say('setup.made.samples', { count: added.added });
+      } catch (error) {
+        console.error(`Sample tickets for ${project.key} failed:`, error);
+        samples = say(error instanceof AppError && error.code === 'already' ? 'setup.made.samplesThere' : 'setup.made.samplesFailed');
+      }
+    }
+    const none = say('setup.read.none');
+    const noGroup = saved.teams.filter((t) => !t.groupId).map((t) => t.name);
+    return {
+      outcome: 'saved',
+      changed: true,
+      project: project.key,
+      summary: card('projectSetUp', { project: project.key }, [
+        ['template', say(`setup.template.${template}`)],
+        ['details', list(saved.fields.map((f) => f.name)) || none],
+        ['teams', list(saved.teams.map((t) => t.name)) || none],
+        ...listed(saved.rules).map((r) => ruleRow(saved, r)),
+        ['samples', samples],
+        ['note', noGroup.length ? say('setup.made.noGroup', { teams: list(noGroup) }) : ''],
+        ...[...new Set(notes)].map((n) => ['note', say(`setup.note.${n}`)]),
+        ['next', say('next.setUp', { project: project.key })],
+      ]),
+    };
+  }
+
+  return { getSetup, setUpProject, addRule, changeRule, addTeam, changeTeam, addDetail, changeDetail, removeItem, changeMessage };
 }
 
-export const SETUP_ACTIONS = ['getSetup', 'addRule', 'changeRule', 'addTeam', 'changeTeam', 'addDetail', 'changeDetail', 'removeItem', 'changeMessage'];
+export const SETUP_ACTIONS = ['getSetup', 'setUpProject', 'addRule', 'changeRule', 'addTeam', 'changeTeam', 'addDetail', 'changeDetail', 'removeItem', 'changeMessage'];
 
 /** Runs one setup action for Rovo. Who is asking comes from the Forge context only, never from the chat. */
 export async function answerSetup(actions, name, payload, context, failed = 'setup.error.failed') {

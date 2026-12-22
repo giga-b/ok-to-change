@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SETUP_ACTIONS, answerSetup, conditionOf, joinWord, listed, moreOf } from './rovo-setup.js';
-import { ready } from './testkit.js';
+import { ready, world } from './testkit.js';
 
 test.beforeEach(({ mock }) => mock.method(console, 'error', () => {}));
 
@@ -385,7 +385,7 @@ test('conditions in plain words', () => {
 test('the manifest offers every setup action to the agent, and every write asks first', () => {
   const manifest = readFileSync(new URL('../../manifest.yml', import.meta.url), 'utf8');
   const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-  const keys = { getSetup: 'get-setup', addRule: 'add-rule', changeRule: 'change-rule', addTeam: 'add-team', changeTeam: 'change-team', addDetail: 'add-detail', changeDetail: 'change-detail', removeItem: 'remove-item', changeMessage: 'change-message' };
+  const keys = { getSetup: 'get-setup', setUpProject: 'set-up-project', addRule: 'add-rule', changeRule: 'change-rule', addTeam: 'add-team', changeTeam: 'change-team', addDetail: 'add-detail', changeDetail: 'change-detail', removeItem: 'remove-item', changeMessage: 'change-message' };
   assert.deepEqual(Object.keys(keys), SETUP_ACTIONS);
   for (const [handler, key] of Object.entries(keys)) {
     const block = manifest.split(/\n    - key: /).find((b) => b.startsWith(`${key}\n`));
@@ -447,4 +447,82 @@ test('get-setup lists a detail\'s "any other change" rule after its other rules;
   await run(w, 'adam', 'changeRule', { rule: '4', teams: 'Catering' });
   assert.deepEqual(w.config().rules.map((x) => x.id), ['r1', 'r2', 'r3', 'rule-4', 'rule-5']);
   assert.deepEqual(w.config().rules.find((x) => x.id === 'rule-5').needs, ['catering']);
+});
+
+test('set-up-project: a template, its sample tickets, a group for a template team and one more rule, in one save', async () => {
+  const w = world();
+  const r = await run(w, 'adam', 'setUpProject', { template: 'events', addSamples: 'yes', teams: 'Catering:food; Security', rules: 'Guests above 100 needs Security, Catering' });
+  assert.deepEqual([r.outcome, r.changed, r.project], ['saved', true, 'EVT']);
+  const c = w.config();
+  assert.equal(c.version, 1, 'one save, through the Rules page checks; the samples did not save again');
+  assert.deepEqual(c.fields.map((f) => f.name), ['Guests', 'Start time', 'Room']);
+  assert.deepEqual(c.teams.map((t) => [t.name, t.groupId]), [['Catering', 'food'], ['Room setup', null], ['Entertainment', null], ['Security', null]]);
+  assert.equal(c.teams[0].sampleName, 'Sam Ortiz', 'a template team keeps its sample person');
+  assert.deepEqual(c.rules.map((x) => x.id), ['event-1', 'event-2', 'event-3', 'event-4', 'rule-5']);
+  assert.equal(w.keys('samples:100:').length, 6, 'three sample tickets and their blockers');
+  const lines = r.summary.split('\n');
+  assert.equal(lines[0], '✅ **EVT is set up**');
+  assert.ok(lines.includes('- **Template:** Event booking'));
+  assert.ok(lines.includes('- **Teams:** Catering, Room setup, Entertainment and Security'));
+  assert.ok(lines.includes('- **Rule 4:** when Guests goes above 100, the change waits for Security and Catering.'), 'listed before the "any other change" rule');
+  assert.ok(lines.includes('- **Sample tickets:** 3 added, to try it with'));
+  assert.ok(lines.includes('- **Note:** No Jira group yet for Room setup, Entertainment and Security, so nobody gets their email. Link one on the Rules tab, or ask me.'));
+});
+
+test('set-up-project: no template, details by Jira name or new, teams with groups and rules in add-rule words', async () => {
+  const w = world();
+  const fields = w.fields.length;
+  const bad = await run(w, 'adam', 'setUpProject', { details: 'Budget; Room', teams: 'Finance:food', rules: 'Budget above 5000 needs Kitchen' });
+  assert.equal(bad.code, 'unknown', 'an unknown team is refused');
+  assert.deepEqual([w.fields.length, w.config()], [fields, undefined], 'before any field is made, and nothing is saved');
+  assert.equal((await run(w, 'adam', 'setUpProject', { details: 'Budget', rules: 'Budget above lots needs Finance' })).code, 'noChoices', 'no teams yet');
+  assert.equal((await run(w, 'adam', 'setUpProject', { details: 'Budget', teams: 'Finance', rules: 'Budget above lots needs Finance' })).code, 'number');
+  assert.equal((await run(w, 'adam', 'setUpProject', { details: 'Budget', teams: 'Finance', rules: 'Budget above 5000 for Finance' })).code, 'ruleWords');
+  assert.equal(w.fields.length, fields, 'still no field made');
+
+  const r = await run(w, 'adam', 'setUpProject', { template: 'none', details: 'Budget; room', teams: 'Finance:food, Rooms : rooms', rules: 'Budget above 5000 needs Finance; Room changes needs Rooms, Finance; Budget any other change needs nobody' });
+  assert.equal(r.outcome, 'saved');
+  const c = w.config();
+  assert.equal(c.version, 1);
+  assert.deepEqual(c.fields.map((f) => [f.name, f.source]), [['Budget', 'ours'], ['Room', 'jira']]);
+  assert.equal(c.fields[1].id, 'customfield_2', 'the Jira field called Room');
+  assert.match(c.fields[0].id, /^customfield_\d+$/, 'a new field of ours, with the id Jira gave it');
+  assert.deepEqual(c.teams.map((t) => [t.name, t.groupId]), [['Finance', 'food'], ['Rooms', 'rooms']]);
+  assert.deepEqual(c.rules.map((x) => [x.field, x.op, x.value, x.needs]), [
+    [c.fields[0].id, 'other', '', []],
+    ['customfield_2', 'other', '', ['asker']],
+    [c.fields[0].id, 'above', '5000', [c.teams[0].id]],
+    ['customfield_2', 'changes', '', [c.teams[1].id, c.teams[0].id]],
+  ]);
+  assert.match(r.summary, /- \*\*Template:\*\* None, only the details you named/);
+  assert.doesNotMatch(r.summary, /Sample tickets|No Jira group/);
+});
+
+test('set-up-project: a project that is set up already is refused unless the person says replace', async () => {
+  const w = ready();
+  const before = JSON.stringify(w.config());
+  const r = await run(w, 'adam', 'setUpProject', { template: 'it service desk' });
+  assert.deepEqual([r.code, r.changed], ['alreadySetUp', false]);
+  assert.equal(r.summary, '❓ **I need one more thing**\n- **Why:** EVT is set up already, with 3 details, 3 teams and 3 rules. I can add to it or change it instead. Or say replace to start again: that removes every detail, team and rule it has now.');
+  assert.equal(JSON.stringify(w.config()), before);
+  const again = await run(w, 'adam', 'setUpProject', { template: 'software release', replace: 'yes' });
+  assert.equal(again.outcome, 'saved');
+  const c = w.config();
+  assert.deepEqual(c.teams.map((t) => t.id), ['testing', 'support', 'marketing']);
+  assert.deepEqual(c.rules.map((x) => x.id), ['release-1', 'release-2']);
+  assert.ok(!c.rules.some((x) => x.id === 'r1') && !c.teams.some((t) => t.id === 'catering'), 'the old setup is gone');
+  assert.equal(c.message, JSON.parse(before).message, 'the email words stay');
+});
+
+test('set-up-project: only a project or Jira admin, and unclear asks are refused before anything is made', async () => {
+  const w = world();
+  for (const user of ['ann', 'eve']) {
+    const r = await run(w, user, 'setUpProject', { template: 'events', addSamples: 'yes' });
+    assert.deepEqual([r.code, r.changed], ['notAdmin', false]);
+  }
+  assert.equal((await run(w, 'jo', 'setUpProject', { template: 'none', addSamples: 'yes' })).code, 'samplesNeedTemplate');
+  assert.equal((await run(w, 'jo', 'setUpProject', {})).code, 'setUpNothing');
+  assert.equal((await run(w, 'jo', 'setUpProject', { template: 'gardening' })).code, 'badChoice');
+  assert.deepEqual([w.config(), w.issues.size, w.keys('samples:').length], [undefined, 0, 0]);
+  assert.equal((await run(w, 'jo', 'setUpProject', { template: 'web shop' })).outcome, 'saved', 'a Jira admin may');
 });

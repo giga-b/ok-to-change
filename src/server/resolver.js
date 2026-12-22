@@ -156,7 +156,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     },
     getOverview: async ({ accountId, projectKey }) => changes.getOverview({ accountId, projectId: (await jira.getProject(projectKey)).id, act: false }),
     // For Rovo: reads and changes a project's setup. Changes go through setup.saveRules, like the Rules page.
-    rovoSetup: createRovoSetup({ setup, jira, changes, newId }),
+    rovoSetup: createRovoSetup({ setup, jira, changes, sample, newId }),
     // For Rovo: lists, and asking, answering, cancelling and finishing, through the same paths as the panel.
     rovoTicket: createRovoTicket({ changes, jira, store, checkDone: done, now }),
     // For Rovo: a what-if that could go ahead is noted, so propose-change knows the person saw what it would do.

@@ -437,7 +437,13 @@
         "transition": "way to Done",
         "join": "and or or",
         "more": "extra conditions",
-        "makeNew": "answer to make a new Jira field"
+        "makeNew": "answer to make a new Jira field",
+        "template": "template",
+        "addSamples": "answer to add sample tickets",
+        "replace": "answer to replace the setup",
+        "details": "details",
+        "teams": "teams",
+        "rules": "rules"
       },
       "op": {
         "changes": "changes",
@@ -504,9 +510,31 @@
         "otherMore": "\"Any other change\" works on its own, without more conditions.",
         "unknownCondition": "\"{name}\" does not start with a watched detail in {project}. Start each condition with a detail name, such as Room is Hall A.",
         "unclearCondition": "I cannot tell where one condition ends in \"{name}\". Put a ; between conditions, such as Room is Hall A; Budget above 5000.",
-        "noMore": "That rule has only one condition, so there is no and or or to change. Give it more conditions first."
+        "noMore": "That rule has only one condition, so there is no and or or to change. Give it more conditions first.",
+        "alreadySetUp": "{project} is set up already, with {details} details, {teams} teams and {rules} rules. I can add to it or change it instead. Or say replace to start again: that removes every detail, team and rule it has now.",
+        "samplesNeedTemplate": "Sample tickets come with a template. Pick Event booking, Software release or IT service desk, or leave the samples out.",
+        "setUpNothing": "Pick a template, or name at least one ticket detail to watch, such as Budget.",
+        "ruleWords": "I cannot read the rule \"{name}\". Write it like this: Guests above 30 needs Catering, Rooms.",
+        "tooManyItems": "That is too many {what} at once. Give at most {count}, and add the rest after."
       },
-      "look": "icon {icon}, {color}"
+      "look": "icon {icon}, {color}",
+      "template": {
+        "event": "Event booking",
+        "release": "Software release (web shop)",
+        "itsm": "IT service desk",
+        "none": "None, only the details you named"
+      },
+      "made": {
+        "samples": "{count} added, to try it with",
+        "samplesThere": "Already there from before",
+        "samplesFailed": "Could not be added. Try Add sample tickets on the project page.",
+        "noGroup": "No Jira group yet for {teams}, so nobody gets their email. Link one on the Rules tab, or ask me."
+      },
+      "note": {
+        "team-managed-screens": "You can use the new details in the Ok to Change panel now. To also see them in the ticket's own Details list, add them in Project settings, Work types.",
+        "screens-failed": "You can use the new details in the Ok to Change panel now. Jira did not let us add them to the ticket's own Details list. A Jira admin can add them to the screens.",
+        "service-portal": "This is a service project. The hold works where agents work on the ticket. Customers on the portal do not see the watched details or the hold, because request forms keep their own field lists."
+      }
     },
     "ticket": {
       "change": "{field} {from} → {to}",
@@ -630,7 +658,8 @@
       "done": "✅ **Done**",
       "error": "⛔ **Something went wrong**",
       "lost": "⚠️ **Saved, but not read back**",
-      "readyDone": "✅ **Ready for Done**"
+      "readyDone": "✅ **Ready for Done**",
+      "projectSetUp": "✅ **{project} is set up**"
     },
     "label": {
       "ticket": "Ticket",
@@ -664,7 +693,9 @@
       "rulesRemoved": "Rules removed with it",
       "waiting": "Already waiting",
       "way": "Way to Done",
-      "also": "Also added"
+      "also": "Also added",
+      "template": "Template",
+      "samples": "Sample tickets"
     },
     "count": {
       "teamOne": "1 team",
@@ -689,7 +720,8 @@
       "keepsOldBoth": "{ticket} keeps the old value until everyone listed confirms and the blocking tickets are done.",
       "keepsOldBlockers": "{ticket} keeps the old value until the blocking tickets are done.",
       "finish": "Say yes and I will move it to Done.",
-      "pickWay": "Say which way, and I will move it to Done."
+      "pickWay": "Say which way, and I will move it to Done.",
+      "setUp": "Open Ok to Change in {project} to see it, or ask me \"What is waiting for me?\""
     },
     "buttons": {
       "yes": "Confirm",

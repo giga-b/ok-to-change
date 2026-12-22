@@ -370,7 +370,7 @@ test('MCP: outside AI tools get every agent action, and skill.md explains each o
   const listAfter = (start) => manifest.slice(manifest.indexOf(start)).split('\n').slice(1).filter((l, i, all) => all.slice(0, i + 1).every((x) => /^\s+- [a-z-]+$/.test(x))).map((l) => l.trim().slice(2));
   const agent = listAfter('      actions:');
   const tools = listAfter('      tools:');
-  assert.equal(agent.length, 17);
+  assert.equal(agent.length, 18);
   assert.deepEqual(tools, agent, 'the MCP server offers exactly what the agent has');
   assert.match(manifest, /rovo:mcp:\n    - key: okay-mcp\n      name: Ok to Change\n/);
   const skill = readFileSync(new URL('../../skill.md', import.meta.url), 'utf8');

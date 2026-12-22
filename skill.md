@@ -44,6 +44,7 @@ Read tools change nothing. Write tools run only after the person says yes.
 | `list-changes` | Someone asks for a list: waiting for me, asked by me, done by me, history, or what waits for a team or person. | `project`; `filter` one of all, for-me, asked-by-me, done-by-me, history, team, person; `name` team or person name |
 | `can-finish` | Someone wants a ticket marked Done. Always before `finish-ticket`. | `ticket` ticket key |
 | `get-setup` | Before any setup change, or when someone asks what the rules are. | `project` project key |
+| `set-up-project` | A project with no setup yet: everything in one save. Refuses a set up project unless `replace` is yes. Admins only. | `project`; `template` Event booking, Software release (web shop), IT service desk or none; `addSamples` yes or no; `teams` `Name:jira-group; Name`; `details` Jira field names split by `;`; `rules` in add-rule words split by `;`; `replace` yes only when asked |
 
 ### Ticket changes (write)
 

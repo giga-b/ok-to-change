@@ -108,6 +108,7 @@ modules:
         - what-if-change
         - whats-waiting
         - get-setup
+        - set-up-project
         - add-rule
         - change-rule
         - remove-item
@@ -129,6 +130,7 @@ modules:
         - what-if-change
         - whats-waiting
         - get-setup
+        - set-up-project
         - add-rule
         - change-rule
         - remove-item
@@ -195,6 +197,49 @@ modules:
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
+    - key: set-up-project
+      name: Set up a project
+      function: setUpProject
+      actionVerb: CREATE
+      description: Sets up Ok to Change in one Jira project in one save, from a template or from the
+        details, teams and rules the person names. Refuses a project that is set up already,
+        unless the person said replace. Only project and Jira admins.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        template:
+          title: Template
+          type: string
+          required: false
+          description: Event booking, Software release (web shop), IT service desk, or none.
+        addSamples:
+          title: Add sample tickets
+          type: string
+          required: false
+          description: yes to add 3 sample tickets to try it with. Needs a template.
+        teams:
+          title: Teams
+          type: string
+          required: false
+          description: Teams split by ; such as Catering:catering-group; Rooms. The Jira group is optional.
+        details:
+          title: Details
+          type: string
+          required: false
+          description: Jira field names to watch, split by ; such as Budget; Room. A missing one is made.
+        rules:
+          title: Rules
+          type: string
+          required: false
+          description: Rules split by ; such as Guests above 30 needs Catering, Rooms; Room changes needs Rooms
+        replace:
+          title: Replace the setup
+          type: string
+          required: false
+          description: yes only if the person said replace. It removes every detail, team and rule there.
     - key: add-rule
       name: Add a rule
       function: addRule
@@ -630,6 +675,8 @@ modules:
       handler: index.whatsWaiting
     - key: getSetup
       handler: index.getSetup
+    - key: setUpProject
+      handler: index.setUpProject
     - key: addRule
       handler: index.addRule
     - key: changeRule

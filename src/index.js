@@ -12,6 +12,7 @@ export const whatsWaiting = rovo.whatsWaiting;
 
 // Setup by chat. Each one checks who is asking and saves the way the Rules page does.
 export const getSetup = (payload, context) => runSetup('getSetup', payload, context);
+export const setUpProject = (payload, context) => runSetup('setUpProject', payload, context);
 export const addRule = (payload, context) => runSetup('addRule', payload, context);
 export const changeRule = (payload, context) => runSetup('changeRule', payload, context);
 export const addTeam = (payload, context) => runSetup('addTeam', payload, context);
