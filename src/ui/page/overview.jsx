@@ -4,7 +4,7 @@ import { Text } from '../shared/Text.jsx';
 import { ActionButton, ChangeCell, ErrorNote, Panel, PanelBody, PersonChip, StatusTag, TeamTile } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
-import Empty, { Notes } from './empty.jsx';
+import Empty, { Notes, onceNotes } from './empty.jsx';
 import PageTip from './tip.jsx';
 import { Card, Cell, HeaderRow, Page, Row, Table } from './parts.jsx';
 import { ASKER, BLOCKERS, answerTeams, fieldName, filterOverview, overviewCounts, showEmptyCard, teamOf, whenText } from './model.js';
@@ -58,7 +58,7 @@ export default function Overview({ goTo }) {
   const { rows, hasSamples, people } = data;
   if (showEmptyCard(data)) return (
     <Page><Stack space="space.200">
-      <Card><Empty onAdded={(added) => { setNotes(added); loadRules(); load(''); }} onOwn={() => goTo('rules')} /></Card>
+      <Card><Empty onAdded={(added) => { setNotes(onceNotes(added)); loadRules(); load(''); }} onOwn={() => goTo('rules')} /></Card>
     </Stack></Page>
   );
 

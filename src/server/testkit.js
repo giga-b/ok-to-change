@@ -88,6 +88,8 @@ export function world() {
     pages: {}, // pageId: adf
     hiddenPages: {}, // pageId: [accountId]
     webLinks: {}, // issueId: [{ url, title }]
+    priorities: ['Highest', 'High', 'Medium', 'Low', 'Lowest'],
+    createRefuses: null, // field ids a create call may not set, as on a create screen without them
   };
   let ids = 0;
 
@@ -132,6 +134,7 @@ export function world() {
       const has = { ADMINISTER_PROJECTS: w.admins.includes(user), ADMINISTER: w.jiraAdmins.includes(user) };
       return reply(200, { permissions: Object.fromEntries(q.get('permissions').split(',').map((p) => [p, { havePermission: has[p] ?? !w.viewers.includes(user) }])) });
     }
+    if (at('priority/search')) return reply(200, { values: w.priorities.map((name, i) => ({ id: String(i + 1), name })), startAt: 0, isLast: true });
     if ((m = at('project/([^/]+)'))) return [w.project.id, w.project.key].includes(m[1]) ? reply(200, w.project) : reply(404, {});
     if (at('field') && method === 'GET') return reply(200, w.fields.filter((f) => !w.offScreen.includes(f.id)));
     if (at('field')) {
@@ -164,7 +167,10 @@ export function world() {
       });
     }
     if (at('issue') && method === 'POST') {
-      const made = w.addIssue(String(++w.next), {}, { summary: body.fields.summary, properties: Object.fromEntries(body.properties.map((p) => [p.key, p.value])) });
+      const { project: p, issuetype, summary, ...extra } = body.fields;
+      if (w.createRefuses && Object.keys(extra).some((id) => w.createRefuses.includes(id))) return reply(400, { errors: { priority: 'not on the screen' } });
+      const made = w.addIssue(String(++w.next), extra, { summary, properties: Object.fromEntries(body.properties.map((x) => [x.key, x.value])) });
+      w.created = [...(w.created ?? []), { id: made.id, fields: Object.keys(extra) }];
       return reply(201, { id: made.id, key: made.key });
     }
     if (at('issueLink')) {

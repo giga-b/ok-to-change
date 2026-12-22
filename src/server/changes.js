@@ -357,9 +357,29 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     }));
   }
 
-  /** Runs the engine on typed values: { from, to, needs }. seen = the values on the person's screen. Fails with same, empty, number or stale. */
+  /** Values a person may pick, by field id: Priority gets the project's priorities. Empty when Jira does not say, so typing still works. */
+  async function choicesFor(config, projectId) {
+    const ids = config.fields.filter((f) => f.type === 'priority').map((f) => f.id);
+    if (!ids.length) return {};
+    const names = await jira.priorities(projectId).catch(() => []);
+    return names.length ? Object.fromEntries(ids.map((id) => [id, names])) : {};
+  }
+
+  /** A value with a list must be on it. Case does not matter, and Jira gets the name as Jira writes it. */
+  async function pickChoices(ctx, next) {
+    const choices = await choicesFor(ctx.config, ctx.issue.projectId);
+    return Object.fromEntries(Object.entries(next).map(([id, value]) => {
+      const list = choices[id];
+      if (!list || !value) return [id, value];
+      const found = list.find((name) => name.toLowerCase() === value.toLowerCase());
+      if (!found) fail('choice', { field: nameOf(ctx.config, id) });
+      return [id, found];
+    }));
+  }
+
+  /** Runs the engine on typed values: { from, to, needs }. seen = the values on the person's screen. Fails with same, empty, number, choice or stale. */
   async function plan(ctx, rawNext, seen) {
-    const next = cleanNext(ctx.config, rawNext);
+    const next = await pickChoices(ctx, cleanNext(ctx.config, rawNext));
     // Read as the app: a blocker this person cannot see still blocks.
     const issue = await jira.getIssue('app', ctx.issue.id, ctx.config.fields);
     if (seen && Object.keys(next).some((id) => Object.hasOwn(seen, id) && seen[id] !== issue.values[id])) fail('stale');
@@ -555,13 +575,14 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     const sample = Boolean(ctx.sample);
     // The rules were read when the ticket was opened. A change from another project reads its own.
     const loadHere = (waiting) => load(waiting, waiting?.projectId === issue.projectId ? config : null);
-    const [state, declined, outside, teams, canRemoveSamples] = await Promise.all([
+    const [state, declined, outside, teams, canRemoveSamples, choices] = await Promise.all([
       Object.hasOwn(known, 'state') ? known.state : store.getWaiting(issue.id).then(loadHere),
       Object.hasOwn(known, 'declined') ? known.declined : store.getDeclined(issue.id),
       Object.hasOwn(known, 'outside') ? known.outside : store.getOutside(issue.id),
       known.teams ?? myTeams(ctx),
       // Only a sample asks Jira this, with the same check as removeSamples.
       sample ? jira.isAdmin(issue.projectId) : false,
+      choicesFor(config, issue.projectId),
     ]);
     const left = !state ? [] : result.left ?? remaining(forEngine(state), openKeys(await jira.getIssue('app', issue.id)));
     const by = state?.change.by;
@@ -579,6 +600,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
       },
       config: { fields: config.fields, teams: config.teams, rules: config.rules, buttons: config.buttons },
       values: issue.values,
+      choices,
       blockers: issue.blockers.map(({ key, summary, url, done }) => ({ key, summary, url, done })),
       waiting: state && {
         id: state.change.id, by, at: state.change.at, reason: state.change.reason, changes: changesOf(state.change), needs: state.change.needs,

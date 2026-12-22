@@ -13,17 +13,20 @@ export function createSample({ store, jira, text, changes, setup, syncScreen, ne
   async function addTicket(project, name, def, { config, fieldIds }) {
     const word = (key) => text(`server.template.${name}.ticket.${def.key}.${key}`);
     const value = (v) => setup.valueOf(name, v);
-    const make = async (summary, info) => {
-      const issue = await jira.createSample(project, summary);
+    const make = async (summary, info, items) => {
+      const issue = await jira.createSample(project, summary, items);
       await store.addSample(project.id, issue.id, { template: name, ...info });
       return issue;
     };
     const by = personOf(def.asker);
     const blocker = await make(word('blocker'), { role: 'blocker' });
-    const ticket = await make(word('title'), { role: 'ticket', main: Boolean(def.main), asker: by.name, blockerId: blocker.id, fieldIds });
-    await jira.linkBlocker(blocker.key, ticket.key);
     const values = Object.fromEntries(Object.entries(def.values).map(([key, v]) => [fieldIds[key], value(v)]));
-    await jira.setFields(ticket.id, config.fields.filter((f) => f.id in values).map((field) => ({ field, value: values[field.id] })));
+    const items = config.fields.filter((f) => f.id in values).map((field) => ({ field, value: values[field.id] }));
+    // Jira's own fields go in with the new ticket where Jira lets them, so it never shows a first value being changed.
+    const ticket = await make(word('title'), { role: 'ticket', main: Boolean(def.main), asker: by.name, blockerId: blocker.id, fieldIds }, items);
+    await jira.linkBlocker(blocker.key, ticket.key);
+    const rest = items.filter((i) => !ticket.set.includes(i.field.id));
+    if (rest.length) await jira.setFields(ticket.id, rest);
     if (def.blockerDone) await jira.finishIssue(blocker.id);
 
     for (const past of def.past ?? []) await store.putHistory(project.id, pastItem(past, { by, ticket, value, config, fieldIds }));

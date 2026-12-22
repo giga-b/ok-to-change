@@ -375,6 +375,9 @@
       "hint": "Add a sample set to try the app, or remove it",
       "text": "Sample tickets show every step without bothering anyone: no emails are sent, and Act as lets you answer for each team.",
       "added": "Sample tickets added. See them on the Overview."
+    },
+    "portal": {
+      "hide": "Hide this note"
     }
   },
   "rovo": {
@@ -884,7 +887,8 @@
       "not-found": "That ticket could not be found.",
       "not-sample": "This only works on sample tickets.",
       "jira-failed": "Jira did not accept the change. Try again in a moment.",
-      "not-asker": "Only the person who asked can confirm this."
+      "not-asker": "Only the person who asked can confirm this.",
+      "choice": "Pick {field} from the list."
     },
     "tip": {
       "close": "Close this tip",

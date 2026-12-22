@@ -1,6 +1,6 @@
 // The change form: one row per watched detail, an optional reason, and the two buttons.
 import React from 'react';
-import { Box, Inline, Label, Stack, Textfield, xcss } from '@forge/react';
+import { Box, Inline, Label, Select, Stack, Textfield, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote, FieldIcon, PanelBody, Rule } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
@@ -23,7 +23,23 @@ function Header() {
   );
 }
 
-function FieldRow({ field, now, value, rules, onChange, isDisabled }) {
+/** A list to pick from, such as the project's priorities. The value on the ticket stays offered even when the list lacks it. */
+function Pick({ field, value, choices, onChange, isDisabled }) {
+  const names = value && !choices.includes(value) ? [value, ...choices] : choices;
+  const options = names.map((name) => ({ label: name, value: name }));
+  return (
+    <Select
+      inputId={`field-${field.id}`}
+      spacing="compact"
+      options={options}
+      value={options.find((o) => o.value === value) ?? null}
+      isDisabled={isDisabled}
+      onChange={(o) => o && onChange(field.id, o.value)}
+    />
+  );
+}
+
+function FieldRow({ field, now, value, rules, choices, onChange, isDisabled }) {
   const changed = value !== now;
   return (
     <Box backgroundColor={changed ? 'color.background.information' : 'elevation.surface'} paddingBlock="space.100" paddingInline="space.200">
@@ -38,7 +54,9 @@ function FieldRow({ field, now, value, rules, onChange, isDisabled }) {
         <Box xcss={MID}>{now ? <Text>{now}</Text> : <Text color="color.text.subtle">{t('shared.empty')}</Text>}</Box>
         <Box xcss={LAST}>
           <Stack space="space.050">
-            <Textfield isCompact id={`field-${field.id}`} value={value} isDisabled={isDisabled} onChange={(event) => onChange(field.id, event.target.value)} />
+            {choices?.length
+              ? <Pick field={field} value={value} choices={choices} onChange={onChange} isDisabled={isDisabled} />
+              : <Textfield isCompact id={`field-${field.id}`} value={value} isDisabled={isDisabled} onChange={(event) => onChange(field.id, event.target.value)} />}
             <Text size="small" color="color.text.subtle">{say(fieldHint(rules, field.id))}</Text>
           </Stack>
         </Box>
@@ -56,7 +74,7 @@ export function Form({ view, draft, reason, busy, note, onDraft, onReason, onPre
       {fields.map((field) => (
         <Stack key={field.id}>
           <Rule />
-          <FieldRow field={field} now={view.values[field.id] ?? ''} value={draft[field.id] ?? ''} rules={rules} onChange={onDraft} isDisabled={!idle} />
+          <FieldRow field={field} now={view.values[field.id] ?? ''} value={draft[field.id] ?? ''} rules={rules} choices={view.choices?.[field.id]} onChange={onDraft} isDisabled={!idle} />
         </Stack>
       ))}
       <Rule />

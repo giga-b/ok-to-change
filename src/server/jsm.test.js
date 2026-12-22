@@ -102,3 +102,43 @@ test('a Priority edit in Jira is read by name, not by its id', async () => {
   const view = await w.ok('ann', 'getTicket', {}, main);
   assert.deepEqual(view.outside.changes.map((c) => [c.field, c.from, c.to]), [['priority', 'High', 'Highest']]);
 });
+
+test('sample tickets start with their Priority and Due date, so Jira shows no first change', async () => {
+  const w = service();
+  await w.ok('adam', 'addSamples', { template: 'itsm' }, null);
+  const main = mainId(w);
+  assert.deepEqual(w.created.find((c) => c.id === main).fields.sort(), ['duedate', 'priority']);
+  assert.equal(w.writes.some((x) => 'priority' in x || 'duedate' in x), false);
+  // Blockers are made plain.
+  assert.equal(w.created.filter((c) => c.fields.length).length, 3);
+});
+
+test('a create screen without Priority: the ticket is made plain, then its values are set', async () => {
+  const w = service();
+  w.createRefuses = ['priority'];
+  await w.ok('adam', 'addSamples', { template: 'itsm' }, null);
+  const main = mainId(w);
+  assert.deepEqual(w.created.find((c) => c.id === main).fields, []);
+  assert.deepEqual(w.issues.get(main).fields.priority, { name: 'High' });
+});
+
+test('Priority is picked from the project list, and a typo is refused', async () => {
+  const w = service();
+  await w.ok('adam', 'addSamples', { template: 'itsm' }, null);
+  const main = mainId(w);
+  assert.deepEqual((await w.ok('ann', 'getTicket', {}, main)).choices, { priority: ['Highest', 'High', 'Medium', 'Low', 'Lowest'] });
+  assert.equal(await w.code('ann', 'propose', { next: { priority: 'Hight' } }, main), 'choice');
+  assert.equal(await w.code('ann', 'preview', { next: { priority: 'Hight' } }, main), 'choice');
+  const asked = await w.ok('ann', 'propose', { next: { priority: 'highest' } }, main);
+  assert.deepEqual(asked.waiting.changes, [{ field: 'priority', from: 'High', to: 'Highest' }]);
+  // Without a list from Jira, typing still works.
+  w.priorities = [];
+  assert.deepEqual((await w.ok('ann', 'getTicket', {}, main)).choices, {});
+});
+
+test('the page learns the project type', async () => {
+  const w = service();
+  assert.deepEqual(await w.ok('ann', 'projectInfo', {}, null), { type: 'service_desk' });
+  const plain = world();
+  assert.deepEqual(await plain.ok('ann', 'projectInfo', {}, null), { type: '' });
+});

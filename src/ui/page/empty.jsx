@@ -4,19 +4,31 @@ import { Text } from '../shared/Text.jsx';
 import { ActionButton, ErrorNote } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
+import { firstTemplate, useSetup } from './setup.js';
 
 // The sample sets the server offers. Read at render time, after the strings are added.
 const templates = () => ['event', 'release', 'itsm'].map((value) => ({ label: t(`page.empty.${value}`), value }));
 
-/** The notes setup returned, such as a service project's portal note. */
+/** The notes worth showing once. The portal note is left out: the Rules tab keeps it on show in a service project. */
+export const onceNotes = (notes) => notes.filter((n) => n !== 'service-portal');
+
+/** The notes setup returned. */
 export function Notes({ notes, size }) {
-  return notes.map((n) => <Text key={n} size={size} color="color.text.warning">{t(`page.note.${n}`)}</Text>);
+  return onceNotes(notes).map((n) => <Text key={n} size={size} color="color.text.warning">{t(`page.note.${n}`)}</Text>);
+}
+
+/** The picked sample set, or until someone picks one, the right first one for this kind of project. */
+function useTemplate() {
+  const { type } = useSetup();
+  const options = templates();
+  const [picked, setPicked] = useState(null);
+  return [picked ?? options.find((o) => o.value === firstTemplate(type)), (o) => o && setPicked(o), options];
 }
 
 /** "Nothing here yet": add sample tickets, or go and set up rules. */
 export default function Empty({ onAdded, onOwn }) {
-  const options = templates();
-  const [template, setTemplate] = useState(options[0]);
+  const [template, setTemplate, options] = useTemplate();
+  const { changed } = useSetup();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -26,7 +38,10 @@ export default function Empty({ onAdded, onOwn }) {
     const res = await run('addSamples', { template: template.value });
     setBusy(false);
     if (res.error) setError(res.error);
-    else onAdded(res.data?.notes ?? []);
+    else {
+      onAdded(res.data?.notes ?? []);
+      changed('overview');
+    }
   }
 
   return (
@@ -41,7 +56,7 @@ export default function Empty({ onAdded, onOwn }) {
             options={options}
             value={template}
             placeholder={t('page.empty.pick')}
-            onChange={(o) => o && setTemplate(o)}
+            onChange={setTemplate}
             isDisabled={busy}
           />
         </Box>
@@ -57,8 +72,8 @@ export default function Empty({ onAdded, onOwn }) {
 
 /** Rules page: add a sample set again, or remove the samples. Only for project admins. */
 export function SampleTools({ onChanged }) {
-  const options = templates();
-  const [template, setTemplate] = useState(options[0]);
+  const [template, setTemplate, options] = useTemplate();
+  const { changed } = useSetup();
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState('');
   const [notes, setNotes] = useState([]);
@@ -74,6 +89,7 @@ export function SampleTools({ onChanged }) {
     if (res.error) return setError(res.error);
     setDone(word);
     setNotes(res.data?.notes ?? []);
+    changed('rules');
     return onChanged();
   }
 
@@ -82,7 +98,7 @@ export function SampleTools({ onChanged }) {
       <Text color="color.text.subtle">{t('page.samples.text')}</Text>
       <Inline space="space.100" alignBlock="center" shouldWrap>
         <Box>
-          <Select appearance="default" spacing="compact" options={options} value={template} onChange={(o) => o && setTemplate(o)} isDisabled={Boolean(busy)} />
+          <Select appearance="default" spacing="compact" options={options} value={template} onChange={setTemplate} isDisabled={Boolean(busy)} />
         </Box>
         <ActionButton kind="primary" onPress={() => act('addSamples', { template: template.value }, t('page.samples.added'))} isLoading={busy === 'addSamples'}>{t('page.empty.add')}</ActionButton>
         <ActionButton kind="quiet" onPress={() => act('removeSamples', undefined, t('page.sample.removed'))} isLoading={busy === 'removeSamples'}>{t('page.sample.remove')}</ActionButton>

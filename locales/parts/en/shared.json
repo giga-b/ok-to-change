@@ -27,7 +27,8 @@
       "not-found": "That ticket could not be found.",
       "not-sample": "This only works on sample tickets.",
       "jira-failed": "Jira did not accept the change. Try again in a moment.",
-      "not-asker": "Only the person who asked can confirm this."
+      "not-asker": "Only the person who asked can confirm this.",
+      "choice": "Pick {field} from the list."
     },
     "tip": {
       "close": "Close this tip",

@@ -108,6 +108,13 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     },
     getOverview: async (req) => changes.getOverview({ accountId: req.context.accountId, projectId: await project(req), as: req.payload.as }),
     getRules: async (req) => setup.getRules(await project(req)),
+    /** What kind of project this is: software, business or service_desk. Only for what the page shows. */
+    projectInfo: async (req) => {
+      if (!req.context.accountId) fail('no-permission');
+      const id = req.context.extension?.project?.id;
+      if (!id) fail('not-found');
+      return { type: (await jira.getProject(id)).type };
+    },
     saveRules: async (req) => setup.saveRules(await project(req), req.payload.config),
     addField: async (req) => setup.addField(await project(req), req.payload.name),
     findGroups: async (req) => {
@@ -185,7 +192,7 @@ async function live() {
 export const CALLS = [
   'getTicket', 'catchUp', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
   'getOverview', 'getRules', 'saveRules', 'addField', 'findGroups', 'listFields', 'getHistory', 'addSamples', 'removeSamples', 'getTips', 'setTips',
-  'verifyHistory', 'pageStatus', 'macroStatus',
+  'verifyHistory', 'pageStatus', 'macroStatus', 'projectInfo',
 ];
 
 /** defineCalls(new Resolver()).getDefinitions() is the resolver handler. */

@@ -289,16 +289,43 @@ export function createJira({ request, typeId }) {
     },
 
     // ---- sample tickets ---------------------------------------------------------------------------
-    async createSample(project, summary) {
+    /**
+     * items: [{ field, value }] of Jira's own fields to set in the same call, so the ticket starts with them and its history
+     * shows no change. A create screen without one of them makes Jira refuse, so then it is made without them.
+     * Returns { id, key, set: [field ids set here] }.
+     */
+    async createSample(project, summary, items = []) {
       // A service project may have no Task, and its Change or Problem types can need more fields, so plain request types come next.
       const plain = SAMPLE_TYPES.map((name) => project.issueTypes.find((t) => !t.subtask && t.name === name)).find(Boolean);
       const type = plain ?? project.issueTypes.find((t) => !t.subtask && (t.hierarchyLevel ?? 0) === 0);
       if (!type) fail('jira-failed');
-      const made = await send('app', route`/rest/api/3/issue`, 'POST', {
-        fields: { project: { id: project.id }, issuetype: { id: type.id }, summary },
+      const own = items.filter((i) => i.field.source === 'jira');
+      const create = (extra) => send('app', route`/rest/api/3/issue`, 'POST', {
+        fields: { project: { id: project.id }, issuetype: { id: type.id }, summary, ...Object.fromEntries(extra.map((i) => [i.field.id, toJira(i.field, i.value)])) },
         properties: [{ key: SAMPLE_PROPERTY, value: { sample: true } }],
       });
-      return { id: String(made.id), key: made.key };
+      if (own.length) {
+        try {
+          const made = await create(own);
+          return { id: String(made.id), key: made.key, set: own.map((i) => i.field.id) };
+        } catch (error) {
+          if (!error.refused) throw error;
+        }
+      }
+      const made = await create([]);
+      return { id: String(made.id), key: made.key, set: [] };
+    },
+    /** Names of the priorities this project offers, in Jira's order. As the user. Empty when Jira does not say. */
+    async priorities(projectId) {
+      const names = [];
+      for (let startAt = 0, last = false; !last && startAt < 500;) {
+        const page = await send('user', route`/rest/api/3/priority/search?projectId=${projectId}&startAt=${startAt}&maxResults=100`);
+        const values = page?.values ?? [];
+        names.push(...values.map((p) => p.name).filter(Boolean));
+        startAt += values.length;
+        last = page?.isLast !== false || !values.length;
+      }
+      return [...new Set(names)];
     },
     async isMarkedSample(issueId) {
       try {
