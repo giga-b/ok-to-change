@@ -103,7 +103,8 @@ test('reasonLine names the field', () => {
 
 test('whoRow: team, answered team, blockers', () => {
   const v = base();
-  assert.equal(whoRow('cat', v).sub.text, 'Sam Ortiz');
+  assert.equal(whoRow('cat', v).sub, null, 'a real ticket never shows the sample person');
+  assert.equal(whoRow('cat', base({ sample: true })).sub.text, 'Sam Ortiz');
   assert.equal(whoRow('cat', v, { cat: { name: 'Ana' } }).sub.text, 'Ana');
   assert.equal(whoRow('set', v).sub, null);
   assert.deepEqual(whoRow('blockers', v).label, { text: 'EVT-13 Floor plan' });

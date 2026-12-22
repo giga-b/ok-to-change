@@ -41,6 +41,8 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
   const teamName = (config, id) => (id === ASKER ? text('server.asker') : config.teams.find((t) => t.id === id)?.name ?? id);
   const listNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${text('server.and')} ${names.at(-1)}`);
   const leadName = (team) => team.sampleName || text('server.sample.lead', { team: team.name });
+  /** Teams as a screen gets them. A sample person's name, such as the Catering lead, is only for sample tickets. */
+  const teamsFor = (config, sample) => (sample ? config.teams : config.teams.map(({ sampleName, ...team }) => team));
 
   // ---- email -------------------------------------------------------------------------------------
 
@@ -605,7 +607,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
         canAnswer: state ? answerable([...teams, ...((persona(ctx) ? !ctx.acting : by?.accountId === accountId) ? [ASKER] : [])], left, state, accountId, sample) : [],
         isAsker: persona(ctx) ? !ctx.acting : !by || by.accountId === accountId,
       },
-      config: { fields: config.fields, teams: config.teams, rules: config.rules, buttons: config.buttons },
+      config: { fields: config.fields, teams: teamsFor(config, sample), rules: config.rules, buttons: config.buttons },
       values: issue.values,
       choices,
       blockers: issue.blockers.map(({ key, summary, url, done }) => ({ key, summary, url, done })),
@@ -657,7 +659,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
 
     const rows = await inBatches(open.filter((r) => seen.has(r.issueId)), async ({ issueId, waiting, declined }) => {
       const issue = seen.get(issueId);
-      const head = { issue: headOf(issue), teams: config.teams };
+      const head = { issue: headOf(issue), teams: teamsFor(config, false) };
       if (!waiting) {
         return { ...head, by: declined.by, at: declined.at, state: 'declined', changes: declined.changes, left: [{ id: declined.team, label: declined.teamName }], canAnswer: [] };
       }

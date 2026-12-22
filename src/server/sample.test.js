@@ -56,7 +56,13 @@ test('a ticket that only carries the mark is not a sample', async () => {
   w.issues.get('1').properties[PROPERTY] = { v: 1 }; // anyone who can edit a ticket can add this
   w.config().teams[0].sampleName = 'Mia';
   await w.ask();
-  assert.equal((await w.ok('eve', 'getTicket', { as: 'catering' })).sample, false);
+  const real = await w.ok('eve', 'getTicket', { as: 'catering' });
+  assert.equal(real.sample, false);
+  // A sample person's name never reaches a real ticket's panel, nor the Overview.
+  assert.ok(real.config.teams.every((t) => !('sampleName' in t)));
+  const { rows } = await w.ok('ann', 'getOverview', {}, null);
+  assert.ok(rows.length > 0 && rows.every((r) => r.teams.every((t) => !('sampleName' in t))));
+  assert.equal(JSON.stringify(real).includes('Mia'), false);
   assert.equal(await w.code('eve', 'answer', { teamId: 'catering', yes: true, as: 'catering' }), 'not-member');
   for (const call of ['sampleFinishBlocker', 'sampleChangeOutside']) assert.equal(await w.code('ann', call), 'not-sample');
 });

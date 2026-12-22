@@ -136,7 +136,8 @@ export function whoRow(id, view, answers = {}) {
     return { id, blockers: false, team: { id, name: '', icon: 'user', color: 'gray' }, label: { key: 'ticket.asker.label' }, sub: who ? { text: who } : null };
   }
   const team = teamOf(view.config.teams, id);
-  const who = answers[id]?.name || team?.sampleName || '';
+  // A sample person's name only on a sample ticket. On a real one, only the person who answered.
+  const who = answers[id]?.name || (view.sample ? team?.sampleName : '') || '';
   return { id, blockers: false, team: team ?? { id, name: id, icon: 'user', color: 'gray' }, label: { text: team?.name ?? id }, sub: who ? { text: who } : null };
 }
 
