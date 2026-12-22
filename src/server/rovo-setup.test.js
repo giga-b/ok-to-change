@@ -67,7 +67,7 @@ test('add-rule: "notify catering if guests go over 50" is saved and read back', 
   assert.equal(r.summary, [
     "✅ **Rule added**",
     "- **Project:** EVT",
-    "- **Rule 3:** when Guests goes above 50, the change waits for Catering and Rooms.",
+    "- **Rule 4:** when Guests goes above 50, the change waits for Catering and Rooms.",
     "- **Note:** Rule 1 already covers this.",
   ].join('\n'));
   assert.equal(version(w), 2);
@@ -144,13 +144,13 @@ test('add-rule and get-setup flag a rule that can never match, but still save it
   const w = ready();
   const r = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '30', teams: 'Catering', andOr: 'and', more: 'Guests is empty' });
   assert.equal(r.outcome, 'saved', 'a warning, not a refusal');
-  assert.match(r.summary, /- \*\*Note:\*\* Rule 3 can never match: no Guests value meets all its conditions\. Change or remove a condition\./);
+  assert.match(r.summary, /- \*\*Note:\*\* Rule 4 can never match: no Guests value meets all its conditions\. Change or remove a condition\./);
   const setup = await run(w, 'ann', 'getSetup');
-  assert.match(setup.summary, /- \*\*Note:\*\* Rule 3 can never match: no Guests value meets all its conditions/);
+  assert.match(setup.summary, /- \*\*Note:\*\* Rule 4 can never match: no Guests value meets all its conditions/);
   assert.equal(setup.summary.match(/can never match/g).length, 1, 'only that rule is flagged');
-  const changed = await run(w, 'adam', 'changeRule', { rule: '3', more: 'Guests below 20' });
-  assert.match(changed.summary, /Rule 3 can never match/);
-  const fixed = await run(w, 'adam', 'changeRule', { rule: '3', more: 'none' });
+  const changed = await run(w, 'adam', 'changeRule', { rule: '4', more: 'Guests below 20' });
+  assert.match(changed.summary, /Rule 4 can never match/);
+  const fixed = await run(w, 'adam', 'changeRule', { rule: '4', more: 'none' });
   assert.doesNotMatch(fixed.summary, /can never match/);
 });
 
@@ -159,7 +159,7 @@ test('add-rule with more conditions: "Guests above 30 and Room is Hall A" in one
   const r = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '30', teams: 'Catering', andOr: 'and', more: 'Room is Hall A' });
   assert.equal(r.outcome, 'saved');
   assert.deepEqual(w.config().rules.at(-1), { id: 'rule-4', field: 'customfield_1', op: 'above', value: '30', needs: ['catering'], join: 'and', more: [{ field: 'customfield_2', op: 'is', value: 'Hall A' }] });
-  assert.match(r.summary, /- \*\*Rule 3:\*\* when Guests is above 30 and Room is Hall A, the change waits for Catering\./);
+  assert.match(r.summary, /- \*\*Rule 4:\*\* when Guests is above 30 and Room is Hall A, the change waits for Catering\./);
   const or = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'over', value: '40', teams: 'Rooms', andOr: 'either', more: 'Guests less than 10; Room changes' });
   assert.deepEqual(w.config().rules.at(-1).more, [{ field: 'customfield_1', op: 'below', value: '10' }, { field: 'customfield_2', op: 'changes', value: '' }]);
   assert.match(or.summary, /when Guests is above 40 or Guests is below 10 or Room changes, the change waits for Rooms\./);
@@ -336,8 +336,8 @@ test('add-detail with a rule: watch a new detail and add its rule in one save', 
     "- **Project:** EVT",
     "- **Detail:** Budget",
     "- **Look:** icon tag, no color",
-    "- **Rule 4:** when Budget goes above 500, the change waits for Catering.",
-    "- **Also added:** Rule 5: any other change to Budget waits for the person asking. That keeps every change on record. Change that rule to let it save right away.",
+    "- **Rule 5:** when Budget goes above 500, the change waits for Catering.",
+    "- **Also added:** Rule 4: any other change to Budget waits for the person asking. That keeps every change on record. Change that rule to let it save right away.",
   ].join('\n'));
 });
 
@@ -451,24 +451,25 @@ test('"is not" and "is empty": add-rule and change-rule read the plain words, an
   const changed = await run(w, 'adam', 'changeRule', { rule: 'rule-4', condition: 'is empty' });
   assert.equal(changed.outcome, 'saved');
   assert.deepEqual(w.config().rules.find((r) => r.id === 'rule-4'), { id: 'rule-4', field: 'customfield_2', op: 'empty', value: '', needs: ['rooms'] });
-  assert.match((await run(w, 'ann', 'getSetup')).summary, /- \*\*Rule 3:\*\* when Room is empty, the change waits for Rooms\./);
+  assert.match((await run(w, 'ann', 'getSetup')).summary, /- \*\*Rule 4:\*\* when Room is empty, the change waits for Rooms\./);
 });
 
-test('get-setup lists a detail\'s "any other change" rule after its other rules; ids, numbers and the saved order agree', async () => {
+test('get-setup numbers rules as the Rules tab shows them, an "any other change" rule where it sits, so rule 4 is the same row in both', async () => {
   const w = ready();
   const config = w.config();
-  // As saved: Day's "any other change" rule comes before Day's "changes" rule.
+  // As saved: Day's "any other change" rule comes before Day's "changes" rule, and the Rules tab shows them so.
   const rules = [...config.rules, { id: 'rule-4', field: 'duedate', op: 'other', value: '', needs: [] }, { id: 'rule-5', field: 'duedate', op: 'changes', value: '', needs: ['rooms'] }];
   w.kvs.data.set('config:100', { ...config, rules });
-  assert.deepEqual(listed(rules).map((r) => r.id), ['r1', 'r2', 'r3', 'rule-5', 'rule-4']);
-  assert.deepEqual(listed(config.rules).map((r) => r.id), ['r1', 'r2', 'r3'], 'already in order: unchanged');
+  assert.deepEqual(listed(rules).map((r) => r.id), rules.map((r) => r.id), 'the saved order, which is the Rules tab order');
   const r = await run(w, 'ann', 'getSetup');
-  assert.deepEqual(r.rules.slice(3).map((x) => [x.number, x.id]), [[4, 'rule-5'], [5, 'rule-4']]);
-  assert.match(r.summary, /- \*\*Rule 4:\*\* when Day changes, the change waits for Rooms\.\n- \*\*Rule 5:\*\* any other change to Day saves right away\./);
-  // A number means the rule shown with that number. The saved order is left as it was.
-  await run(w, 'adam', 'changeRule', { rule: '4', teams: 'Catering' });
+  assert.deepEqual(r.rules.map((x) => [x.number, x.id]), rules.map((x, i) => [i + 1, x.id]));
+  assert.match(r.summary, /- \*\*Rule 4:\*\* any other change to Day saves right away\.\n- \*\*Rule 5:\*\* when Day changes, the change waits for Rooms\./);
+  // "change rule 5" changes the fifth row of the Rules tab. The saved order is left as it was.
+  await run(w, 'adam', 'changeRule', { rule: '5', teams: 'Catering' });
   assert.deepEqual(w.config().rules.map((x) => x.id), ['r1', 'r2', 'r3', 'rule-4', 'rule-5']);
   assert.deepEqual(w.config().rules.find((x) => x.id === 'rule-5').needs, ['catering']);
+  assert.equal((await run(w, 'adam', 'removeItem', { kind: 'rule', which: '4' })).outcome, 'saved');
+  assert.deepEqual(w.config().rules.map((x) => x.id), ['r1', 'r2', 'r3', 'rule-5'], 'rule 4 was the fourth row');
 });
 
 test('set-up-project: a template, its sample tickets, a group for a template team and one more rule, in one save', async () => {
@@ -486,7 +487,7 @@ test('set-up-project: a template, its sample tickets, a group for a template tea
   assert.equal(lines[0], '✅ **EVT is set up**');
   assert.ok(lines.includes('- **Template:** Event booking'));
   assert.ok(lines.includes('- **Teams:** Catering, Room setup, Entertainment and Security'));
-  assert.ok(lines.includes('- **Rule 4:** when Guests goes above 100, the change waits for Security and Catering.'), 'listed before the "any other change" rule');
+  assert.ok(lines.includes('- **Rule 5:** when Guests goes above 100, the change waits for Security and Catering.'), 'numbered as on the Rules tab');
   assert.ok(lines.includes('- **Sample tickets:** 3 added, to try it with'));
   assert.ok(lines.includes('- **Note:** No Jira group yet for Room setup, Entertainment and Security, so nobody gets their email. Link one on the Rules tab, or ask me.'));
 });
@@ -525,7 +526,7 @@ test('set-up-project: a project that is set up already is refused unless the per
   const before = JSON.stringify(w.config());
   const r = await run(w, 'adam', 'setUpProject', { template: 'it service desk' });
   assert.deepEqual([r.code, r.changed], ['alreadySetUp', false]);
-  assert.equal(r.summary, 'ℹ️ **Already set up**\n- **Why:** EVT is set up already, with 3 details, 3 teams and 3 rules. I can add to it or change it instead. Or say replace to start again: that removes every detail, team and rule it has now.');
+  assert.equal(r.summary, 'ℹ️ **Already set up**\n- **Why:** EVT is set up already, with 3 details, 3 teams and 3 rules.\n- **Next step:** Add to it, or replace it? Replace removes every detail, team and rule it has now.');
   assert.equal(JSON.stringify(w.config()), before);
   const again = await run(w, 'adam', 'setUpProject', { template: 'software release', replace: 'yes' });
   assert.equal(again.outcome, 'saved');
@@ -559,7 +560,7 @@ test('can-set-up shows what set-up-project would make, and changes nothing', asy
   assert.ok(lines.includes('- **Template:** Event booking'));
   assert.ok(lines.includes('- **Details:** Guests, Start time and Room'));
   assert.ok(lines.includes('- **Teams:** Catering, Room setup, Entertainment and Security'));
-  assert.ok(lines.includes('- **Rule 4:** when Guests goes above 100, the change waits for Security and Catering.'));
+  assert.ok(lines.includes('- **Rule 5:** when Guests goes above 100, the change waits for Security and Catering.'));
   assert.ok(lines.includes('- **Sample tickets:** Added after the setup, to try it with'));
   assert.equal(lines.at(-1), '- **Next step:** Nothing has changed yet. Say yes and I will set it up.');
   assert.deepEqual([w.config(), w.fields.length, w.issues.size], [undefined, fields, 0], 'no setup, no Jira field, no ticket');
@@ -576,6 +577,9 @@ test('B1: "Set up project EVT with the Event booking template" on a set up proje
   assert.deepEqual([r.code, r.changed], ['alreadySetUp', false]);
   assert.match(r.summary, /^ℹ️ \*\*Already set up\*\*\n- \*\*Why:\*\* EVT is set up already/);
   assert.equal(w.keys('whatif:').length, 0, 'a refused check leaves no note');
+  // The first step of "Set up EVT": the project alone gives the same card, which asks one question.
+  const first = await call(w, 'adam', 'canSetUp', {});
+  assert.equal(first.summary, 'ℹ️ **Already set up**\n- **Why:** EVT is set up already, with 3 details, 3 teams and 3 rules.\n- **Next step:** Add to it, or replace it? Replace removes every detail, team and rule it has now.');
   // Even if the agent skipped the check, the write says the same and saves nothing.
   assert.equal((await call(w, 'adam', 'setUpProject', { template: 'Event booking' })).code, 'alreadySetUp');
   assert.equal(JSON.stringify(w.config()), before);

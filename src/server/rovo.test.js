@@ -231,6 +231,10 @@ test('prompt: a new setup offers both ways first, lists the six things in order,
   assert.match(p, /ask ONE question per turn, in that order/);
   assert.match(p, /"skip" or "use the template's"/);
   assert.match(p, /can-set-up, then set-up-project after a yes/);
+  // A project that is set up already: its own card, one question, and the template only after replace.
+  assert.match(p, /call can-set-up with only the project first\. If its card starts with ℹ️ \*\*Already set up\*\*, show it as it is, ask only "Add to it, or replace it\?"/);
+  assert.match(p, /ask about a template on the next turn, only after replace/);
+  assert.ok(p.indexOf('call can-set-up with only the project first') < p.indexOf("Here's what I need"), 'checked before the opener');
   assert.ok(p.length < 9000, `prompt stays compact (${p.length})`);
   assert.doesNotMatch(p, /—/);
 });

@@ -518,7 +518,7 @@
         "unknownCondition": "\"{name}\" does not start with a watched detail in {project}. Start each condition with a detail name, such as Room is Hall A.",
         "unclearCondition": "I cannot tell where one condition ends in \"{name}\". Put a ; between conditions, such as Room is Hall A; Budget above 5000.",
         "noMore": "That rule has only one condition, so there is no and or or to change. Give it more conditions first.",
-        "alreadySetUp": "{project} is set up already, with {details} details, {teams} teams and {rules} rules. I can add to it or change it instead. Or say replace to start again: that removes every detail, team and rule it has now.",
+        "alreadySetUp": "{project} is set up already, with {details} details, {teams} teams and {rules} rules.",
         "samplesNeedTemplate": "Sample tickets come with a template. Pick Event booking, Software release or IT service desk, or leave the samples out.",
         "setUpNothing": "Pick a template, or name at least one ticket detail to watch, such as Budget.",
         "ruleWords": "I cannot read the rule \"{name}\". Write it like this: Guests above 30 needs Catering, Rooms.",
@@ -722,6 +722,7 @@
     "next": {
       "whatIf": "Nothing has changed yet. Say yes and I will ask for it.",
       "whatIfSaves": "Nothing has changed yet. Say yes and I will save it.",
+      "addOrReplace": "Add to it, or replace it? Replace removes every detail, team and rule it has now.",
       "notYet": "You can't ask for this yet: {ticket} already has a change waiting ({change}). Answer or cancel that one first.",
       "busy": "Finish or cancel the waiting change first. Nothing new was asked.",
       "answer": "Tell me \"{yes}\" or \"{no}\" if you are on one of these teams.",

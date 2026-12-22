@@ -193,21 +193,10 @@ export function ruleText(config, rule) {
   return rule.needs.length ? say('setup.rule.waits', { when, who }) : say('setup.rule.nobody', { when });
 }
 /**
- * The rules in the order the chat lists them: as saved, except that a detail's "any other change" rule
- * comes after that detail's other rules, so it reads as "the rest". Ids and the saved order never change.
+ * The rules in the order the chat lists them: as saved, the same order the Rules tab shows, so "rule 4" is the
+ * same row in both places. An "any other change" rule stays where it sits.
  */
-export function listed(rules) {
-  const out = [...rules];
-  for (const rule of rules.filter((r) => r.op === 'other')) {
-    const from = out.indexOf(rule);
-    const last = out.reduce((at, r, i) => (r.op !== 'other' && r.field === rule.field ? i : at), -1);
-    if (last > from) {
-      out.splice(from, 1);
-      out.splice(last, 0, rule);
-    }
-  }
-  return out;
-}
+export const listed = (rules) => [...rules];
 /** A rule's number as the chat lists it, from 1. change-rule and remove-item read numbers the same way. */
 const numberOf = (config, rule) => listed(config.rules).indexOf(rule) + 1;
 const ruleLine = (config, rule) => say('setup.rule.line', { number: numberOf(config, rule), text: ruleText(config, rule) });
@@ -529,7 +518,8 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
         after: (saved, p) => {
           const got = saved.fields.find((f) => f.id === field.id);
           if (!got) return lost(p);
-          const rules = listed(saved.rules).filter((r) => r.field === got.id);
+          // The rule asked for first, then the standard one, whatever their numbers.
+          const rules = listed(saved.rules).filter((r) => r.field === got.id).sort((a, b) => isStandard(a) - isStandard(b));
           return card(rule ? 'detailAddedRule' : 'detailAdded', {}, [
             ['project', p.key], ['detail', got.name], ['look', lookText(got.icon, got.color)],
             // Every new detail also gets the standard rule. Say so plainly, so it never looks like a surprise.
@@ -649,7 +639,7 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
     if (withSamples && template === 'none') refuse('samplesNeedTemplate');
     const old = await changes.getConfig(project.id);
     const counts = { details: old.fields.length, teams: old.teams.length, rules: old.rules.length };
-    if ((counts.details || counts.teams || counts.rules) && !replace) refuse('alreadySetUp', { project: project.key, ...counts }, { status: 'alreadySetUp' });
+    if ((counts.details || counts.teams || counts.rules) && !replace) refuse('alreadySetUp', {}, { status: 'alreadySetUp', rows: [['why', say('setup.error.alreadySetUp', { project: project.key, ...counts })], ['next', say('next.addOrReplace')]] });
     const details = itemsOf(payload.details, { what: 'details' });
     const teams = itemsOf(payload.teams, { what: 'teams' });
     const rules = itemsOf(payload.rules, { commas: false, max: 20, what: 'rules' });
