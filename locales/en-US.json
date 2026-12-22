@@ -122,7 +122,7 @@
         "jira": "{names}: Jira's own field. If anyone changes it outside this app, the ticket is flagged and you can put it back.",
         "itOne": "it",
         "itMany": "them",
-        "add": "Add team",
+        "add": "Choose team",
         "rest": "Not covered above",
         "free": "Nobody: saves right away",
         "default": "A detail with no matching rule waits until the person asking confirms it, so every change is on record. To let a detail save right away, give it an \"any other change\" rule with nobody in it.",
