@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="128" viewBox="0 0 420 128">
+  <rect x="1" y="1" width="418" height="126" rx="14" fill="#FFFFFF" stroke="#DCDFE4" stroke-width="2"/>
+  <clipPath id="c"><rect x="1" y="1" width="418" height="126" rx="14"/></clipPath><rect x="0" y="0" width="10" height="128" fill="#6E5DC6" clip-path="url(#c)"/>
+  <g transform="translate(28 26)">
+    <rect width="76" height="76" rx="16" fill="#6E5DC6"/>
+    <rect x="15" y="17" width="46" height="44" rx="7" fill="#FFFFFF"/>
+    <rect x="15" y="17" width="46" height="12" rx="6" fill="#FFFFFF"/>
+    <rect x="15" y="25" width="46" height="4" fill="#6E5DC6" opacity="0.35"/>
+    <rect x="24" y="10" width="6" height="14" rx="3" fill="#FFFFFF"/>
+    <rect x="46" y="10" width="6" height="14" rx="3" fill="#FFFFFF"/>
+    <path d="M27 45l7 7 15-16" fill="none" stroke="#1F845A" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="124" y="58" font-size="26" font-weight="700" fill="#172B4D">Ok to Change Events</text>
+    <text x="124" y="84" font-size="15" fill="#44546F">Built for event teams, with a countdown</text>
+  </g>
+</svg>

@@ -1,3 +1,13 @@
+<table>
+<tr>
+<td align="center"><a href="https://github.com/giga-b/ok-to-change"><img src="docs/brand/ok-to-change.svg" width="380" alt="Ok to Change"></a><br><b>You are here</b></td>
+<td align="center"><a href="https://github.com/giga-b/ok-to-change-events"><img src="docs/brand/ok-to-change-events.svg" width="380" alt="Ok to Change Events"></a><br><a href="https://github.com/giga-b/ok-to-change-events"><b>Open the Ok to Change Events code →</b></a></td>
+</tr>
+</table>
+
+> [!NOTE]
+> **Two Codegeist 2026 entries, two repos.** [Ok to Change](https://devpost.com/software/ok-to-change) is the app for any Jira team. [Ok to Change Events](https://devpost.com/software/ok-to-change-events) is its version for event teams. The Events entry's "Try it out" link points here by mistake. Its code is at [giga-b/ok-to-change-events](https://github.com/giga-b/ok-to-change-events).
+
 # Ok to Change
 
 A Jira app that holds a change to a watched ticket detail, such as a guest count or a date, until the teams that the rules name confirm it.
