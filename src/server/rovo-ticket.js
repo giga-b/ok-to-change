@@ -1,0 +1,297 @@
+// Rovo actions for the ticket side: lists like the Overview and History pages, and asking for, answering,
+// cancelling and finishing. Each one runs the same server path as the ticket panel or the project page, as the
+// person asking, so the same checks apply. Each answer is read back from Jira and storage after the work is done.
+import { ASKER, BLOCKERS } from '../engine/engine.js';
+import * as model from '../ui/page/model.js';
+import { AppError } from './jira.js';
+import { list, say } from './rovo.js';
+import { Refusal, choices, clean, given, norm, pick, projectFrom, refuse } from './rovo-setup.js';
+
+const MAX_ROWS = 10;
+const KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
+const HOUR = 3_600_000;
+
+// Plain words for each list. Anything else is refused.
+const FILTERS = {
+  all: ['all', 'everything', 'waiting', 'open', 'overview'],
+  'for-me': ['for-me', 'for me', 'waiting for me', 'mine', 'me', 'my answer', 'to answer'],
+  'asked-by-me': ['asked-by-me', 'asked by me', 'i asked', 'i asked for', 'my changes', 'my requests'],
+  'done-by-me': ['done-by-me', 'done by me', 'i confirmed', 'i answered', 'i completed', 'i confirmed or declined', 'answered by me'],
+  history: ['history', 'recent', 'recent history', 'past', 'done'],
+  team: ['team', 'waiting for team'],
+  person: ['person', 'waiting on person', 'someone'],
+};
+const YES = ['confirm', 'yes', 'approve', 'accept', 'ok', 'okay'];
+const NO = ['decline', 'no', 'reject', 'deny', 'refuse'];
+
+const tr = (key) => `ticket.error.${key}`;
+const changeText = (field, from, to) => say('ticket.change', { field, from: from || '-', to: to || '-' });
+
+export function filterOf(wanted) {
+  const w = norm(wanted) || 'all';
+  const found = Object.keys(FILTERS).find((k) => FILTERS[k].includes(w));
+  return found ?? refuse('badChoice', { what: say('ticket.what.filter'), name: clean(wanted), choices: list(Object.keys(FILTERS)) });
+}
+
+/** "3 hours ago" and the like, from an ISO time. */
+export function ago(at, nowMs) {
+  const ms = nowMs - Date.parse(at);
+  if (!(ms >= 0)) return '';
+  const count = (unit) => Math.floor(ms / unit);
+  if (ms < 60_000) return say('ticket.age.now');
+  if (ms < HOUR) return say(count(60_000) === 1 ? 'ticket.age.minuteOne' : 'ticket.age.minutes', { count: count(60_000) });
+  if (ms < 48 * HOUR) return say(count(HOUR) === 1 ? 'ticket.age.hourOne' : 'ticket.age.hours', { count: count(HOUR) });
+  return say('ticket.age.days', { count: count(24 * HOUR) });
+}
+
+export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
+  /** The ticket key from the chat, or the ticket on screen. */
+  function keyOf(payload) {
+    const key = clean(payload.ticket).toUpperCase() || clean(payload.context?.jira?.issueKey).toUpperCase();
+    if (!KEY.test(key)) refuse(tr('badTicket'));
+    return key;
+  }
+
+  /** Opens the ticket as the person, the way every panel call starts. A ticket they cannot see is not found. */
+  async function openTicket(accountId, key) {
+    try {
+      return await changes.open({ accountId, issueId: key });
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'not-found') refuse(tr('notFound'), { ticket: key });
+      if (error instanceof AppError && error.code === 'no-permission') refuse(tr('noPermission'), { ticket: key });
+      throw error;
+    }
+  }
+
+  const nameOf = (config, id) => config.fields.find((f) => f.id === id)?.name ?? id;
+  const whoOf = (view, ids) => {
+    const open = (view.blockers ?? []).filter((b) => !b.done).map((b) => b.key);
+    return list(ids.map((id) => {
+      if (id === BLOCKERS) return open.length ? say('blockers', { keys: open.join(', ') }) : say('blockersOnly');
+      if (id === ASKER) return say('asker');
+      return view.config.teams.find((t) => t.id === id)?.name ?? id;
+    }));
+  };
+  const changesOf = (view, items) => list(items.map((c) => changeText(nameOf(view.config, c.field), c.from, c.to)));
+
+  /** What is true on the ticket now, in one line. Read from the view, never from the input. */
+  function stateText(view) {
+    const ticket = view.issue.key;
+    if (view.waiting) return say('ticket.now.waiting', { ticket, changes: changesOf(view, view.waiting.changes), who: whoOf(view, view.waiting.left) });
+    if (view.declined) return say('ticket.now.declined', { ticket, changes: changesOf(view, view.declined.changes), team: whoOf(view, [view.declined.team]) });
+    return say('ticket.now.none', { ticket });
+  }
+
+  // ---- lists ------------------------------------------------------------------------------------------
+
+  /** The person named in the chat: someone who asked for a change on the list, or someone Jira finds by name. */
+  async function personOf(name, rows, project) {
+    const known = new Map();
+    for (const r of rows) if (r.by?.accountId) known.set(r.by.accountId, r.by.name);
+    let found = [];
+    try {
+      found = await jira.findPeople(clean(name).slice(0, 100));
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+    }
+    for (const p of found) if (!known.has(p.accountId)) known.set(p.accountId, p.name);
+    const people = [...known].map(([id, n]) => ({ id, name: n }));
+    if (!people.length) refuse(tr('noPerson'), { name: clean(name), project });
+    return pick(people, name, 'person', project);
+  }
+
+  /** Teams the person is in, read as the asker so Jira decides if they may see it. Null when they may not. */
+  async function teamsOfPerson(accountId, config) {
+    try {
+      const groups = await jira.groupsOf(accountId, 'user');
+      return config.teams.filter((t) => t.groupId && groups.has(t.groupId)).map((t) => t.id);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      return null;
+    }
+  }
+
+  function openLine(config, r) {
+    const items = list(r.changes.map((c) => changeText(nameOf(config, c.field), c.from, c.to)));
+    const base = { ticket: r.issue.key, changes: items, by: r.by?.name ?? '', age: ago(r.at, now()) };
+    return r.state === 'declined'
+      ? say('ticket.row.declined', { ...base, team: list(r.left.map((l) => l.label)) })
+      : say('ticket.row.waiting', { ...base, who: list(r.left.map((l) => l.label)) });
+  }
+  function historyLine(r) {
+    return say('ticket.row.history', {
+      ticket: r.issue.key, change: changeText(r.change.field, r.change.from, r.change.to), status: say(`ticket.status.${r.status}`), by: r.by?.name ?? '', age: ago(r.at, now()),
+    });
+  }
+
+  async function listChanges(payload, { accountId }) {
+    const project = await projectFrom(jira, payload);
+    const filter = filterOf(payload.filter);
+    const history = filter === 'history' || filter === 'done-by-me';
+    const config = await changes.getConfig(project.id);
+    let rows;
+    let label;
+    let note = '';
+    if (history) {
+      const all = (await changes.getHistory({ projectId: project.id })).rows;
+      rows = filter === 'history' ? all : all.filter((r) => r.answered.some((p) => p.accountId === accountId) || (r.by?.accountId === accountId && ['saved', 'changed'].includes(r.status)));
+      label = say(`ticket.list.${filter}`);
+    } else {
+      const all = (await changes.getOverview({ accountId, projectId: project.id, act: false })).rows;
+      if (filter === 'all') rows = all;
+      if (filter === 'for-me') rows = all.filter((r) => model.answerTeams(r).length > 0);
+      if (filter === 'asked-by-me') rows = all.filter((r) => r.by?.accountId === accountId);
+      if (filter === 'team') {
+        const team = pick(config.teams, payload.name, 'team', project.key);
+        rows = all.filter((r) => r.state === 'waiting' && r.left.some((l) => l.id === team.id));
+        label = say('ticket.list.team', { name: team.name });
+      }
+      if (filter === 'person') {
+        const person = await personOf(payload.name, all, project.key);
+        const teams = await teamsOfPerson(person.id, config);
+        if (teams === null) note = ` ${say('ticket.list.askedOnly', { name: person.name })}`;
+        rows = all.filter((r) => r.by?.accountId === person.id || (r.state === 'waiting' && r.left.some((l) => (teams ?? []).includes(l.id))));
+        label = say('ticket.list.person', { name: person.name });
+      }
+      label ??= say(`ticket.list.${filter}`);
+    }
+    const shown = rows.slice(0, MAX_ROWS);
+    const more = rows.length - shown.length;
+    const lines = shown.map((r) => (history ? historyLine(r) : openLine(config, r)));
+    const head = rows.length ? say('ticket.list.count', { count: rows.length, project: project.key, label }) : say('ticket.list.none', { project: project.key, label });
+    return {
+      outcome: 'list',
+      changed: false,
+      project: project.key,
+      filter,
+      count: rows.length,
+      rows: shown.map((r, i) => ({ ticket: r.issue.key, state: r.state ?? r.status, line: lines[i], age: ago(r.at, now()) })),
+      summary: [head + note, ...lines, ...(more > 0 ? [say(history ? 'ticket.list.moreHistory' : 'ticket.list.more', { count: more })] : [])].join('\n'),
+    };
+  }
+
+  // ---- asking, answering, cancelling ----------------------------------------------------------------------
+
+  /** Panel errors in plain words. */
+  function refusalFor(error, key, extra = {}) {
+    if (!(error instanceof AppError)) return error;
+    const known = ['no-permission', 'busy', 'same', 'number', 'empty', 'stale', 'not-member', 'own-change', 'not-asker', 'already', 'not-needed', 'reason'];
+    const code = known.includes(error.code) ? error.code : 'failed';
+    return new Refusal(tr(`panel.${code}`), { ticket: key, field: error.params?.field ?? '', ...extra });
+  }
+
+  async function proposeChange(payload, { accountId }) {
+    const key = keyOf(payload);
+    const ctx = await openTicket(accountId, key);
+    const field = pick(ctx.config.fields, payload.detail, 'detail', ctx.issue.projectKey);
+    const value = clean(payload.value);
+    const current = ctx.issue.values[field.id] ?? '';
+    if (given(payload.from) && norm(payload.from) !== norm(current)) refuse(tr('notNow'), { ticket: key, field: field.name, value: current || '-', from: clean(payload.from) });
+    let result;
+    try {
+      result = await changes.propose(ctx, { next: { [field.id]: value }, reason: clean(payload.reason), seen: { [field.id]: current } });
+    } catch (error) {
+      throw refusalFor(error, key);
+    }
+    // Read back as the person: what the ticket holds now, and what still waits.
+    const view = await changes.getTicket(await openTicket(accountId, key), { act: false });
+    let summary;
+    if (view.waiting) summary = say('ticket.done.waits', { ticket: key, changes: changesOf(view, view.waiting.changes), who: whoOf(view, view.waiting.left) });
+    else if (result.saved) summary = say('ticket.done.saved', { ticket: key, change: changeText(field.name, current, view.values[field.id]) });
+    else summary = stateText(view);
+    return { outcome: view.waiting ? 'waiting' : result.saved ? 'saved' : 'unknown', changed: true, ticket: key, summary };
+  }
+
+  /** The waiting change on the ticket, read just now. */
+  async function waitingOn(accountId, key) {
+    const ctx = await openTicket(accountId, key);
+    const view = await changes.getTicket(ctx, { act: false });
+    if (!view.waiting) refuse(tr('nothingWaiting'), { ticket: key, now: stateText(view) });
+    return { ctx, view };
+  }
+
+  async function answerChange(payload, { accountId }) {
+    const key = keyOf(payload);
+    const w = norm(payload.decision);
+    const yes = YES.includes(w) ? true : NO.includes(w) ? false : refuse('badChoice', { what: say('ticket.what.decision'), name: clean(payload.decision), choices: list(['confirm', 'decline']) });
+    const { ctx, view } = await waitingOn(accountId, key);
+    const waiting = changesOf(view, view.waiting.changes);
+    // The value the person means to confirm must be the one waiting now, so nobody confirms a change they never saw.
+    if (given(payload.value) && !view.waiting.changes.some((c) => norm(c.to) === norm(payload.value))) refuse(tr('notThisOne'), { ticket: key, changes: waiting });
+    const needed = Object.keys(view.waiting.needs).filter((id) => id !== BLOCKERS).map((id) => ({ id, name: whoOf(view, [id]) }));
+    let teamId;
+    if (given(payload.team)) {
+      const w2 = norm(payload.team);
+      teamId = ['me', 'myself', 'asker', 'the person asking'].includes(w2) && needed.some((n) => n.id === ASKER) ? ASKER : pick(needed, payload.team, 'team', ctx.issue.projectKey).id;
+    } else if (view.me.canAnswer.length === 1) {
+      [teamId] = view.me.canAnswer;
+    } else if (!view.me.canAnswer.length) {
+      refuse(tr('cannotAnswer'), { ticket: key, who: whoOf(view, view.waiting.left) });
+    } else {
+      refuse(tr('whichTeam'), { ticket: key, choices: whoOf(view, view.me.canAnswer) });
+    }
+    const team = whoOf(view, [teamId]);
+    if (!yes && teamId === ASKER) refuse(tr('askerNoDecline'), { ticket: key });
+    if (!yes && !given(payload.reason)) refuse(tr('needReason'));
+    let after;
+    try {
+      after = await changes.answer(ctx, { changeId: view.waiting.id, teamId, yes, reason: yes ? '' : clean(payload.reason) });
+    } catch (error) {
+      throw refusalFor(error, key, { team });
+    }
+    const fresh = await changes.getTicket(await openTicket(accountId, key), { act: false });
+    const word = say(yes ? 'ticket.done.confirmedAs' : 'ticket.done.declinedAs', { team });
+    const end = after.saved ? say('ticket.done.allConfirmed', { ticket: key, changes: waiting }) : stateText(fresh);
+    return { outcome: yes ? 'confirmed' : 'declined', changed: true, ticket: key, summary: `${word} ${end}` };
+  }
+
+  async function cancelChange(payload, { accountId }) {
+    const key = keyOf(payload);
+    const { ctx, view } = await waitingOn(accountId, key);
+    const waiting = changesOf(view, view.waiting.changes);
+    try {
+      await changes.cancel(ctx);
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'no-permission') refuse(tr('notYours'), { ticket: key, by: view.waiting.by?.name ?? '' });
+      throw refusalFor(error, key);
+    }
+    const fresh = await changes.getTicket(await openTicket(accountId, key), { act: false });
+    if (fresh.waiting?.id === view.waiting.id) refuse(tr('panel.failed'), { ticket: key });
+    return { outcome: 'cancelled', changed: true, ticket: key, summary: say('ticket.done.cancelled', { ticket: key, changes: waiting }) };
+  }
+
+  // ---- Done -------------------------------------------------------------------------------------------
+
+  async function finishTicket(payload, { accountId }) {
+    const key = keyOf(payload);
+    const ctx = await openTicket(accountId, key);
+    if (ctx.issue.done) refuse(tr('alreadyDone'), { ticket: key });
+    // The same check the workflow runs, first, so the answer can say what is waiting.
+    const check = await checkDone({ issue: { id: ctx.issue.id } });
+    if (!check.result) {
+      const view = await changes.getTicket(ctx, { act: false });
+      if (view.waiting) refuse(tr('doneWaiting'), { ticket: key, changes: changesOf(view, view.waiting.changes), who: whoOf(view, view.waiting.left) });
+      refuse(tr('doneOutside'), { ticket: key });
+    }
+    const moves = await jira.doneTransitions(ctx.issue.id);
+    if (!moves.length) refuse(tr('noDoneMove'), { ticket: key });
+    const label = (m) => (m.to && m.to !== m.name ? say('ticket.moveTo', { name: m.name, to: m.to }) : m.name);
+    let move;
+    if (given(payload.transition)) move = pick(moves, payload.transition, 'transition', ctx.issue.projectKey);
+    else if (moves.length === 1) [move] = moves;
+    else refuse(tr('whichMove'), { ticket: key, choices: choices(moves.map(label)) });
+    try {
+      await jira.transition(ctx.issue.id, move.id);
+    } catch (error) {
+      if (error instanceof AppError) refuse(tr('moveRefused'), { ticket: key, name: move.name });
+      throw error;
+    }
+    const after = await jira.getIssue('user', ctx.issue.id);
+    if (!after.done) refuse(tr('notDoneAfter'), { ticket: key });
+    return { outcome: 'done', changed: true, ticket: key, summary: say('ticket.done.finished', { ticket: key, to: move.to || move.name }) };
+  }
+
+  return { listChanges, proposeChange, answerChange, cancelChange, finishTicket };
+}
+
+export const TICKET_ACTIONS = ['listChanges', 'proposeChange', 'answerChange', 'cancelChange', 'finishTicket'];

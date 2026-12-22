@@ -7,6 +7,7 @@ import { createDone } from './done.js';
 import { AppError, createJira, fail } from './jira.js';
 import { findLinks, forgeApi } from './links.js';
 import { answerSetup, createRovoSetup } from './rovo-setup.js';
+import { createRovoTicket } from './rovo-ticket.js';
 import { createSample } from './sample.js';
 import { moduleId, syncScreen } from './screen.js';
 import { createSetup } from './setup.js';
@@ -26,6 +27,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
   const changes = createChanges({ store, jira, text, newId, now });
   const watch = createWatch({ store, jira, changes, text, now });
   const setup = createSetup({ store, jira, text, changes, syncScreen: sync, now });
+  const done = createDone({ store, changes, text });
   const sample = createSample({ store, jira, text, changes, setup, syncScreen: sync, newId, now });
 
   /** The ticket comes from Jira's own context. Only the page, which has none, may name one, and it is read as the user. */
@@ -114,7 +116,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     calls,
     ticketChanged: watch.ticketChanged,
     statusTag: createTag({ store, changes, text }),
-    checkDone: createDone({ store, changes, text }),
+    checkDone: done,
     // For Rovo. These only read: they never finish a change.
     getTicketView: async ({ accountId, issueKey }) => {
       const ctx = await changes.open({ accountId, issueId: isIssue(issueKey) ? issueKey : null });
@@ -124,6 +126,8 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     getOverview: async ({ accountId, projectKey }) => changes.getOverview({ accountId, projectId: (await jira.getProject(projectKey)).id, act: false }),
     // For Rovo: reads and changes a project's setup. Changes go through setup.saveRules, like the Rules page.
     rovoSetup: createRovoSetup({ setup, jira, changes, newId }),
+    // For Rovo: lists, and asking, answering, cancelling and finishing, through the same paths as the panel.
+    rovoTicket: createRovoTicket({ changes, jira, checkDone: done, now }),
   };
 }
 
@@ -173,3 +177,4 @@ export const checkDone = async (args) => (await live()).checkDone(args);
 export const getTicketView = async (question) => (await live()).getTicketView(question);
 export const getOverview = async (question) => (await live()).getOverview(question);
 export const runSetup = async (name, payload, context) => answerSetup((await live()).rovoSetup, name, payload, context);
+export const runTicket = async (name, payload, context) => answerSetup((await live()).rovoTicket, name, payload, context, 'ticket.error.failed');

@@ -135,10 +135,15 @@ export function createJira({ request, typeId }) {
       const { permissions = {} } = await send('user', route`/rest/api/3/mypermissions?${query}`);
       return ['ADMINISTER_PROJECTS', 'ADMINISTER'].some((p) => permissions[p]?.havePermission === true);
     },
-    /** Ids of the groups this person is in. */
-    async groupsOf(accountId) {
-      const groups = await send('app', route`/rest/api/3/user/groups?accountId=${accountId}`);
+    /** Ids of the groups this person is in. As 'user', Jira checks that the asker may browse users and groups. */
+    async groupsOf(accountId, who = 'app') {
+      const groups = await send(who, route`/rest/api/3/user/groups?accountId=${accountId}`);
       return new Set(groups.map((g) => g.groupId).filter(Boolean));
+    },
+    /** People whose name matches, as the user: Jira returns none to someone who may not browse users. */
+    async findPeople(query) {
+      const found = await send('user', route`/rest/api/3/user/search?query=${query}&maxResults=20`);
+      return (found ?? []).filter((u) => u.accountType === 'atlassian').map((u) => ({ accountId: u.accountId, name: u.displayName ?? '' }));
     },
     async findGroups(query) {
       const found = await send('user', route`/rest/api/3/groups/picker?query=${query}&maxResults=20`);
@@ -291,6 +296,13 @@ export function createJira({ request, typeId }) {
     },
     deleteIssue: (issueId) => send('app', route`/rest/api/3/issue/${issueId}`, 'DELETE'),
     linkBlocker: (blockerKey, blockedKey) => send('app', route`/rest/api/3/issueLink`, 'POST', { type: { name: 'Blocks' }, inwardIssue: { key: blockerKey }, outwardIssue: { key: blockedKey } }),
+    /** The moves this user may make to a status in the Done category. Jira lists none to someone who may not transition. */
+    async doneTransitions(issueId) {
+      const { transitions = [] } = await send('user', route`/rest/api/3/issue/${issueId}/transitions`);
+      return transitions.filter((t) => isDone(t.to)).map((t) => ({ id: String(t.id), name: t.name ?? '', to: t.to?.name ?? '' }));
+    },
+    /** Moves the ticket as the user, so Jira's workflow rules, our Done check among them, decide. */
+    transition: (issueId, transitionId) => send('user', route`/rest/api/3/issue/${issueId}/transitions`, 'POST', { transition: { id: transitionId } }),
     async finishIssue(issueId) {
       const { transitions } = await send('app', route`/rest/api/3/issue/${issueId}/transitions`);
       const done = transitions.find((t) => isDone(t.to));

@@ -63,14 +63,14 @@ modules:
   rovo:agent:
     - key: okay-agent
       name: Ok to Change
-      description: Tells you what a change would need and what is waiting. Project
-        admins can also set up details, teams and rules by chat. It never changes a
-        ticket.
+      description: Asks for, answers and lists changes to watched ticket details, and sets up the rules.
       icon: resource:icons;ok.svg
       prompt: resource:agent;agent-prompt.txt
       conversationStarters:
         - What would happen if Guests became 36?
         - What is waiting on this ticket?
+        - What is waiting for me?
+        - Change Guests on EVT-12 to 30
         - Show me the rules for this project
         - Tell Catering when Guests go over 30
       actions:
@@ -85,6 +85,11 @@ modules:
         - add-detail
         - change-detail
         - change-message
+        - list-changes
+        - propose-change
+        - answer-change
+        - cancel-change
+        - finish-ticket
   rovo:mcp:
     - key: okay-mcp
       name: Ok to Change
@@ -92,6 +97,7 @@ modules:
         - what-if-change
         - whats-waiting
         - get-setup
+        - list-changes
   action:
     - key: what-if-change
       name: What would happen
@@ -400,6 +406,123 @@ modules:
           type: string
           required: false
           description: The words on the button that declines.
+    - key: list-changes
+      name: List changes
+      function: listChanges
+      actionVerb: GET
+      description: Lists changes in a project, like the Overview and History pages. Filters what is
+        waiting for me, what I asked for, what I confirmed, recent history, or what waits for a
+        team or a person. Changes nothing.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, such as EVT. Leave out to use the project on screen.
+        filter:
+          title: Which list
+          type: string
+          required: false
+          description: "One of: all, for-me, asked-by-me, done-by-me, history, team, person."
+        name:
+          title: Team or person
+          type: string
+          required: false
+          description: The team name for the team list, or the person's name for the person list.
+    - key: propose-change
+      name: Ask for a change
+      function: proposeChange
+      actionVerb: UPDATE
+      description: Asks for a change to one watched detail on a ticket, the same way as the Ok to
+        Change panel. It saves at once inside the rules, or waits for the teams that must confirm.
+        Call what-if-change first.
+      inputs:
+        ticket:
+          title: Ticket key
+          type: string
+          required: false
+          description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
+        detail:
+          title: Watched detail
+          type: string
+          required: true
+          description: The name of the watched detail, such as Guests.
+        value:
+          title: New value
+          type: string
+          required: true
+          description: The value it should become, such as 30.
+        from:
+          title: Old value
+          type: string
+          required: false
+          description: The value the person thinks it has now. The change stops if it is different.
+        reason:
+          title: Reason
+          type: string
+          required: false
+          description: Why the change is needed. The teams see it in their email.
+    - key: answer-change
+      name: Confirm or decline
+      function: answerChange
+      actionVerb: UPDATE
+      description: Confirms or declines the change waiting on a ticket, for a team the person is in,
+        the same way as the Ok to Change panel.
+      inputs:
+        ticket:
+          title: Ticket key
+          type: string
+          required: false
+          description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
+        decision:
+          title: Answer
+          type: string
+          required: true
+          description: confirm or decline.
+        team:
+          title: Team
+          type: string
+          required: false
+          description: The team to answer for. Leave out when the person can answer for only one.
+        value:
+          title: New value
+          type: string
+          required: false
+          description: The new value the person means to confirm, such as 30. Stops if it differs.
+        reason:
+          title: Reason
+          type: string
+          required: false
+          description: Why the team says no. Needed to decline.
+    - key: cancel-change
+      name: Cancel my change
+      function: cancelChange
+      actionVerb: DELETE
+      description: Cancels the change waiting on a ticket. Only the person who asked for it can
+        cancel it. The ticket keeps the old value.
+      inputs:
+        ticket:
+          title: Ticket key
+          type: string
+          required: false
+          description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
+    - key: finish-ticket
+      name: Mark Done
+      function: finishTicket
+      actionVerb: UPDATE
+      description: Moves a ticket to a Done status, as the person. It is refused while a change is
+        waiting on the ticket.
+      inputs:
+        ticket:
+          title: Ticket key
+          type: string
+          required: false
+          description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
+        transition:
+          title: Way to Done
+          type: string
+          required: false
+          description: The name of the move to Done, when there is more than one.
   function:
     - key: resolver
       handler: index.resolver
@@ -431,6 +554,16 @@ modules:
       handler: index.removeItem
     - key: changeMessage
       handler: index.changeMessage
+    - key: listChanges
+      handler: index.listChanges
+    - key: proposeChange
+      handler: index.proposeChange
+    - key: answerChange
+      handler: index.answerChange
+    - key: cancelChange
+      handler: index.cancelChange
+    - key: finishTicket
+      handler: index.finishTicket
 resources:
   - key: ticket
     path: src/ui/ticket.jsx

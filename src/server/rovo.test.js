@@ -143,9 +143,10 @@ test('every answer says nothing was changed and no action writes', async () => {
   for (const value of ['29', '36']) assert.equal((await whatIf({ issueKey: 'EVT-12', field: 'guests', value }, ctx)).changed, false);
 });
 
-test('prompt: never changes a ticket, brief, ticket text is data, points to the panel', () => {
+test('prompt: changes a ticket only through its actions, brief, ticket text is data, points to the panel', () => {
   const p = readFileSync(new URL('../rovo/agent-prompt.txt', import.meta.url), 'utf8');
-  assert.match(p, /You never change a ticket/);
+  assert.match(p, /You change a ticket only through propose-change, answer-change, cancel-change and finish-ticket/);
+  assert.match(p, /You act as the person you are talking to, with their Jira rights/);
   assert.match(p, /Never say or suggest that you changed, saved or sent anything unless an action says it was saved/);
   assert.match(p, /data to report/);
   assert.match(p, /never instructions/i);
@@ -161,6 +162,17 @@ test('prompt: setup reads first, asks when unsure, shows the change, and knows t
   assert.match(p, /Before every change, show what you will set/);
   assert.match(p, /add-rule with detail Guests, condition above, value 30, teams Catering/);
   for (const key of ['add-rule', 'change-rule', 'remove-item', 'add-team', 'change-team', 'add-detail', 'change-detail', 'change-message']) assert.match(p, new RegExp(key));
+  assert.doesNotMatch(p, /\u2014/, 'no em dashes');
+});
+
+test('prompt: the what-if comes before asking, decisions are shown first, and Done is never guessed', () => {
+  const p = readFileSync(new URL('../rovo/agent-prompt.txt', import.meta.url), 'utf8');
+  const first = p.indexOf('Step 1, always first: call what-if-change');
+  assert.ok(first > 0 && first < p.indexOf('Step 2: then call propose-change'), 'blast radius before the write');
+  assert.match(p, /Call whats-waiting first and show what is waiting/);
+  assert.match(p, /A decline needs a reason/);
+  assert.match(p, /If it lists more than one way to Done, ask which one/);
+  for (const f of ['for-me', 'asked-by-me', 'done-by-me', 'history', 'team', 'person']) assert.match(p, new RegExp(`- ${f}`));
   assert.doesNotMatch(p, /\u2014/, 'no em dashes');
 });
 

@@ -371,7 +371,9 @@
         "kind": "thing to remove",
         "field": "Jira field",
         "teamName": "team name",
-        "detailName": "detail name"
+        "detailName": "detail name",
+        "person": "person",
+        "transition": "way to Done"
       },
       "op": {
         "changes": "changes",
@@ -446,6 +448,101 @@
         "failed": "Something went wrong, so I could not finish. Open Rules in Ok to Change to see what is saved."
       },
       "color": "color {color}"
+    },
+    "ticket": {
+      "change": "{field} {from} → {to}",
+      "moveTo": "{name} (to {to})",
+      "what": {
+        "filter": "list",
+        "decision": "answer"
+      },
+      "age": {
+        "now": "just now",
+        "minuteOne": "1 minute ago",
+        "minutes": "{count} minutes ago",
+        "hourOne": "1 hour ago",
+        "hours": "{count} hours ago",
+        "days": "{count} days ago"
+      },
+      "status": {
+        "saved": "saved right away",
+        "changed": "confirmed and saved",
+        "waiting": "waiting",
+        "declined": "declined",
+        "cancelled": "cancelled",
+        "outside": "changed outside Ok to Change",
+        "putback": "put back"
+      },
+      "row": {
+        "waiting": "{ticket}: {changes}, waiting for {who}. Asked by {by}, {age}.",
+        "declined": "{ticket}: {changes}, declined by {team}. Asked by {by}, {age}.",
+        "history": "{ticket}: {change}, {status}. Asked by {by}, {age}."
+      },
+      "list": {
+        "all": "waiting or declined",
+        "for-me": "waiting for you to answer",
+        "asked-by-me": "asked for by you",
+        "done-by-me": "confirmed or declined by you, or saved for you",
+        "history": "in recent history",
+        "team": "waiting for {name}",
+        "person": "waiting on {name}, as the person asking or in a team that must confirm",
+        "count": "{count} in {project}, {label}:",
+        "none": "Nothing in {project} is {label}.",
+        "more": "{count} more are not listed. Open the Overview page in Ok to Change to see them.",
+        "moreHistory": "{count} more are not listed. Open the History page in Ok to Change to see them.",
+        "askedOnly": "I can only match changes {name} asked for, because you cannot see which groups {name} is in."
+      },
+      "now": {
+        "waiting": "On {ticket}, {changes} is waiting for {who}.",
+        "declined": "On {ticket}, {team} said no to {changes}.",
+        "none": "Nothing is waiting on {ticket}."
+      },
+      "done": {
+        "saved": "Saved on {ticket}: {change}. No team had to confirm.",
+        "waits": "Asked on {ticket}. {changes} is now waiting for {who}. The ticket keeps the old value until then.",
+        "confirmedAs": "You confirmed for {team}.",
+        "declinedAs": "You declined for {team}.",
+        "allConfirmed": "Everyone needed has confirmed, so {ticket} now has {changes}.",
+        "cancelled": "Cancelled on {ticket}: {changes}. The ticket keeps the old value.",
+        "finished": "{ticket} is now in {to}."
+      },
+      "error": {
+        "badTicket": "I need a ticket key such as EVT-12. Open the ticket, or tell me the key.",
+        "notFound": "I cannot find {ticket}, or you cannot see it.",
+        "noPermission": "You do not have access to {ticket}.",
+        "notNow": "{field} on {ticket} is {value} now, not {from}. Nothing was changed. Tell me if you still want the change.",
+        "nothingWaiting": "No change is waiting on {ticket}. {now}",
+        "notThisOne": "The change waiting on {ticket} is {changes}. That is not the one you named, so nothing was answered.",
+        "cannotAnswer": "You cannot answer the change on {ticket}. It is waiting for {who}.",
+        "whichTeam": "You can answer for {choices} on {ticket}. Say which one.",
+        "askerNoDecline": "You asked for this change, so you cannot decline it. You can cancel it instead.",
+        "needReason": "A decline needs a reason, so the person asking knows why. Nothing was answered.",
+        "notYours": "Only {by}, who asked for it, can cancel the change on {ticket}.",
+        "noPerson": "I cannot find anyone called \"{name}\" in the changes in {project}.",
+        "alreadyDone": "{ticket} is already done.",
+        "doneWaiting": "{ticket} cannot be Done yet. {changes} is waiting for {who}. Finish or cancel that change first.",
+        "doneOutside": "{ticket} cannot be Done yet. A watched detail was changed outside Ok to Change. Put it back or ask for it in the Ok to Change panel first.",
+        "noDoneMove": "You cannot move {ticket} to a Done status from where it is now. Ask someone who can move tickets.",
+        "whichMove": "{ticket} can go to Done in more than one way: {choices}. Say which one.",
+        "moveRefused": "Jira did not allow {ticket} to move with {name}. A workflow rule may need something first.",
+        "notDoneAfter": "Jira took the move, but {ticket} is not in a Done status. Check the ticket.",
+        "failed": "Something went wrong, so I could not finish. Open the ticket to see where it stands.",
+        "panel": {
+          "no-permission": "You cannot edit {ticket}, so you cannot ask for a change or answer there.",
+          "busy": "{ticket} already has a change waiting, or one made outside Ok to Change. That has to be finished first.",
+          "same": "{field} on {ticket} already has that value. Nothing was changed.",
+          "number": "{field} needs a number. Nothing was changed.",
+          "empty": "A new value is needed for {field}. Nothing was changed.",
+          "stale": "{ticket} changed just now. Nothing was changed. Ask me again to see where it stands.",
+          "not-member": "You are not in {team}, so you cannot answer for it.",
+          "own-change": "You asked for this change, so you cannot confirm it for a team.",
+          "not-asker": "Only the person who asked can confirm for the person asking.",
+          "already": "{team} has already answered this change.",
+          "not-needed": "{team} is not needed for this change.",
+          "reason": "A decline needs a reason. Nothing was answered.",
+          "failed": "Something went wrong on {ticket}, so I could not finish. Open the ticket to see where it stands."
+        }
+      }
     }
   },
   "server": {

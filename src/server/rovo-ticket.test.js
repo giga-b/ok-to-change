@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { createRovoActions } from './rovo.js';
+import { answerSetup } from './rovo-setup.js';
+import { TICKET_ACTIONS, ago, filterOf } from './rovo-ticket.js';
+import { ready } from './testkit.js';
+
+test.beforeEach(({ mock }) => mock.method(console, 'error', () => {}));
+
+/** One Rovo action, as this person. */
+const run = (w, user, name, payload = {}) => answerSetup(w.server(user).rovoTicket, name, payload, { accountId: user }, 'ticket.error.failed');
+const list = (w, user, filter, more = {}) => run(w, user, 'listChanges', { project: 'EVT', filter, ...more });
+
+test('lists: waiting for me, asked by me, for a team, all, as on the Overview page', async () => {
+  const w = ready();
+  await w.ask();
+  w.time += 3 * 3_600_000;
+  const mine = await list(w, 'cat', 'waiting for me');
+  assert.deepEqual([mine.outcome, mine.changed, mine.filter, mine.count], ['list', false, 'for-me', 1]);
+  assert.equal(mine.summary, '1 in EVT, waiting for you to answer:\nEVT-1: Guests 25 → 36, waiting for Catering and Rooms. Asked by Ann Asker, 3 hours ago.');
+  assert.equal((await list(w, 'eve', 'for-me')).summary, 'Nothing in EVT is waiting for you to answer.');
+  assert.equal((await list(w, 'ann', 'asked-by-me')).count, 1);
+  assert.equal((await list(w, 'cat', 'asked-by-me')).count, 0);
+  assert.equal((await list(w, 'eve', 'team', { name: 'rooms' })).count, 1);
+  assert.equal((await list(w, 'eve', 'team', { name: 'Nobody' })).count, 0);
+  assert.equal((await list(w, 'eve', 'team', { name: 'Kitchen' })).code, 'unknown');
+  assert.equal((await list(w, 'eve', 'all')).count, 1);
+  assert.equal((await list(w, 'eve', 'sideways')).code, 'badChoice');
+});
+
+test('lists: waiting on a person, as the asker or through a team; groups only when Jira lets the asker see them', async () => {
+  const w = ready();
+  await w.ask();
+  assert.equal((await list(w, 'eve', 'person', { name: 'Ann' })).count, 1, 'she asked');
+  const cat = await list(w, 'eve', 'person', { name: 'cat cook' });
+  assert.equal(cat.count, 1, 'she is in Catering');
+  assert.match(cat.summary, /waiting on Cat Cook/);
+  assert.equal((await list(w, 'eve', 'person', { name: 'Adam' })).count, 0);
+  w.noBrowse.push('eve');
+  const blind = await list(w, 'eve', 'person', { name: 'Ann' });
+  assert.equal(blind.count, 1);
+  assert.match(blind.summary, /I can only match changes Ann Asker asked for/);
+  const zed = await list(w, 'eve', 'person', { name: 'Zed' });
+  assert.equal(zed.summary, 'There is no person called "Zed" in EVT. Choices: Ann Asker. Nothing was changed.');
+  await w.ok('ann', 'cancel');
+  assert.equal((await list(w, 'eve', 'person', { name: 'Zed' })).code, 'noPerson', 'nobody to match at all');
+});
+
+test('lists: a ticket the person cannot see is left out, as on the page', async () => {
+  const w = ready();
+  await w.ask();
+  w.hidden['1'] = ['eve'];
+  assert.equal((await list(w, 'eve', 'all')).count, 0);
+  assert.equal((await list(w, 'eve', 'history')).count, 0);
+});
+
+test('lists: capped at 10 with how many more', async () => {
+  const w = ready();
+  for (let i = 2; i <= 13; i += 1) {
+    w.addIssue(String(i), { customfield_1: '25' });
+    await w.ok('ann', 'propose', { next: { customfield_1: '40' } }, String(i));
+  }
+  const r = await list(w, 'ann', 'all');
+  assert.equal(r.count, 12);
+  assert.equal(r.rows.length, 10);
+  assert.match(r.summary, /\n2 more are not listed\. Open the Overview page/);
+});
+
+test('lists: what I confirmed, and recent history', async () => {
+  const w = ready();
+  await w.ask();
+  await w.ok('cat', 'answer', { teamId: 'catering', yes: true });
+  await w.ok('rob', 'answer', { teamId: 'rooms', yes: true });
+  const done = await list(w, 'cat', 'i confirmed');
+  assert.equal(done.filter, 'done-by-me');
+  assert.equal(done.summary, '1 in EVT, confirmed or declined by you, or saved for you:\nEVT-1: Guests 25 → 36, confirmed and saved. Asked by Ann Asker, just now.');
+  assert.equal((await list(w, 'ann', 'done-by-me')).count, 1, 'her change was saved');
+  assert.equal((await list(w, 'eve', 'done-by-me')).count, 0);
+  assert.equal((await list(w, 'eve', 'history')).count, 1);
+});
+
+test('ask: the what-if shows the blast radius first and writes nothing, then propose asks', async () => {
+  const w = ready();
+  const server = w.server('ann');
+  const what = await createRovoActions({ getTicketView: server.getTicketView, getOverview: server.getOverview })
+    .whatIf({ issueKey: 'EVT-1', field: 'Guests', value: '36' }, { accountId: 'ann' });
+  assert.equal(what.outcome, 'waits');
+  assert.deepEqual(what.who.map((x) => [x.who, x.why]), [['Catering', 'Guests goes above 30'], ['Rooms', 'Guests goes above 30']]);
+  assert.deepEqual([w.writes, w.keys('waiting:')], [[], []], 'the what-if changed nothing');
+
+  const r = await run(w, 'ann', 'proposeChange', { ticket: 'evt-1', detail: 'guests', value: '36', from: '25', reason: 'Two more tables' });
+  assert.deepEqual([r.outcome, r.changed], ['waiting', true]);
+  assert.equal(r.summary, 'Asked on EVT-1. Guests 25 → 36 is now waiting for Catering and Rooms. The ticket keeps the old value until then.');
+  assert.equal(w.guests(), '25');
+  assert.equal(w.kvs.data.get('waiting:1').reason, 'Two more tables');
+  assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Room', value: 'Hall B' })).code, 'busy');
+});
+
+test('ask: inside the rules it saves at once, read back from Jira', async () => {
+  const w = ready();
+  const r = await run(w, 'ann', 'proposeChange', { context: { jira: { issueKey: 'EVT-1' } }, detail: 'Guests', value: '29' });
+  assert.deepEqual([r.outcome, r.summary], ['saved', 'Saved on EVT-1: Guests 25 → 29. No team had to confirm.']);
+  assert.equal(w.guests(), '29');
+});
+
+test('ask: refused without edit rights, for an unknown or hidden ticket, an old value, or an unknown detail', async () => {
+  const w = ready();
+  const eve = await run(w, 'eve', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '36' });
+  assert.deepEqual([eve.code, eve.changed], ['no-permission', false]);
+  assert.equal(eve.summary, 'You cannot edit EVT-1, so you cannot ask for a change or answer there.');
+  assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-99', detail: 'Guests', value: '36' })).summary, 'I cannot find EVT-99, or you cannot see it.');
+  w.hidden['1'] = ['cat'];
+  assert.equal((await run(w, 'cat', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '36' })).code, 'notFound');
+  const old = await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '36', from: '20' });
+  assert.equal(old.summary, 'Guests on EVT-1 is 25 now, not 20. Nothing was changed. Tell me if you still want the change.');
+  assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Attendees', value: '36' })).code, 'unknown');
+  assert.equal((await run(w, 'ann', 'proposeChange', { detail: 'Guests', value: '36' })).code, 'badTicket');
+  assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: 'lots' })).code, 'number');
+  assert.deepEqual([w.writes, w.keys('waiting:')], [[], []]);
+});
+
+test('answer: confirm for my team, then the last confirm saves', async () => {
+  const w = ready();
+  await w.ask();
+  const one = await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'confirm', value: '36' });
+  assert.equal(one.summary, 'You confirmed for Catering. On EVT-1, Guests 25 → 36 is waiting for Rooms.');
+  const two = await run(w, 'rob', 'answerChange', { ticket: 'EVT-1', decision: 'yes' });
+  assert.equal(two.summary, 'You confirmed for Rooms. Everyone needed has confirmed, so EVT-1 now has Guests 25 → 36.');
+  assert.equal(w.guests(), '36');
+});
+
+test('answer: decline needs a reason; only my teams; the value must be the one waiting', async () => {
+  const w = ready();
+  await w.ask();
+  assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'decline' })).code, 'needReason');
+  assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'confirm', value: '40' })).code, 'notThisOne');
+  const eve = await run(w, 'eve', 'answerChange', { ticket: 'EVT-1', decision: 'confirm' });
+  assert.equal(eve.summary, 'You cannot answer the change on EVT-1. It is waiting for Catering and Rooms.');
+  assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'confirm', team: 'Rooms' })).code, 'not-member');
+  assert.equal((await run(w, 'ann', 'answerChange', { ticket: 'EVT-1', decision: 'confirm', team: 'Catering' })).code, 'own-change');
+  const no = await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'decline', reason: 'No more chairs' });
+  assert.equal(no.summary, 'You declined for Catering. On EVT-1, Catering said no to Guests 25 → 36.');
+  assert.equal(w.guests(), '25');
+  assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-99', decision: 'confirm' })).code, 'notFound');
+});
+
+test('answer: the asker confirms a change no rule covers, and cannot decline it', async () => {
+  const w = ready();
+  await w.ok('ann', 'propose', { next: { duedate: '2027-01-05' } });
+  assert.equal((await run(w, 'ann', 'answerChange', { ticket: 'EVT-1', decision: 'decline', reason: 'x' })).code, 'askerNoDecline');
+  assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'confirm' })).code, 'cannotAnswer');
+  const r = await run(w, 'ann', 'answerChange', { ticket: 'EVT-1', decision: 'confirm' });
+  assert.match(r.summary, /^You confirmed for the person asking\. Everyone needed has confirmed, so EVT-1 now has Day - → 2027-01-05\.$/);
+});
+
+test('cancel: only my own change, through the panel path', async () => {
+  const w = ready();
+  assert.equal((await run(w, 'ann', 'cancelChange', { ticket: 'EVT-1' })).summary, 'No change is waiting on EVT-1. Nothing is waiting on EVT-1.');
+  await w.ask();
+  assert.equal((await run(w, 'cat', 'cancelChange', { ticket: 'EVT-1' })).summary, 'Only Ann Asker, who asked for it, can cancel the change on EVT-1.');
+  const r = await run(w, 'ann', 'cancelChange', { ticket: 'EVT-1' });
+  assert.equal(r.summary, 'Cancelled on EVT-1: Guests 25 → 36. The ticket keeps the old value.');
+  assert.deepEqual([w.keys('waiting:'), w.guests()], [[], '25']);
+});
+
+test('Done: refused while a change waits, with what waits; then moves as the person', async () => {
+  const w = ready();
+  await w.ask();
+  const blocked = await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' });
+  assert.deepEqual([blocked.code, blocked.changed], ['doneWaiting', false]);
+  assert.equal(blocked.summary, 'EVT-1 cannot be Done yet. Guests 25 → 36 is waiting for Catering and Rooms. Finish or cancel that change first.');
+  assert.deepEqual(w.moves, []);
+  await w.ok('ann', 'cancel');
+  const r = await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' });
+  assert.equal(r.summary, 'EVT-1 is now in Done.');
+  assert.deepEqual(w.moves, [{ issue: '1', who: 'user', transition: '5' }]);
+  assert.equal((await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' })).code, 'alreadyDone');
+});
+
+test('Done: an outside change blocks it too, someone who may not move tickets is refused, unknown ticket', async () => {
+  const w = ready();
+  w.kvs.data.set('outside:1', { id: 'o1', changes: [{ field: 'customfield_2', from: 'Garden Room', to: 'Terrace' }] });
+  assert.equal((await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' })).code, 'doneOutside');
+  w.kvs.data.delete('outside:1');
+  assert.equal((await run(w, 'eve', 'finishTicket', { ticket: 'EVT-1' })).code, 'noDoneMove');
+  assert.equal((await run(w, 'ann', 'finishTicket', { ticket: 'EVT-99' })).code, 'notFound');
+  assert.deepEqual(w.moves, []);
+});
+
+test('Done: more than one way is listed and never guessed', async () => {
+  const w = ready();
+  w.transitions.push({ id: '9', name: 'Close', to: { name: 'Closed', statusCategory: { key: 'done' } } });
+  const r = await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' });
+  assert.equal(r.summary, 'EVT-1 can go to Done in more than one way: Done and Close (to Closed). Say which one.');
+  assert.deepEqual(w.moves, []);
+  assert.equal((await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1', transition: 'close' })).summary, 'EVT-1 is now in Closed.');
+  assert.deepEqual(w.moves.map((m) => m.transition), ['9']);
+});
+
+test('who is asking comes from the Forge context only', async () => {
+  const w = ready();
+  const r = await answerSetup(w.server('ann').rovoTicket, 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '29', accountId: 'ann' }, {});
+  assert.equal(r.code, 'noUser');
+  assert.equal(w.guests(), '25');
+});
+
+test('small helpers: filters in plain words and ages', () => {
+  assert.deepEqual(['', 'waiting for me', 'I asked for', 'I completed', 'recent'].map(filterOf), ['all', 'for-me', 'asked-by-me', 'done-by-me', 'history']);
+  const t = Date.parse('2026-12-21T10:00:00Z');
+  assert.deepEqual([0, 61_000, 3_600_000, 5 * 3_600_000, 3 * 86_400_000].map((ms) => ago(new Date(t - ms).toISOString(), t)), ['just now', '1 minute ago', '1 hour ago', '5 hours ago', '3 days ago']);
+});
+
+test('the manifest offers every ticket action to the agent, and every write asks first', () => {
+  const manifest = readFileSync(new URL('../../manifest.yml', import.meta.url), 'utf8');
+  const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  const keys = { listChanges: 'list-changes', proposeChange: 'propose-change', answerChange: 'answer-change', cancelChange: 'cancel-change', finishTicket: 'finish-ticket' };
+  assert.deepEqual(Object.keys(keys), TICKET_ACTIONS);
+  for (const [handler, key] of Object.entries(keys)) {
+    const block = manifest.split(/\n    - key: /).find((b) => b.startsWith(`${key}\n`));
+    assert.ok(block, `${key} is an action`);
+    assert.match(block, handler === 'listChanges' ? /actionVerb: GET/ : /actionVerb: (CREATE|UPDATE|DELETE)/);
+    assert.match(manifest, new RegExp(`\\n        - ${key}\\n`), `${key} is offered to the agent`);
+    assert.match(manifest, new RegExp(`handler: index\\.${handler}\\n`));
+    assert.match(index, new RegExp(`export const ${handler} = `));
+  }
+  assert.doesNotMatch(manifest, /It never changes a\s+ticket/);
+  assert.match(manifest, /- What is waiting for me\?\n\s+- Change Guests on EVT-12 to 30\n/);
+});

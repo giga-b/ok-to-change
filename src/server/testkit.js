@@ -81,6 +81,9 @@ export function world() {
     calls: [], // every Jira call, as { who, method, path }
     logs: [], // every line the server logs with console.log
     next: 500,
+    noBrowse: [], // may not browse users and groups
+    transitions: [{ id: '5', name: 'Done', to: { name: 'Done', statusCategory: { key: 'done' } } }, { id: '3', name: 'Start', to: { name: 'In Progress', statusCategory: { key: 'indeterminate' } } }],
+    moves: [], // every transition made, as { issue, who, transition }
   };
   let ids = 0;
 
@@ -117,6 +120,8 @@ export function world() {
     if (at('serverInfo')) return reply(200, { baseUrl: 'https://site.example/' });
     if (at('myself')) return reply(200, who === 'app' ? { accountId: 'app', accountType: 'app', displayName: 'Ok to Change' } : { accountId: user, displayName: w.people[user] });
     if (at('user')) return reply(200, { accountId: q.get('accountId'), displayName: w.people[q.get('accountId')] });
+    if (at('user/search')) return reply(200, w.noBrowse.includes(user) ? [] : Object.keys(w.people).filter((id) => w.people[id].toLowerCase().includes(q.get('query').toLowerCase())).map((accountId) => ({ accountId, displayName: w.people[accountId], accountType: w.apps.includes(accountId) ? 'app' : 'atlassian' })));
+    if (at('user/groups') && who === 'user' && w.noBrowse.includes(user)) return reply(403, {});
     if (at('user/groups')) return reply(200, Object.keys(w.groups).filter((g) => w.groups[g].includes(q.get('accountId'))).map((groupId) => ({ groupId, name: groupId })));
     if (at('groups/picker')) return reply(200, { groups: Object.keys(w.groups).filter((g) => g.includes(q.get('query'))).map((groupId) => ({ groupId, name: groupId, html: '' })) });
     if (at('mypermissions')) {
@@ -190,8 +195,16 @@ export function world() {
         w.mails.push({ issue: issue.id, ...body });
         return reply(204);
       }
-      if (rest === '/transitions' && method === 'GET') return reply(200, { transitions: [{ id: '5', to: { statusCategory: { key: 'done' } } }] });
-      if (rest === '/transitions') { issue.status = 'done'; return reply(204); }
+      // Someone who may not move tickets is offered no transitions, and is refused one.
+      const mayMove = !reader || !w.viewers.includes(reader);
+      if (rest === '/transitions' && method === 'GET') return reply(200, { transitions: mayMove ? w.transitions : [] });
+      if (rest === '/transitions') {
+        const to = w.transitions.find((x) => x.id === body.transition.id);
+        if (!mayMove || !to) return reply(400, { errorMessages: ['no'] });
+        issue.status = to.to.statusCategory.key;
+        w.moves.push({ issue: issue.id, who, transition: body.transition.id });
+        return reply(204);
+      }
       if (rest.startsWith('/properties/')) {
         const value = issue.properties[rest.slice(12)];
         return value ? reply(200, { key: rest.slice(12), value }) : reply(404, {});

@@ -12,9 +12,9 @@ const PROJECT = /^[A-Z][A-Z0-9_]*$/;
 const ISSUE = /^([A-Z][A-Z0-9_]*)-\d+$/;
 const MAX_CHOICES = 20;
 
-const clean = (v) => (v === null || v === undefined ? '' : String(v)).trim();
-const norm = (v) => clean(v).toLowerCase().replace(/\s+/g, ' ');
-const given = (v) => clean(v) !== '';
+export const clean = (v) => (v === null || v === undefined ? '' : String(v)).trim();
+export const norm = (v) => clean(v).toLowerCase().replace(/\s+/g, ' ');
+export const given = (v) => clean(v) !== '';
 
 // Plain words a person may use for each condition. Anything else is refused.
 const CONDITIONS = {
@@ -28,15 +28,16 @@ const BLOCKER_WORDS = ['blockers', 'blocker', 'blocking tickets', 'blocking tick
 const ASKER_WORDS = ['asker', 'the person asking', 'person asking', 'the asker', 'requester'];
 const NOBODY_WORDS = ['nobody', 'no one', 'none', 'noone'];
 
-/** A refusal with plain words. Nothing has been saved when one is thrown. */
-class Refusal extends Error {
+/** A refusal with plain words. Nothing has been saved when one is thrown. A key with a dot is a full path, such as ticket.error.busy. */
+export class Refusal extends Error {
   constructor(key, params = {}) {
     super(key);
-    this.result = { outcome: 'refused', code: key, changed: false, summary: say(`setup.error.${key}`, params) };
+    const path = key.includes('.') ? key : `setup.error.${key}`;
+    this.result = { outcome: 'refused', code: path.split('.').at(-1), changed: false, summary: say(path, params) };
   }
 }
-const refuse = (key, params) => { throw new Refusal(key, params); };
-const choices = (names) => (names.length > MAX_CHOICES ? `${list(names.slice(0, MAX_CHOICES))} ${say('setup.more', { count: names.length - MAX_CHOICES })}` : list(names));
+export const refuse = (key, params) => { throw new Refusal(key, params); };
+export const choices = (names) => (names.length > MAX_CHOICES ? `${list(names.slice(0, MAX_CHOICES))} ${say('setup.more', { count: names.length - MAX_CHOICES })}` : list(names));
 
 /**
  * One item by id or name. An exact match wins. Otherwise a single partial match is used, and two or more are unclear.
@@ -133,22 +134,25 @@ function ruleOf(config, wanted, project) {
 
 // ---- the actions ----------------------------------------------------------------------------------------
 
+/** The project from the chat, or from the page the person is on. Read as the person, so a hidden one is not found. */
+export async function projectFrom(jira, payload) {
+  let key = clean(payload.project).toUpperCase() || clean(payload.context?.jira?.projectKey).toUpperCase() || clean(payload.context?.jira?.issueKey).toUpperCase();
+  key = ISSUE.exec(key)?.[1] ?? key;
+  if (!PROJECT.test(key)) refuse('badProject');
+  try {
+    const p = await jira.getProject(key);
+    return { id: p.id, key: p.key };
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'no-permission') refuse('noPermission', { project: key });
+    if (error instanceof AppError && error.code === 'not-found') refuse('noProject', { project: key });
+    throw error;
+  }
+}
+
+
 /** services: the server parts. setup.saveRules does every check the Rules page gets. */
 export function createRovoSetup({ setup, jira, changes, newId }) {
-  /** The project from the chat, or from the page the person is on. Read as the person, so a hidden one is not found. */
-  async function projectOf(payload) {
-    let key = clean(payload.project).toUpperCase() || clean(payload.context?.jira?.projectKey).toUpperCase();
-    key = ISSUE.exec(key)?.[1] ?? key;
-    if (!PROJECT.test(key)) refuse('badProject');
-    try {
-      const p = await jira.getProject(key);
-      return { id: p.id, key: p.key };
-    } catch (error) {
-      if (error instanceof AppError && error.code === 'no-permission') refuse('noPermission', { project: key });
-      if (error instanceof AppError && error.code === 'not-found') refuse('noProject', { project: key });
-      throw error;
-    }
-  }
+  const projectOf = (payload) => projectFrom(jira, payload);
 
   /** Turns a refusal from the Rules page checks into plain words. */
   function saveRefusal(error, project, next) {
@@ -429,15 +433,15 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
 export const SETUP_ACTIONS = ['getSetup', 'addRule', 'changeRule', 'addTeam', 'changeTeam', 'addDetail', 'changeDetail', 'removeItem', 'changeMessage'];
 
 /** Runs one setup action for Rovo. Who is asking comes from the Forge context only, never from the chat. */
-export async function answerSetup(actions, name, payload, context) {
+export async function answerSetup(actions, name, payload, context, failed = 'setup.error.failed') {
   if (!accountOf(context ?? {})) return { outcome: 'refused', code: 'noUser', changed: false, summary: say('error.noUser') };
   try {
-    return await actions[name](payload ?? {});
+    return await actions[name](payload ?? {}, { accountId: accountOf(context) });
   } catch (error) {
     if (error instanceof Refusal) return error.result;
     // Forge shows its own "allow access" prompt for this one, but only when it is not caught.
     if (error?.name === 'NEEDS_AUTHENTICATION_ERR') throw error;
     console.error(`Rovo ${name} failed:`, error);
-    return { outcome: 'error', code: 'failed', changed: false, summary: say('setup.error.failed') };
+    return { outcome: 'error', code: 'failed', changed: false, summary: say(failed) };
   }
 }
