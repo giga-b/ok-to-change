@@ -34,7 +34,7 @@ const QUESTIONS = ['missing', 'unknown', 'ambiguous', 'badChoice', 'needTeams', 
 /**
  * A refusal with plain words. Nothing has been saved when one is thrown. A key with a dot is a full path, such as
  * ticket.error.busy. The reply is a card: a status line, the reason, and the choices when there are some.
- * shape: { status, rows } to use a card made for this case instead.
+ * shape: { status, rows } to use a card made for this case instead, or { summary } for a card made elsewhere.
  */
 export class Refusal extends Error {
   constructor(key, params = {}, shape = null) {
@@ -43,7 +43,7 @@ export class Refusal extends Error {
     const code = path.split('.').at(-1);
     const status = shape?.status ?? (QUESTIONS.includes(code) ? 'question' : code === 'busy' ? 'busy' : code === 'failed' ? 'error' : 'stopped');
     const rows = shape?.rows ?? [['why', say(path, params)], ['choices', params.choices]];
-    this.result = { outcome: 'refused', code, changed: false, summary: card(status, {}, rows) };
+    this.result = { outcome: 'refused', code, changed: false, summary: shape?.summary ?? card(status, {}, rows) };
   }
 }
 export const refuse = (key, params, shape) => { throw new Refusal(key, params, shape); };
@@ -66,6 +66,15 @@ export function pick(items, wanted, what, project, nameOf = (x) => x.name) {
   if (found.length === 1) return found[0];
   const names = (found.length ? found : items).map(nameOf);
   return refuse(found.length ? 'ambiguous' : 'unknown', { what: say(`setup.what.${what}`), name: clean(wanted), project, choices: choices(names) });
+}
+
+/** A yes or no from the chat, or the old true or false. Empty is no. Anything else is refused. */
+export function yesNo(wanted, what) {
+  if (wanted === true || wanted === false) return wanted;
+  const w = norm(wanted);
+  if (['yes', 'true', 'y'].includes(w)) return true;
+  if (['', 'no', 'false', 'n'].includes(w)) return false;
+  return refuse('badChoice', { what: say(`setup.what.${what}`), name: clean(wanted), choices: list(['yes', 'no']) });
 }
 
 /** A word from a fixed list, such as an icon or a color. */
@@ -429,6 +438,9 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
     return { ...config, rules: [...config.rules, { id: model.newRuleId(config.rules), field: fieldId, ...rule }] };
   }
 
+  /** The rule a new detail starts with: any other change waits for the person asking. */
+  const isStandard = (r) => r.op === 'other' && r.needs.length === 1 && r.needs[0] === ASKER;
+
   async function addDetail(payload) {
     return write(payload, async (config, project) => {
       const name = clean(payload.name).slice(0, 100);
@@ -444,7 +456,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       const exact = offered.filter((f) => norm(f.name) === norm(name));
       if (exact.length === 1) field = exact[0];
       else if (exact.length > 1) refuse('ambiguous', { what: say('setup.what.field'), name, project: project.key, choices: choices(exact.map((f) => `${f.name} (${f.id})`)) });
-      else if (payload.makeNew === true || norm(payload.makeNew) === 'true') field = (await setup.addField(project.id, name)).field;
+      else if (yesNo(payload.makeNew, 'makeNew')) field = (await setup.addField(project.id, name)).field;
       else refuse('noField', { name, choices: choices(offered.map((f) => f.name)) || say('setup.read.none') });
       let next = model.addField(config, { id: field.id, name: field.name, source: field.source, icon: icon ?? 'tag' });
       if (color) next = model.setField(next, field.id, { color });
@@ -457,7 +469,8 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
           const rules = saved.rules.filter((r) => r.field === got.id);
           return card(rule ? 'detailAddedRule' : 'detailAdded', {}, [
             ['project', p.key], ['detail', got.name], ['look', lookText(got.icon, got.color)],
-            ...rules.map((r) => ruleRow(saved, r)),
+            // Every new detail also gets the standard rule. Say so plainly, so it never looks like a surprise.
+            ...rules.map((r) => (isStandard(r) ? ['also', say('setup.saved.alsoOther', { rule: ruleLine(saved, r) })] : ruleRow(saved, r))),
             ...rules.map((r) => ['note', ruleNote(saved, r)]),
           ]);
         },

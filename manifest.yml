@@ -89,6 +89,7 @@ modules:
         - propose-change
         - answer-change
         - cancel-change
+        - can-finish
         - finish-ticket
   rovo:mcp:
     - key: okay-mcp
@@ -98,6 +99,7 @@ modules:
         - whats-waiting
         - get-setup
         - list-changes
+        - can-finish
   action:
     - key: what-if-change
       name: What would happen
@@ -358,11 +360,10 @@ modules:
           required: true
           description: The Jira field name, such as Budget.
         makeNew:
-          title: Make a new field
-          type: boolean
+          title: Make a new Jira field
+          type: string
           required: false
-          description: True only when the person asked for a new field because no Jira
-            field has that name.
+          description: yes only when the person asked for a new field because no Jira field has that name.
         icon:
           title: Icon
           type: string
@@ -374,17 +375,17 @@ modules:
           required: false
           description: One color name from the list get-setup gives.
         condition:
-          title: "Rule: condition"
+          title: Rule condition
           type: string
           required: false
           description: "Optional first rule: changes, above, below, is, or any other change."
         value:
-          title: "Rule: value"
+          title: Rule value
           type: string
           required: false
           description: The value for above, below or is, such as 500. Leave out otherwise.
         teams:
-          title: "Rule: who confirms"
+          title: Rule confirmed by
           type: string
           required: false
           description: "Team names from get-setup, comma separated. Or: blockers, asker, nobody."
@@ -543,6 +544,18 @@ modules:
           type: string
           required: false
           description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
+    - key: can-finish
+      name: Check if it can be Done
+      function: canFinish
+      actionVerb: GET
+      description: Checks whether a ticket can go to Done now, and the ways to Done. Changes nothing.
+        Always call it before finish-ticket.
+      inputs:
+        ticket:
+          title: Ticket
+          type: string
+          required: false
+          description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
     - key: finish-ticket
       name: Mark Done
       function: finishTicket
@@ -599,6 +612,8 @@ modules:
       handler: index.answerChange
     - key: cancelChange
       handler: index.cancelChange
+    - key: canFinish
+      handler: index.canFinish
     - key: finishTicket
       handler: index.finishTicket
 resources:

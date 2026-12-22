@@ -360,7 +360,8 @@
       "number": "{field} needs a number."
     },
     "whatIf": {
-      "same": "{field} is already {value}"
+      "same": "{field} is already {value}",
+      "busy": "{ticket} already has a change waiting, so a new one cannot start."
     },
     "waiting": {
       "project": "{count} in {project} waiting or declined",
@@ -386,7 +387,8 @@
         "person": "person",
         "transition": "way to Done",
         "join": "and or or",
-        "more": "extra conditions"
+        "more": "extra conditions",
+        "makeNew": "answer to make a new Jira field"
       },
       "op": {
         "changes": "changes",
@@ -416,7 +418,8 @@
         "readOnly": "Only a project admin."
       },
       "saved": {
-        "lost": "I saved the change, but could not read it back in {project}. Open Rules in Ok to Change to check it."
+        "lost": "I saved the change, but could not read it back in {project}. Open Rules in Ok to Change to check it.",
+        "alsoOther": "{rule} That keeps every change on record. Change that rule to let it save right away."
       },
       "error": {
         "missing": "I need the {what}.",
@@ -534,7 +537,8 @@
       },
       "state": {
         "notDone": "{ticket} is not done",
-        "isNow": "{ticket} is now in {to}"
+        "isNow": "{ticket} is now in {to}",
+        "nothingBlocks": "nothing blocks {ticket}"
       },
       "noReason": "none given"
     },
@@ -571,7 +575,8 @@
       "cancelled": "✅ **Cancelled**",
       "done": "✅ **Done**",
       "error": "⛔ **Something went wrong**",
-      "lost": "⚠️ **Saved, but not read back**"
+      "lost": "⚠️ **Saved, but not read back**",
+      "readyDone": "✅ **Ready for Done**"
     },
     "label": {
       "ticket": "Ticket",
@@ -602,7 +607,10 @@
       "edit": "Who can change it",
       "declinedBy": "Declined by",
       "changedBy": "Changed by",
-      "rulesRemoved": "Rules removed with it"
+      "rulesRemoved": "Rules removed with it",
+      "waiting": "Already waiting",
+      "way": "Way to Done",
+      "also": "Also added"
     },
     "count": {
       "teamOne": "1 team",
@@ -615,15 +623,19 @@
     "next": {
       "whatIf": "Nothing has changed yet. Say yes and I will ask for it.",
       "whatIfSaves": "Nothing has changed yet. Say yes and I will save it.",
-      "busy": "Finish or cancel the waiting change first.",
+      "busy": "Finish or cancel the waiting change first. Nothing new was asked.",
       "answer": "Tell me \"{yes}\" or \"{no}\" if you are on one of these teams.",
-      "keepsOld": "The ticket keeps the old value until then.",
-      "keepsOldNow": "The ticket keeps the old value.",
+      "keepsOld": "{ticket} keeps the old value until everyone listed confirms.",
+      "keepsOldNow": "{ticket} keeps the old value.",
       "doneFirst": "Finish or cancel that change, then ask me again.",
       "putBack": "Put it back, or ask for it in the Ok to Change panel, then ask me again.",
       "more": "Open the Overview page in Ok to Change to see the rest.",
       "moreHistory": "Open the History page in Ok to Change to see the rest.",
-      "pick": "Name a ticket and I can show it or answer it."
+      "pick": "Name a ticket and I can show it or answer it.",
+      "keepsOldBoth": "{ticket} keeps the old value until everyone listed confirms and the blocking tickets are done.",
+      "keepsOldBlockers": "{ticket} keeps the old value until the blocking tickets are done.",
+      "finish": "Say yes and I will move it to Done.",
+      "pickWay": "Say which way, and I will move it to Done."
     },
     "buttons": {
       "yes": "Confirm",
@@ -638,7 +650,9 @@
     "join": {
       "and": "and",
       "or": "or"
-    }
+    },
+    "askerNamed": "{name} (who asked)",
+    "you": "you"
   },
   "server": {
     "message": "{person} wants to change {field} from {old} to {new} on {ticket}.",

@@ -289,10 +289,15 @@ test('add-detail: picks a Jira field by name, or makes a new one only when asked
     "- **Project:** EVT",
     "- **Detail:** Budget",
     "- **Look:** icon cash, lime",
-    "- **Rule 4:** any other change to Budget waits for the person asking.",
+    "- **Also added:** Rule 4: any other change to Budget waits for the person asking. That keeps every change on record. Change that rule to let it save right away.",
   ].join('\n'));
   assert.deepEqual(w.config().fields.at(-1), { id: 'customfield_3', name: 'Budget', icon: 'cash', color: 'lime', source: 'jira', type: 'string' });
-  const made = await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true });
+  // The confirm box shows this input, so it is a yes or no word. The old true still works; anything else is refused.
+  const unsure = await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: 'maybe' });
+  assert.equal(unsure.code, 'badChoice');
+  assert.match(unsure.summary, /- \*\*Choices:\*\* yes and no$/);
+  assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: 'no' })).code, 'noField');
+  const made = await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: 'Yes' });
   assert.equal(made.outcome, 'saved');
   assert.deepEqual(w.config().fields.at(-1).name, 'Tables');
   assert.equal(w.config().fields.at(-1).source, 'ours');
@@ -312,7 +317,7 @@ test('add-detail with a rule: watch a new detail and add its rule in one save', 
     "- **Project:** EVT",
     "- **Detail:** Budget",
     "- **Look:** icon tag, no color",
-    "- **Rule 4:** any other change to Budget waits for the person asking.",
+    "- **Also added:** Rule 4: any other change to Budget waits for the person asking. That keeps every change on record. Change that rule to let it save right away.",
     "- **Rule 5:** when Budget goes above 500, the change waits for Catering.",
   ].join('\n'));
 });
@@ -330,7 +335,7 @@ test('add-detail with a rule: teams alone mean any change; "any other change" ta
 test('add-detail with a rule: a bad rule is refused before any field is made, and nothing is saved', async () => {
   const w = ready();
   const before = w.fields.length;
-  assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'above', value: 'lots', teams: 'Catering' })).code, 'number');
+  assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'above', value: 'lots', teams: 'Catering' })).code, 'number', 'the old true still means yes');
   assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'above', value: '9', teams: 'Security' })).code, 'unknown');
   assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'above', value: '9' })).code, 'needTeams');
   assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'is', teams: 'Catering' })).code, 'empty');

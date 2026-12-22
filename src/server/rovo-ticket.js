@@ -4,7 +4,7 @@
 import { ASKER, BLOCKERS } from '../engine/engine.js';
 import * as model from '../ui/page/model.js';
 import { AppError } from './jira.js';
-import { buttonsOf, card, item, list, say, waitCount } from './rovo.js';
+import { askerText, busyCard, buttonsOf, card, item, keepsOldText, leftText, list, say, waitCount } from './rovo.js';
 import { Refusal, choices, clean, given, norm, pick, projectFrom, refuse } from './rovo-setup.js';
 
 const MAX_ROWS = 10;
@@ -68,7 +68,7 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     const open = (view.blockers ?? []).filter((b) => !b.done).map((b) => b.key);
     return list(ids.map((id) => {
       if (id === BLOCKERS) return open.length ? say('blockers', { keys: open.join(', ') }) : say('blockersOnly');
-      if (id === ASKER) return say('asker');
+      if (id === ASKER) return askerText(view.waiting?.by?.name ?? view.declined?.by?.name);
       return view.config.teams.find((t) => t.id === id)?.name ?? id;
     }));
   };
@@ -117,8 +117,8 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     const items = list(r.changes.map((c) => changeText(nameOf(config, c.field), c.from, c.to)));
     const base = { ticket: r.issue.key, changes: items, by: r.by?.name ?? '', age: ago(r.at, now()) };
     return item(r.issue.key, r.state === 'declined'
-      ? say('ticket.row.declined', { ...base, team: list(r.left.map((l) => l.label)) })
-      : say('ticket.row.waiting', { ...base, who: list(r.left.map((l) => l.label)) }));
+      ? say('ticket.row.declined', { ...base, team: leftText(r) })
+      : say('ticket.row.waiting', { ...base, who: leftText(r) }));
   }
   function historyLine(r) {
     return item(r.issue.key, say('ticket.row.history', {
@@ -198,6 +198,11 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     try {
       result = await changes.propose(ctx, { next: { [field.id]: value }, reason: clean(payload.reason), seen: { [field.id]: current } });
     } catch (error) {
+      // A change already waits: show it, the same card the what-if gives.
+      if (error instanceof AppError && error.code === 'busy') {
+        const view = await changes.getTicket(ctx, { act: false });
+        if (view.waiting) refuse(tr('panel.busy'), { ticket: key }, { summary: busyCard(view, key) });
+      }
       throw refusalFor(error, key);
     }
     // Read back as the person: what the ticket holds now, and what still waits.
@@ -205,7 +210,7 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     let summary;
     if (view.waiting) {
       summary = card('asked', { what: waitCount(view.waiting.left) }, [
-        ['ticket', key], ['change', changesOf(view, view.waiting.changes)], ['waitsFor', whoOf(view, view.waiting.left)], ['next', say('next.keepsOld')],
+        ['ticket', key], ['change', changesOf(view, view.waiting.changes)], ['waitsFor', whoOf(view, view.waiting.left)], ['next', keepsOldText(key, view.waiting.left)],
       ]);
     } else if (result.saved) {
       summary = card('saved', {}, [['ticket', key], ['change', changeText(field.name, current, view.values[field.id])], ['waitsFor', say('count.none')]]);
@@ -251,7 +256,8 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     } else {
       refuse(tr('whichTeam'), { ticket: key, choices: whoOf(view, view.me.canAnswer) });
     }
-    const team = whoOf(view, [teamId]);
+    // Mid-sentence and about the role, not the name: "Confirm for the person asking".
+    const team = teamId === ASKER ? say('asker') : whoOf(view, [teamId]);
     if (!yes && teamId === ASKER) refuse(tr('askerNoDecline'), { ticket: key });
     if (!yes && !given(payload.reason)) refuse(tr('needReason'));
     let after;
@@ -263,10 +269,10 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     const fresh = await changes.getTicket(await openTicket(accountId, key), { act: false });
     const word = yes ? words.yes : words.no;
     let summary;
-    if (!yes) summary = card('declinedAs', { word, team }, [['ticket', key], ['change', waiting], ['reason', clean(payload.reason)], ['next', say('next.keepsOldNow')]]);
+    if (!yes) summary = card('declinedAs', { word, team }, [['ticket', key], ['change', waiting], ['reason', clean(payload.reason)], ['next', say('next.keepsOldNow', { ticket: key })]]);
     else if (after.saved) summary = card('answeredSaved', { word, team }, [['ticket', key], ['change', waiting], ['waitsFor', say('count.none')]]);
     else if (fresh.waiting) {
-      summary = card('answered', { word, team, what: waitCount(fresh.waiting.left) }, [['ticket', key], ['change', waiting], ['waitsFor', whoOf(fresh, fresh.waiting.left)], ['next', say('next.keepsOld')]]);
+      summary = card('answered', { word, team, what: waitCount(fresh.waiting.left) }, [['ticket', key], ['change', waiting], ['waitsFor', whoOf(fresh, fresh.waiting.left)], ['next', keepsOldText(key, fresh.waiting.left)]]);
     } else summary = stateCard(fresh);
     return { outcome: yes ? 'confirmed' : 'declined', changed: true, ticket: key, summary };
   }
@@ -283,13 +289,16 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     }
     const fresh = await changes.getTicket(await openTicket(accountId, key), { act: false });
     if (fresh.waiting?.id === view.waiting.id) refuse(tr('panel.failed'), { ticket: key });
-    return { outcome: 'cancelled', changed: true, ticket: key, summary: card('cancelled', {}, [['ticket', key], ['change', waiting], ['next', say('next.keepsOldNow')]]) };
+    return { outcome: 'cancelled', changed: true, ticket: key, summary: card('cancelled', {}, [['ticket', key], ['change', waiting], ['next', say('next.keepsOldNow', { ticket: key })]]) };
   }
 
   // ---- Done -------------------------------------------------------------------------------------------
 
-  async function finishTicket(payload, { accountId }) {
-    const key = keyOf(payload);
+  /**
+   * Everything that must be true before a ticket may go to Done, read only: not done yet, nothing waiting or
+   * changed outside, and a way to Done this person may use. Returns { ctx, moves } or throws a refusal.
+   */
+  async function doneCheck(accountId, key) {
     const ctx = await openTicket(accountId, key);
     if (ctx.issue.done) refuse(tr('alreadyDone'), { ticket: key });
     // The same check the workflow runs, first, so the answer can say what is waiting.
@@ -307,7 +316,34 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     }
     const moves = await jira.doneTransitions(ctx.issue.id);
     if (!moves.length) refuse(tr('noDoneMove'), { ticket: key });
-    const label = (m) => (m.to && m.to !== m.name ? say('ticket.moveTo', { name: m.name, to: m.to }) : m.name);
+    return { ctx, moves };
+  }
+  const label = (m) => (m.to && m.to !== m.name ? say('ticket.moveTo', { name: m.name, to: m.to }) : m.name);
+
+  /** can-finish: may this ticket go to Done now? Changes nothing. The agent asks this before finish-ticket. */
+  async function canFinish(payload, { accountId }) {
+    const key = keyOf(payload);
+    let moves;
+    try {
+      ({ moves } = await doneCheck(accountId, key));
+    } catch (error) {
+      if (error instanceof Refusal) error.result = { ...error.result, canFinish: false, ticket: key };
+      throw error;
+    }
+    return {
+      outcome: 'ready', canFinish: true, changed: false, ticket: key, ways: moves.map(label),
+      summary: card('readyDone', {}, [
+        ['ticket', key],
+        ['status', say('ticket.state.nothingBlocks', { ticket: key })],
+        [moves.length > 1 ? 'choices' : 'way', moves.length > 1 ? choices(moves.map(label)) : label(moves[0])],
+        ['next', say(moves.length > 1 ? 'next.pickWay' : 'next.finish')],
+      ]),
+    };
+  }
+
+  async function finishTicket(payload, { accountId }) {
+    const key = keyOf(payload);
+    const { ctx, moves } = await doneCheck(accountId, key);
     let move;
     if (given(payload.transition)) move = pick(moves, payload.transition, 'transition', ctx.issue.projectKey);
     else if (moves.length === 1) [move] = moves;
@@ -323,7 +359,7 @@ export function createRovoTicket({ changes, jira, checkDone, now = Date.now }) {
     return { outcome: 'done', changed: true, ticket: key, summary: card('done', {}, [['ticket', key], ['status', say('ticket.state.isNow', { ticket: key, to: move.to || move.name })]]) };
   }
 
-  return { listChanges, proposeChange, answerChange, cancelChange, finishTicket };
+  return { listChanges, proposeChange, answerChange, cancelChange, canFinish, finishTicket };
 }
 
-export const TICKET_ACTIONS = ['listChanges', 'proposeChange', 'answerChange', 'cancelChange', 'finishTicket'];
+export const TICKET_ACTIONS = ['listChanges', 'proposeChange', 'answerChange', 'cancelChange', 'canFinish', 'finishTicket'];

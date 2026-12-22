@@ -106,7 +106,7 @@ test('ask: the what-if shows the blast radius first and writes nothing, then pro
     "- **Ticket:** EVT-1",
     "- **Change:** Guests 25 → 36",
     "- **Waits for:** Catering and Rooms",
-    "- **Next step:** The ticket keeps the old value until then.",
+    "- **Next step:** EVT-1 keeps the old value until everyone listed confirms.",
   ].join('\n'));
   assert.equal(w.guests(), '25');
   assert.equal(w.kvs.data.get('waiting:1').reason, 'Two more tables');
@@ -150,7 +150,7 @@ test('answer: confirm for my team, then the last confirm saves', async () => {
     "- **Ticket:** EVT-1",
     "- **Change:** Guests 25 → 36",
     "- **Waits for:** Rooms",
-    "- **Next step:** The ticket keeps the old value until then.",
+    "- **Next step:** EVT-1 keeps the old value until everyone listed confirms.",
   ].join('\n'));
   const two = await run(w, 'rob', 'answerChange', { ticket: 'EVT-1', decision: 'yes' });
   assert.equal(two.summary, [
@@ -177,7 +177,7 @@ test('answer: decline needs a reason; only my teams; the value must be the one w
     "- **Ticket:** EVT-1",
     "- **Change:** Guests 25 → 36",
     "- **Reason:** No more chairs",
-    "- **Next step:** The ticket keeps the old value.",
+    "- **Next step:** EVT-1 keeps the old value.",
   ].join('\n'));
   assert.equal(w.guests(), '25');
   assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-99', decision: 'confirm' })).code, 'notFound');
@@ -213,7 +213,7 @@ test('cancel: only my own change, through the panel path', async () => {
     "✅ **Cancelled**",
     "- **Ticket:** EVT-1",
     "- **Change:** Guests 25 → 36",
-    "- **Next step:** The ticket keeps the old value.",
+    "- **Next step:** EVT-1 keeps the old value.",
   ].join('\n'));
   assert.deepEqual([w.keys('waiting:'), w.guests()], [[], '25']);
 });
@@ -264,6 +264,67 @@ test('Done: more than one way is listed and never guessed', async () => {
   assert.deepEqual(w.moves.map((m) => m.transition), ['9']);
 });
 
+test('can-finish: a GET that says what blocks Done, or that it is ready, and moves nothing', async () => {
+  const w = ready();
+  await w.ask();
+  const blocked = await run(w, 'ann', 'canFinish', { ticket: 'EVT-1' });
+  assert.deepEqual([blocked.code, blocked.canFinish, blocked.changed], ['doneWaiting', false, false]);
+  assert.equal(blocked.summary, [
+    '⛔ **Not done yet**',
+    '- **Status:** EVT-1 is not done',
+    '- **Change:** Guests 25 → 36',
+    '- **Waits for:** Catering and Rooms',
+    '- **Next step:** Finish or cancel that change, then ask me again.',
+  ].join('\n'));
+  await w.ok('ann', 'cancel');
+  const ok = await run(w, 'ann', 'canFinish', { context: { jira: { issueKey: 'EVT-1' } } });
+  assert.deepEqual([ok.outcome, ok.canFinish, ok.changed, ok.ways], ['ready', true, false, ['Done']]);
+  assert.equal(ok.summary, '✅ **Ready for Done**\n- **Ticket:** EVT-1\n- **Status:** nothing blocks EVT-1\n- **Way to Done:** Done\n- **Next step:** Say yes and I will move it to Done.');
+  w.transitions.push({ id: '9', name: 'Close', to: { name: 'Closed', statusCategory: { key: 'done' } } });
+  assert.match((await run(w, 'ann', 'canFinish', { ticket: 'EVT-1' })).summary, /- \*\*Choices:\*\* Done and Close \(to Closed\)\n- \*\*Next step:\*\* Say which way/);
+  assert.equal((await run(w, 'eve', 'canFinish', { ticket: 'EVT-1' })).code, 'noDoneMove');
+  w.kvs.data.set('outside:1', { id: 'o1', changes: [{ field: 'customfield_2', from: 'Garden Room', to: 'Terrace' }] });
+  const outside = await run(w, 'ann', 'canFinish', { ticket: 'EVT-1' });
+  assert.deepEqual([outside.code, outside.canFinish], ['doneOutside', false]);
+  assert.match(outside.summary, /^⛔ \*\*Not done yet\*\*/);
+  assert.deepEqual(w.moves, [], 'a check never moves the ticket');
+});
+
+test('ask on a ticket that already has a change waiting: the what-if and propose both say so, with what waits', async () => {
+  const w = ready();
+  await w.ask();
+  const server = w.server('ann');
+  const what = await createRovoActions({ getTicketView: server.getTicketView, getOverview: server.getOverview })
+    .whatIf({ issueKey: 'EVT-1', field: 'Room', value: 'Hall B' }, { accountId: 'ann' });
+  const busy = [
+    '⛔ **Not changed**',
+    '- **Ticket:** EVT-1',
+    '- **Why:** EVT-1 already has a change waiting, so a new one cannot start.',
+    '- **Already waiting:** Guests 25 → 36',
+    '- **Waits for:** Catering and Rooms',
+    '- **Asked by:** Ann Asker',
+    '- **Next step:** Finish or cancel the waiting change first. Nothing new was asked.',
+  ].join('\n');
+  assert.deepEqual([what.outcome, what.canAsk, what.summary], ['busy', false, busy]);
+  const r = await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Room', value: 'Hall B' });
+  assert.deepEqual([r.code, r.changed, r.summary], ['busy', false, busy]);
+});
+
+test('the person asking is lower case mid-sentence, or named; the old value line fits who it waits for', async () => {
+  const w = ready();
+  await w.ok('ann', 'propose', { next: { duedate: '2027-01-05' } });
+  const mine = await list(w, 'ann', 'asked-by-me');
+  assert.match(mine.summary, /Waits for Ann Asker \(who asked\)\./);
+  assert.doesNotMatch(mine.summary, /The person asking/);
+  const r = await run(w, 'ann', 'listChanges', { project: 'EVT', filter: 'all' });
+  assert.doesNotMatch(r.summary, /The person asking/);
+  const w2 = ready();
+  w2.addIssue('9', {});
+  w2.block('9', '1');
+  const asked = await run(w2, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '36' });
+  assert.match(asked.summary, /- \*\*Next step:\*\* EVT-1 keeps the old value until everyone listed confirms and the blocking tickets are done\.$/);
+});
+
 test('who is asking comes from the Forge context only', async () => {
   const w = ready();
   const r = await answerSetup(w.server('ann').rovoTicket, 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '29', accountId: 'ann' }, {});
@@ -280,12 +341,12 @@ test('small helpers: filters in plain words and ages', () => {
 test('the manifest offers every ticket action to the agent, and every write asks first', () => {
   const manifest = readFileSync(new URL('../../manifest.yml', import.meta.url), 'utf8');
   const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-  const keys = { listChanges: 'list-changes', proposeChange: 'propose-change', answerChange: 'answer-change', cancelChange: 'cancel-change', finishTicket: 'finish-ticket' };
+  const keys = { listChanges: 'list-changes', proposeChange: 'propose-change', answerChange: 'answer-change', cancelChange: 'cancel-change', canFinish: 'can-finish', finishTicket: 'finish-ticket' };
   assert.deepEqual(Object.keys(keys), TICKET_ACTIONS);
   for (const [handler, key] of Object.entries(keys)) {
     const block = manifest.split(/\n    - key: /).find((b) => b.startsWith(`${key}\n`));
     assert.ok(block, `${key} is an action`);
-    assert.match(block, handler === 'listChanges' ? /actionVerb: GET/ : /actionVerb: (CREATE|UPDATE|DELETE)/);
+    assert.match(block, ['listChanges', 'canFinish'].includes(handler) ? /actionVerb: GET/ : /actionVerb: (CREATE|UPDATE|DELETE)/);
     assert.match(manifest, new RegExp(`\\n        - ${key}\\n`), `${key} is offered to the agent`);
     assert.match(manifest, new RegExp(`handler: index\\.${handler}\\n`));
     assert.match(index, new RegExp(`export const ${handler} = `));

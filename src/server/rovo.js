@@ -75,7 +75,12 @@ async function read(call, target) {
 export const accountOf = (context) => context?.principal?.accountId ?? context?.accountId ?? null;
 
 const fieldName = (view, id) => view.config.fields.find((f) => f.id === id)?.name ?? id;
-const teamName = (view, id) => (id === 'asker' ? say('asker') : view.config.teams.find((t) => t.id === id)?.name ?? id);
+/** The person asking, by name when it is known: "Ann Asker (who asked)". Lower case mid-sentence otherwise. */
+export const askerText = (name) => (name ? say('askerNamed', { name }) : say('asker'));
+/** A team's name. asker: the words for the person asking here, such as "you" in a what-if. */
+const teamName = (view, id, asker = say('asker')) => (id === 'asker' ? asker : view.config.teams.find((t) => t.id === id)?.name ?? id);
+/** Who a row of the Overview waits for. The page says "The person asking"; mid-sentence it is lower case, or a name. */
+export const leftText = (row) => list((row.left ?? []).map((l) => (l.id === 'asker' ? askerText(row.by?.name) : l.label)));
 const changeText = (view, c) => say('change', { field: fieldName(view, c.field), from: c.from || '-', to: c.to || '-' });
 export const DEFAULT_BUTTONS = { yes: say('buttons.yes'), no: say('buttons.no') };
 /** The project's own yes and no words, as set on the Rules page. */
@@ -99,7 +104,28 @@ function reasonText(view, r) {
 /** Names of who is still needed, from ids such as a team id or "blockers". */
 function whoText(view, ids) {
   const blockers = openBlockers(view);
-  return list(ids.map((id) => (id === 'blockers' ? (blockers.length ? say('blockers', { keys: blockers.join(', ') }) : say('blockersOnly')) : teamName(view, id))));
+  const asker = askerText(view.waiting?.by?.name);
+  return list(ids.map((id) => (id === 'blockers' ? (blockers.length ? say('blockers', { keys: blockers.join(', ') }) : say('blockersOnly')) : teamName(view, id, asker))));
+}
+
+/** "EVT-8 keeps the old value until everyone listed confirms", said so it fits who it waits for. */
+export function keepsOldText(ticket, ids) {
+  const people = ids.some((id) => id !== 'blockers');
+  const blockers = ids.includes('blockers');
+  return say(people && blockers ? 'next.keepsOldBoth' : blockers ? 'next.keepsOldBlockers' : 'next.keepsOld', { ticket });
+}
+
+/** The card for a ticket that already has a change waiting: nothing new can be asked until it ends. */
+export function busyCard(view, ticket) {
+  const w = view.waiting;
+  return card('stopped', {}, [
+    ['ticket', ticket],
+    ['why', say('whatIf.busy', { ticket })],
+    ['waiting', list(w.changes.map((c) => changeText(view, c)))],
+    ['waitsFor', whoText(view, w.left ?? [])],
+    ['askedBy', w.by?.name ?? ''],
+    ['next', say('next.busy')],
+  ]);
 }
 
 /** The ticket key from the model's input, or from the page the person is looking at. */
@@ -128,19 +154,18 @@ export function createRovoActions(services) {
     const base = { ticket: issueKey, field: field.name, from: text(now[field.id]) || '-', value };
     const change = say('change', { field: field.name, from: base.from, to: value || '-' });
 
-    if (view.waiting) {
-      return { outcome: 'busy', ticket: issueKey, changed: false, summary: card('busy', {}, [['ticket', issueKey], ['change', list(view.waiting.changes.map((c) => changeText(view, c)))], ['next', say('next.busy')]]) };
-    }
+    // A change already waits: say so first, so nobody is shown a confirm box for a change that cannot start.
+    if (view.waiting) return { outcome: 'busy', canAsk: false, ticket: issueKey, changed: false, summary: busyCard(view, issueKey) };
 
     const hasBlockers = view.isBlocked ?? openBlockers(view).length > 0;
     const result = propose({ rules: view.config.rules, now, next: { ...now, [field.id]: value }, by: null, hasBlockers });
 
-    if (result.kind === 'same') return { outcome: 'same', ticket: issueKey, changed: false, summary: card('noChange', {}, [['ticket', issueKey], ['change', say('whatIf.same', base)]]) };
+    if (result.kind === 'same') return { outcome: 'same', canAsk: false, ticket: issueKey, changed: false, summary: card('noChange', {}, [['ticket', issueKey], ['change', say('whatIf.same', base)]]) };
     if (result.kind === 'invalid') {
-      return { ...fail(result.problems[0].code === 'empty' ? 'empty' : 'number', { field: field.name }), ticket: issueKey };
+      return { ...fail(result.problems[0].code === 'empty' ? 'empty' : 'number', { field: field.name }), canAsk: false, ticket: issueKey };
     }
     if (result.kind === 'save') {
-      return { outcome: 'saves', ticket: issueKey, changed: false, who: [], summary: card('wouldSave', {}, [['ticket', issueKey], ['change', change], ['waitsFor', say('count.none')], ['next', say('next.whatIfSaves')]]) };
+      return { outcome: 'saves', canAsk: true, ticket: issueKey, changed: false, who: [], summary: card('wouldSave', {}, [['ticket', issueKey], ['change', change], ['waitsFor', say('count.none')], ['next', say('next.whatIfSaves')]]) };
     }
 
     const needs = result.change.needs;
@@ -149,14 +174,17 @@ export function createRovoActions(services) {
     const teams = ids.filter((id) => id !== 'blockers');
     const why = (id) => list(needs[id].map((r) => reasonText(view, r)));
     const oneWhy = new Set(teams.map(why)).size === 1;
-    const asked = oneWhy ? list(teams.map((id) => teamName(view, id))) : list(teams.map((id) => `${teamName(view, id)} (${why(id)})`));
+    // In a what-if the person asking is the one talking, so it says "you".
+    const nameOf = (id) => teamName(view, id, say('you'));
+    const asked = oneWhy ? list(teams.map(nameOf)) : list(teams.map((id) => `${nameOf(id)} (${why(id)})`));
     const blockers = openBlockers(view);
     return {
       outcome: 'waits',
+      canAsk: true,
       ticket: issueKey,
       changed: false,
       who: ids.map((id) => ({
-        who: id === 'blockers' ? say('blockersOnly') : teamName(view, id),
+        who: id === 'blockers' ? say('blockersOnly') : nameOf(id),
         why: list(needs[id].map((r) => reasonText(view, r))),
       })),
       blockers: ids.includes('blockers') ? openBlockers(view) : [],
@@ -205,7 +233,7 @@ export function createRovoActions(services) {
     if (!rows.length) return { outcome: 'none', project: projectKey, changed: false, count: 0, summary: card('nothingWaiting', {}, [['project', projectKey]]) };
     const shown = rows.slice(0, MAX_ROWS).map((r) => {
       const changes = list(r.changes.map((c) => say('change', { field: c.field, from: c.from || '-', to: c.to || '-' })));
-      const who = list((r.left ?? []).map((l) => l.label));
+      const who = leftText(r);
       return {
         ticket: r.issue.key, state: r.state, changes, waitingFor: who,
         line: r.state === 'declined' ? say('waiting.rowDeclined', { changes }) : say('waiting.row', { changes, who }),

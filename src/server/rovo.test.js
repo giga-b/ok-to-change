@@ -207,6 +207,20 @@ test('prompt: one card shape for every reply, a warning before each confirm, and
   assert.match(p, /No paragraphs/);
 });
 
+test('prompt: a stop card ends the turn, Done is checked first, no rule numbers on tickets, and add-detail names its second rule', () => {
+  const p = readFileSync(new URL('../rovo/agent-prompt.txt', import.meta.url), 'utf8');
+  assert.match(p, /A card that starts with ⛔ means stop/);
+  assert.match(p, /If canAsk is false, or the card starts with ⛔[^\n]*\n?[^\n]*Do not call propose-change/);
+  const check = p.indexOf('Step 1, always first: call can-finish');
+  assert.ok(check > 0 && check < p.indexOf('Step 2: then call finish-ticket'), 'the read-only check comes before Done');
+  assert.match(p, /Do not call finish-ticket/);
+  assert.match(p, /Never show a rule id or number/);
+  assert.match(p, /"the person asking" in lower case/);
+  assert.match(p, /- \*\*Also added:\*\* any other change to Tables waits for the person asking/);
+  assert.match(p, /Set makeNew to yes only/);
+  assert.doesNotMatch(p, /makeNew to true/);
+});
+
 test('every reply starts with one bold status line, then labelled bullets', async () => {
   const { whatIf, whatsWaiting } = setup();
   for (const r of [await whatIf({ issueKey: 'EVT-12', field: 'guests', value: '36' }, ctx), await whatsWaiting({ target: 'EVT-12' }, ctx), await whatIf({ field: 'x' }, ctx)]) {

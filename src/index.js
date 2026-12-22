@@ -26,4 +26,5 @@ export const listChanges = (payload, context) => runTicket('listChanges', payloa
 export const proposeChange = (payload, context) => runTicket('proposeChange', payload, context);
 export const answerChange = (payload, context) => runTicket('answerChange', payload, context);
 export const cancelChange = (payload, context) => runTicket('cancelChange', payload, context);
+export const canFinish = (payload, context) => runTicket('canFinish', payload, context);
 export const finishTicket = (payload, context) => runTicket('finishTicket', payload, context);
