@@ -134,7 +134,9 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
 
   /** What should happen now, from values, rules and blockers read just now. */
   async function look(state) {
-    const issue = await jira.getIssue('app', state.change.issueId, fieldsOf(state.config, Object.keys(state.change.to)));
+    // Every watched detail, not only the changed ones: a rule may look at a detail this change does not touch.
+    // Still one read, with the same fields plan() reads when the change is asked.
+    const issue = await jira.getIssue('app', state.change.issueId, state.config.fields);
     // In another project other teams and rules apply, so nobody there can answer this one.
     if (issue.projectId !== state.change.projectId) return { issue, kind: 'stale', moved: true };
     if (Object.values(state.answers).some((a) => !a.yes)) return { issue, kind: 'declined' };

@@ -160,3 +160,32 @@ test('a rule with an untouched detail reads its value on the ticket now', async 
   assert.ok(held.waiting.needs.catering, 'now it holds, so Catering is asked');
   assert.equal(w.guests(), '36');
 });
+
+test('while a change waits, a rule reads an untouched detail as it is on the ticket now', async () => {
+  const w = ready();
+  // Guests has no rule of its own here, so a Guests change only asks the person asking.
+  const r1 = { ...CONFIG.rules[0], needs: ['catering'], more: [{ field: 'customfield_2', op: 'is', value: 'Hall A' }], join: 'and' };
+  await page(w, 'adam', 'saveRules', { config: rules({ rules: [r1, CONFIG.rules[1]] }) });
+  w.issues.get('1').fields.customfield_2 = 'Hall B';
+  const asked = await w.ask('40');
+  assert.deepEqual(Object.keys(asked.waiting.needs), ['asker']);
+  // The room becomes Hall A while the change waits. Now the rule holds, so Catering must be asked before it saves.
+  w.issues.get('1').fields.customfield_2 = 'Hall A';
+  await w.ok('ann', 'answer', { teamId: 'asker', yes: true });
+  assert.equal(w.guests(), '25', 'not saved without Catering');
+  assert.ok(w.kvs.data.get('waiting:1'), 'still waiting');
+  assert.ok((await w.ok('cat', 'getTicket')).waiting.left.some((l) => (l.id ?? l) === 'catering'), 'Catering is now asked');
+});
+
+test('a rule added while a change waits reads an untouched detail as it is on the ticket now', async () => {
+  const w = ready();
+  await page(w, 'adam', 'saveRules', { config: rules({ rules: [CONFIG.rules[1]] }) });
+  await w.ask('40');
+  // The room stays Garden Room and the change does not touch it.
+  const r9 = { id: 'r9', field: 'customfield_1', op: 'above', value: '30', needs: ['catering'], more: [{ field: 'customfield_2', op: 'is', value: 'Garden Room' }], join: 'and' };
+  await page(w, 'adam', 'saveRules', { config: rules({ rules: [CONFIG.rules[1], r9], version: 2 }) });
+  await w.ok('ann', 'answer', { teamId: 'asker', yes: true });
+  assert.equal(w.guests(), '25', 'the new rule holds, so it waits for Catering');
+  await w.ok('cat', 'answer', { teamId: 'catering', yes: true });
+  assert.equal(w.guests(), '40');
+});

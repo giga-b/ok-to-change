@@ -178,6 +178,9 @@ test('change-rule: more conditions are replaced, their join changed, or taken aw
   await run(w, 'adam', 'changeRule', { rule: '1', andOr: 'or' });
   assert.equal(w.config().rules[0].join, 'or');
   assert.equal((await run(w, 'adam', 'changeRule', { rule: '2', andOr: 'or' })).code, 'noMore');
+  // New conditions without andOr keep the or the rule has.
+  await run(w, 'adam', 'changeRule', { rule: '1', more: 'Room is Hall B; Guests below 10' });
+  assert.deepEqual([w.config().rules[0].join, w.config().rules[0].more.length], ['or', 2]);
   await run(w, 'adam', 'changeRule', { rule: '1', more: 'none' });
   assert.deepEqual(w.config().rules[0], { id: 'r1', field: 'customfield_1', op: 'above', value: '30', needs: ['catering', 'rooms', 'blockers'] });
 });

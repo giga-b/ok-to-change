@@ -297,8 +297,11 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
     };
   }
 
-  /** { more, join } from the chat, or nothing. "Any other change" stands alone. "none" takes the extra ones away. */
-  function extraOf(config, payload, project, op) {
+  /**
+   * { more, join } from the chat, or nothing. "Any other change" stands alone. "none" takes the extra ones away.
+   * oldJoin: the join the rule has now, kept when the chat does not name one, so an or rule never turns into and unasked.
+   */
+  function extraOf(config, payload, project, op, oldJoin = 'and') {
     if (!given(payload.more)) {
       if (given(payload.andOr)) refuse('missing', { what: say('setup.what.more') });
       return {};
@@ -306,7 +309,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
     const more = moreOf(config, payload.more, project);
     if (!more.length) return {};
     if (op === 'other') refuse('otherMore');
-    return { join: given(payload.andOr) ? joinWord(payload.andOr) : 'and', more };
+    return { join: given(payload.andOr) ? joinWord(payload.andOr) : oldJoin === 'or' ? 'or' : 'and', more };
   }
 
   /** The value a rule keeps: none for "changes" and "any other change". */
@@ -338,7 +341,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       let next = model.setRule(config, config.rules.indexOf(rule), patch);
       const now = next.rules[config.rules.indexOf(rule)];
       if (given(payload.more)) {
-        const extra = extraOf(config, payload, project.key, now.op);
+        const extra = extraOf(config, payload, project.key, now.op, rule.more?.length ? rule.join : 'and');
         const { more, join, ...plain } = now;
         next = { ...next, rules: next.rules.map((r) => (r.id === rule.id ? { ...plain, ...extra } : r)) };
       } else if (given(payload.andOr)) {
