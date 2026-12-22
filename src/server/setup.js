@@ -124,10 +124,10 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
   }
 
   /**
-   * Makes sure the project can use a template. Adds what is missing, and keeps every rule and team that is there.
-   * Returns { config, fieldIds: { templateKey: fieldId }, notes }.
+   * What a template adds to a config, without saving it: the Jira fields are made (or reused) and put on screens.
+   * Keeps every rule and team that is there. Returns { fieldIds: { templateKey: fieldId }, notes, added: { fields, teams, rules } }.
    */
-  async function ensureTemplate(project, name) {
+  async function templateParts(project, name, old) {
     const template = TEMPLATES[name];
     const word = (key) => text(`server.template.${name}.${key}`);
     const fields = [];
@@ -142,14 +142,24 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
     const fieldIds = Object.fromEntries(fields.map((f) => [f.key, f.field.id]));
     const notes = await showFields(project, fields.filter((f) => f.made).map((f) => f.field.id));
 
-    const old = await changes.getConfig(project.id);
     const added = fields.map((f) => f.field).filter((f) => !old.fields.some((o) => o.id === f.id));
-    if (!added.length) return { config: old, fieldIds, notes };
+    if (!added.length) return { fieldIds, notes, added: { fields: [], teams: [], rules: [] } };
     const teams = template.teams.filter((t) => !old.teams.some((o) => o.id === t.id))
       .map((t) => ({ ...t, name: word(`team.${t.id}`), groupId: null, sampleName: word(`person.${t.id}`) }));
     const rules = template.rules.map((r, i) => ({ ...r, id: `${name}-${i + 1}`, field: fieldIds[r.field] }))
       .filter((r) => added.some((f) => f.id === r.field) && !old.rules.some((o) => o.id === r.id));
-    const config = await store.saveConfig(project.id, { ...old, fields: [...old.fields, ...added], teams: [...old.teams, ...teams], rules: [...old.rules, ...rules] });
+    return { fieldIds, notes, added: { fields: added, teams, rules } };
+  }
+
+  /**
+   * Makes sure the project can use a template, and saves what it adds.
+   * Returns { config, fieldIds: { templateKey: fieldId }, notes }.
+   */
+  async function ensureTemplate(project, name) {
+    const old = await changes.getConfig(project.id);
+    const { fieldIds, notes, added } = await templateParts(project, name, old);
+    if (!added.fields.length) return { config: old, fieldIds, notes };
+    const config = await store.saveConfig(project.id, { ...old, fields: [...old.fields, ...added.fields], teams: [...old.teams, ...added.teams], rules: [...old.rules, ...added.rules] });
     if (!config) fail('conflict');
     return { config, fieldIds, notes };
   }
@@ -187,7 +197,8 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
       };
     });
     const teams = input.teams.map((t) => {
-      const sampleName = old.teams.find((o) => o.id === t.id)?.sampleName;
+      // The name a sample answer shows. Never from the screen: from the old config, or from a template's own words.
+      const sampleName = old.teams.find((o) => o.id === t.id)?.sampleName ?? templateSampleName(t.id);
       const name = words(t.name, 100);
       if (!name) fail('empty', { field: t.id });
       return {
@@ -250,5 +261,11 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
     return { config, canEdit, busyTeams: Object.fromEntries(Object.entries(used.teams).map(([id, issue]) => [id, seen.get(issue)?.key ?? ''])) };
   }
 
-  return { ensureTemplate, addField, saveRules, getRules, mustAdmin, valueOf };
+  /** A template team's sample person, such as the Catering lead, by the team's fixed id. */
+  function templateSampleName(teamId) {
+    const name = Object.keys(TEMPLATES).find((n) => TEMPLATES[n].teams.some((t) => t.id === teamId));
+    return name ? text(`server.template.${name}.person.${teamId}`) : undefined;
+  }
+
+  return { ensureTemplate, templateParts, addField, saveRules, getRules, mustAdmin, valueOf };
 }
