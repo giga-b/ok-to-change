@@ -346,5 +346,6 @@ test('short text boxes are capped and the add-detail sections have icons', async
   assert.equal(rules.match(/<Box xcss=\{shortInput\}><Textfield key=\{`[yn]-/g).length, 2);
   const walk = src('../start/walk.jsx');
   assert.match(walk, /<Box xcss=\{shortInput\}><Textfield id="start-team"/);
+  assert.match(walk, /<Box xcss=\{shortInput\}><Picked id="start-group"[^>]*placeholder=\{t\('start\.walk\.groupPick'\)\}/);
   assert.match(walk, /<Box xcss=\{shortPick\}><Picked id="start-project"/);
 });

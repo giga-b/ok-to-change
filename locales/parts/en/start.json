@@ -38,6 +38,7 @@
       "detailsHint": "A change to these waits for a team.",
       "team": "Team",
       "group": "Jira group",
+      "groupPick": "Pick a Jira group",
       "addTeam": "Add team",
       "noGroup": "no Jira group yet",
       "teamTaken": "Give the team a name and a Jira group that no other team has.",

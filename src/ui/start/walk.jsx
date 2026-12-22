@@ -82,7 +82,7 @@ function TeamsStep({ config, projectKey, save, ro }) {
             <Label labelFor="start-team">{t('start.walk.team')}</Label>
             <Box xcss={shortInput}><Textfield id="start-team" isCompact value={name} onChange={(e) => setName(e.target.value)} /></Box>
           </Stack>
-          <Picked id="start-group" label={t('start.walk.group')} options={groups} value={group} onChange={setGroup} onInputChange={search} />
+          <Box xcss={shortInput}><Picked id="start-group" label={t('start.walk.group')} placeholder={t('start.walk.groupPick')} options={groups} value={group} onChange={setGroup} onInputChange={search} /></Box>
           <ActionButton kind="plain" onPress={add}>{t('start.walk.addTeam')}</ActionButton>
         </Inline>
       )}
