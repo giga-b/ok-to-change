@@ -178,20 +178,25 @@ export function createRovoActions(services) {
     const base = { ticket: issueKey, field: field.name, from: valueText(text(now[field.id])), value };
     const change = say('change', { field: field.name, from: base.from, to: valueText(value) });
 
-    // A change already waits: say so first, so nobody is shown a confirm box for a change that cannot start.
-    if (view.waiting) return { outcome: 'busy', canAsk: false, ticket: issueKey, changed: false, summary: busyCard(view, issueKey) };
-
     const hasBlockers = view.isBlocked ?? openBlockers(view).length > 0;
     const result = propose({ rules: view.config.rules, now, next: { ...now, [field.id]: value }, by: null, hasBlockers });
+
+    // A change already waits: the impact is still shown, but it cannot be asked for yet, so canAsk is false and no
+    // note is left for propose-change. Nothing was asked, so the card does not say "Not changed".
+    const busy = Boolean(view.waiting);
+    const notYet = busy ? say('next.notYet', { ticket: issueKey, change: list(view.waiting.changes.map((c) => changeText(view, c))) }) : '';
+    const reply = (outcome, canAsk, extra, status, rows) => ({
+      outcome: busy ? 'busy' : outcome, canAsk: busy ? false : canAsk, ticket: issueKey, changed: false, ...extra, summary: card(busy ? 'impact' : status, {}, rows),
+    });
 
     if (result.kind === 'same') return { outcome: 'same', canAsk: false, ticket: issueKey, changed: false, summary: card('noChange', {}, [['ticket', issueKey], ['change', say('whatIf.same', base)]]) };
     if (result.kind === 'invalid') {
       return { ...fail(result.problems[0].code === 'empty' ? 'empty' : 'number', { field: field.name }), canAsk: false, ticket: issueKey };
     }
     // propose-change asks for this note, so a change is never asked for before its what-if card was shown.
-    if (result.kind === 'save' || result.kind === 'wait') await noteSeen(accountId, view, field.id, value);
+    if (!busy && (result.kind === 'save' || result.kind === 'wait')) await noteSeen(accountId, view, field.id, value);
     if (result.kind === 'save') {
-      return { outcome: 'saves', canAsk: true, ticket: issueKey, changed: false, who: [], summary: card('wouldSave', {}, [['ticket', issueKey], ['change', change], ['waitsFor', say('count.none')], ['next', say('next.whatIfSaves')]]) };
+      return reply('saves', true, { who: [] }, 'wouldSave', [['ticket', issueKey], ['change', change], ['waitsFor', say('count.none')], ['next', notYet || say('next.whatIfSaves')]]);
     }
 
     const needs = result.change.needs;
@@ -204,25 +209,20 @@ export function createRovoActions(services) {
     const nameOf = (id) => teamName(view, id, say('you'));
     const asked = oneWhy ? list(teams.map(nameOf)) : list(teams.map((id) => `${nameOf(id)} (${why(id)})`));
     const blockers = openBlockers(view);
-    return {
-      outcome: 'waits',
-      canAsk: true,
-      ticket: issueKey,
-      changed: false,
+    return reply('waits', true, {
       who: ids.map((id) => ({
         who: id === 'blockers' ? say('blockersOnly') : nameOf(id),
         why: list(needs[id].map((r) => reasonText(view, r))),
       })),
       blockers: ids.includes('blockers') ? openBlockers(view) : [],
-      summary: card('before', {}, [
-        ['ticket', issueKey],
-        ['change', change],
-        ['waitsFor', asked],
-        ['why', oneWhy ? why(teams[0]) : ''],
-        ['blockedBy', ids.includes('blockers') ? (blockers.length ? blockers.join(', ') : say('blockersOnly')) : ''],
-        ['next', say('next.whatIf')],
-      ]),
-    };
+    }, 'before', [
+      ['ticket', issueKey],
+      ['change', change],
+      ['waitsFor', asked],
+      ['why', oneWhy ? why(teams[0]) : ''],
+      ['blockedBy', ids.includes('blockers') ? (blockers.length ? blockers.join(', ') : say('blockersOnly')) : ''],
+      ['next', notYet || say('next.whatIf')],
+    ]);
   }
 
   function ticketAnswer(view, issueKey) {

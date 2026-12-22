@@ -639,6 +639,7 @@
       "asked": "⏳ **Asked: waiting on {what}**",
       "waiting": "⏳ **Waiting on {what}**",
       "before": "⚠️ **Before you confirm**",
+      "impact": "⚠️ **What it would need**",
       "wouldSave": "✅ **Would save right away**",
       "noChange": "ℹ️ **No change**",
       "notDone": "⛔ **Not done yet**",
@@ -719,6 +720,7 @@
     "next": {
       "whatIf": "Nothing has changed yet. Say yes and I will ask for it.",
       "whatIfSaves": "Nothing has changed yet. Say yes and I will save it.",
+      "notYet": "You can't ask for this yet: {ticket} already has a change waiting ({change}). Answer or cancel that one first.",
       "busy": "Finish or cancel the waiting change first. Nothing new was asked.",
       "answer": "Tell me \"{yes}\" or \"{no}\" if you are on one of these teams.",
       "keepsOld": "{ticket} keeps the old value until everyone listed confirms.",

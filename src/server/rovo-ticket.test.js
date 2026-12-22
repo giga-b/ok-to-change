@@ -300,7 +300,7 @@ test('can-finish: a GET that says what blocks Done, or that it is ready, and mov
   assert.deepEqual(w.moves, [], 'a check never moves the ticket');
 });
 
-test('ask on a ticket that already has a change waiting: the what-if and propose both say so, with what waits', async () => {
+test('ask on a ticket that already has a change waiting: the what-if shows what it would need but cannot be asked for, propose refuses', async () => {
   const w = ready();
   await w.ask();
   const server = w.server('ann');
@@ -315,7 +315,25 @@ test('ask on a ticket that already has a change waiting: the what-if and propose
     '- **Asked by:** Ann Asker',
     '- **Next step:** Finish or cancel the waiting change first. Nothing new was asked.',
   ].join('\n');
-  assert.deepEqual([what.outcome, what.canAsk, what.summary], ['busy', false, busy]);
+  // The what-if still shows what it would need, and says it cannot be asked for yet. Nothing was asked, so no "Not changed".
+  assert.deepEqual([what.outcome, what.canAsk, what.summary], ['busy', false, [
+    '⚠️ **What it would need**',
+    '- **Ticket:** EVT-1',
+    '- **Change:** Room Garden Room → Hall B',
+    '- **Waits for:** Rooms',
+    '- **Why:** Room changes',
+    "- **Next step:** You can't ask for this yet: EVT-1 already has a change waiting (Guests 25 → 36). Answer or cancel that one first.",
+  ].join('\n')]);
+  assert.deepEqual(what.who.map((x) => x.who), ['Rooms']);
+  assert.equal(w.keys('whatif:').length, 0, 'no note, so propose-change cannot follow it');
+  // The conversation starter: "What would happen if Guests on EVT-1 became 50?"
+  const guests = await createRovoActions({ getTicketView: server.getTicketView, getOverview: server.getOverview, noteWhatIf: server.noteWhatIf })
+    .whatIf({ ticket: 'EVT-1', detail: 'Guests', value: '50' }, { accountId: 'ann' });
+  assert.deepEqual([guests.outcome, guests.canAsk], ['busy', false]);
+  assert.match(guests.summary, /^⚠️ \*\*What it would need\*\*\n- \*\*Ticket:\*\* EVT-1\n- \*\*Change:\*\* Guests 25 → 50\n- \*\*Waits for:\*\* /);
+  assert.doesNotMatch(guests.summary, /Not changed|Nothing new was asked/);
+  assert.equal(w.keys('whatif:').length, 0);
+  // Asking for it is still refused, with the waiting change.
   const r = await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Room', value: 'Hall B' });
   assert.deepEqual([r.code, r.changed, r.summary], ['busy', false, busy]);
 });
