@@ -316,7 +316,7 @@ test('ask on a ticket that already has a change waiting: the what-if shows what 
     '- **Next step:** Finish or cancel the waiting change first. Nothing new was asked.',
   ].join('\n');
   // The what-if still shows what it would need, and says it cannot be asked for yet. Nothing was asked, so no "Not changed".
-  assert.deepEqual([what.outcome, what.canAsk, what.summary], ['busy', false, [
+  assert.deepEqual([what.outcome, what.canAsk, what.summary], ['notYet', false, [
     '⚠️ **What it would need**',
     '- **Ticket:** EVT-1',
     '- **Change:** Room Garden Room → Hall B',
@@ -329,7 +329,7 @@ test('ask on a ticket that already has a change waiting: the what-if shows what 
   // The conversation starter: "What would happen if Guests on EVT-1 became 50?"
   const guests = await createRovoActions({ getTicketView: server.getTicketView, getOverview: server.getOverview, noteWhatIf: server.noteWhatIf })
     .whatIf({ ticket: 'EVT-1', detail: 'Guests', value: '50' }, { accountId: 'ann' });
-  assert.deepEqual([guests.outcome, guests.canAsk], ['busy', false]);
+  assert.deepEqual([guests.outcome, guests.canAsk], ['notYet', false]);
   assert.match(guests.summary, /^⚠️ \*\*What it would need\*\*\n- \*\*Ticket:\*\* EVT-1\n- \*\*Change:\*\* Guests 25 → 50\n- \*\*Waits for:\*\* /);
   assert.doesNotMatch(guests.summary, /Not changed|Nothing new was asked/);
   assert.equal(w.keys('whatif:').length, 0);
@@ -449,4 +449,71 @@ test('on a sample ticket Rovo acts as the real person, never as a sample person 
   // Only Ann may cancel it through Rovo, as with any other change.
   assert.equal((await run(w, 'cat', 'cancelChange', { ticket })).code, 'notYours');
   assert.equal((await run(w, 'ann', 'cancelChange', { ticket })).outcome, 'cancelled');
+});
+
+/**
+ * EVT as it is live: Guests is a Jira number field, "Guests above 30" needs Catering and Room setup (and blockers),
+ * and EVT-12 has Guests 25 → 36 waiting. twin: the event template's own Guests too, which the sample tickets brought,
+ * listed first and with no rule of its own, as the live EVT has it.
+ */
+function evt({ twin = false } = {}) {
+  const w = world();
+  w.fields.push({ id: 'customfield_10040', name: 'Guests', schema: { custom: 'com.atlassian.jira.plugin.system.customfieldtypes:float', type: 'number' } });
+  const guests = { id: 'customfield_10040', name: 'Guests', icon: 'user', source: 'jira', type: 'number' };
+  const theirs = { id: 'customfield_1', name: 'Guests', icon: 'user', source: 'ours', type: 'string' };
+  w.kvs.data.set('config:100', {
+    version: 1,
+    fields: [...(twin ? [theirs] : []), guests, { id: 'customfield_2', name: 'Room', icon: 'home', source: 'jira', type: 'string' }],
+    teams: [
+      { id: 'catering', name: 'Catering', groupId: 'food', icon: 'food', color: 'orange' },
+      { id: 'room-setup', name: 'Room setup', groupId: 'rooms', icon: 'chair', color: 'teal' },
+    ],
+    rules: [
+      { id: 'rule-1', field: 'customfield_10040', op: 'above', value: '30', needs: ['catering', 'room-setup', 'blockers'] },
+      { id: 'rule-2', field: 'customfield_2', op: 'changes', value: '', needs: ['room-setup'] },
+      { id: 'rule-3', field: 'customfield_10040', op: 'other', value: '', needs: ['asker'] },
+    ],
+    message: '{person} wants to change {field} from {old} to {new} on {ticket}.',
+    buttons: { yes: 'Confirm', no: 'Decline' },
+  });
+  w.addIssue('12', { customfield_10040: 25, ...(twin ? { customfield_1: '25' } : {}) });
+  w.addIssue('13', { customfield_10040: 20, ...(twin ? { customfield_1: '20' } : {}) });
+  return w;
+}
+
+for (const twin of [false, true]) {
+  test(`EVT-12: "What would happen if Guests became 50?" with Guests 25 → 36 waiting${twin ? ', and a second detail named Guests' : ''}`, async () => {
+    const w = evt({ twin });
+    await w.ok('ann', 'propose', { next: { customfield_10040: '36' }, reason: 'Two more tables' }, '12');
+    const r = await whatIf(w, 'cat', { ticket: 'EVT-12', detail: 'Guests', value: '50' });
+    assert.deepEqual([r.outcome, r.canAsk], ['notYet', false]);
+    assert.equal(r.summary, [
+      '⚠️ **What it would need**',
+      '- **Ticket:** EVT-12',
+      '- **Change:** Guests 25 → 50',
+      '- **Waits for:** Catering and Room setup',
+      '- **Why:** Guests goes above 30',
+      "- **Next step:** You can't ask for this yet: EVT-12 already has a change waiting (Guests 25 → 36). Answer or cancel that one first.",
+    ].join('\n'));
+    assert.deepEqual(r.who.map((x) => x.who), ['Catering', 'Room setup']);
+    // The same detail when it can be asked for: the what-if and propose-change agree on which Guests.
+    const free = await whatIf(w, 'cat', { ticket: 'EVT-13', detail: 'Guests', value: '50' });
+    assert.match(free.summary, /^⚠️ \*\*Before you confirm\*\*\n- \*\*Ticket:\*\* EVT-13\n- \*\*Change:\*\* Guests 20 → 50\n- \*\*Waits for:\*\* Catering and Room setup/);
+    const asked = await run(w, 'cat', 'proposeChange', { ticket: 'EVT-13', detail: 'Guests', value: '50', reason: 'testing' });
+    assert.equal(asked.changed, true);
+    assert.deepEqual(w.kvs.data.get('waiting:13').to, { customfield_10040: '50' }, 'the Guests with the rules');
+  });
+}
+
+test('two watched details with one name and nothing to tell them apart: the what-if asks, with their ids', async () => {
+  const w = evt({ twin: true });
+  const config = w.kvs.data.get('config:100');
+  // A rule on each, and a value on each: either could be meant.
+  w.kvs.data.set('config:100', { ...config, rules: [...config.rules, { id: 'rule-4', field: 'customfield_1', op: 'changes', value: '', needs: ['catering'] }] });
+  const r = await whatIf(w, 'cat', { ticket: 'EVT-13', detail: 'Guests', value: '50' });
+  assert.deepEqual([r.code, r.summary], ['whichField', '❓ **I need one more thing**\n- **Why:** Which watched detail do you mean?\n- **Choices:** Guests (customfield_1) and Guests (customfield_10040)']);
+  const byId = await whatIf(w, 'cat', { ticket: 'EVT-13', detail: 'customfield_10040', value: '50' });
+  assert.match(byId.summary, /- \*\*Waits for:\*\* Catering and Room setup/);
+  const refused = await run(w, 'cat', 'proposeChange', { ticket: 'EVT-13', detail: 'Guests', value: '50', noWhatIf: true });
+  assert.equal(refused.code, 'ambiguous');
 });

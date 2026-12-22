@@ -75,7 +75,7 @@ test('what-if: unknown field lists the watched ones; a waiting change blocks a n
   assert.match(r.summary, /^❓ \*\*I need one more thing\*\*\n/);
   assert.match(r.summary, /- \*\*Choices:\*\* Guests and Start time/);
   const b = setup(view({ waiting: { changes: [], left: [] } }));
-  assert.equal((await b.whatIf({ issueKey: 'EVT-12', field: 'guests', value: '36' }, ctx)).outcome, 'busy');
+  assert.equal((await b.whatIf({ issueKey: 'EVT-12', field: 'guests', value: '36' }, ctx)).outcome, 'notYet');
 });
 
 test('who is asking comes from the context only; ticket from the page when missing', async () => {

@@ -133,6 +133,27 @@ export function busyCard(view, ticket) {
 }
 
 /** The ticket key from the model's input, or from the page the person is looking at. */
+/**
+ * The watched detail a person means, by id or name: { field } or { fields } when it is unclear (several, or none).
+ * Two details can share a name, such as a project's own Guests and a template's Guests. Then the one a rule really
+ * looks at wins (not only "any other change"), then the one with a value on this ticket. Otherwise the person picks.
+ */
+export function watchedField(config, wanted, values = {}) {
+  const w = text(wanted).toLowerCase();
+  if (!w) return { fields: [] };
+  const byId = config.fields.find((f) => f.id.toLowerCase() === w);
+  if (byId) return { field: byId };
+  let found = config.fields.filter((f) => f.name.trim().toLowerCase() === w);
+  const narrow = (keep) => {
+    const kept = found.filter(keep);
+    if (kept.length) found = kept;
+  };
+  if (found.length > 1) narrow((f) => config.rules.some((r) => r.op !== 'other' && r.needs.length && conditionsOf(r).some((c) => c.field === f.id)));
+  if (found.length > 1) narrow((f) => text(values[f.id]) !== '');
+  if (found.length > 1) console.log(`Watched details with the same name: ${found.map((f) => f.id).join(', ')}`);
+  return found.length === 1 ? { field: found[0] } : { fields: found };
+}
+
 /** A name as the person said it, without quotes round it. */
 const unquote = (v) => text(v).replace(/^["'\u201c\u2018](.*)["'\u201d\u2019]$/, '$1').trim();
 const keyFrom = (input, context) => text(input).toUpperCase() || text(context?.jira?.issueKey).toUpperCase();
@@ -159,14 +180,15 @@ export function createRovoActions(services) {
     const view = got.data;
 
     const said = unquote(payload.detail ?? payload.field);
-    const wanted = said.toLowerCase();
-    const field = wanted ? view.config.fields.find((f) => f.id.toLowerCase() === wanted || f.name.trim().toLowerCase() === wanted) : null;
+    const { field, fields: same } = watchedField(view.config, said, view.values);
     if (!field) {
+      // Two with one name: list them with their ids, so the answer can name one.
+      if (same.length > 1) return fail('whichField', { field: said, fields: list(same.map((f) => `${f.name} (${f.id})`)) });
       const names = view.config.fields.map((f) => f.name);
       // Only the input names, never the values: enough to tell a missing detail from a wrong one.
       console.log(`what-if on ${issueKey}: no watched detail for inputs ${Object.keys(payload).join(', ')}`);
       if (!names.length) return fail('noFields');
-      return fail(wanted ? 'unknownField' : 'whichField', { field: said, fields: list(names) });
+      return fail(said ? 'unknownField' : 'whichField', { field: said, fields: list(names) });
     }
 
     // A detail with a list, such as Priority, takes a name from it. Jira's own spelling is used from here on.
@@ -186,7 +208,7 @@ export function createRovoActions(services) {
     const busy = Boolean(view.waiting);
     const notYet = busy ? say('next.notYet', { ticket: issueKey, change: list(view.waiting.changes.map((c) => changeText(view, c))) }) : '';
     const reply = (outcome, canAsk, extra, status, rows) => ({
-      outcome: busy ? 'busy' : outcome, canAsk: busy ? false : canAsk, ticket: issueKey, changed: false, ...extra, summary: card(busy ? 'impact' : status, {}, rows),
+      outcome: busy ? 'notYet' : outcome, canAsk: busy ? false : canAsk, ticket: issueKey, changed: false, ...extra, summary: card(busy ? 'impact' : status, {}, rows),
     });
 
     if (result.kind === 'same') return { outcome: 'same', canAsk: false, ticket: issueKey, changed: false, summary: card('noChange', {}, [['ticket', issueKey], ['change', say('whatIf.same', base)]]) };

@@ -4,7 +4,7 @@
 import { ASKER, BLOCKERS } from '../engine/engine.js';
 import * as model from '../ui/page/model.js';
 import { AppError } from './jira.js';
-import { askerText, busyCard, buttonsOf, card, item, keepsOldText, leftText, list, say, valueText, waitCount } from './rovo.js';
+import { askerText, busyCard, buttonsOf, card, item, keepsOldText, leftText, list, say, valueText, waitCount, watchedField } from './rovo.js';
 import { Refusal, choices, clean, given, norm, pick, projectFrom, refuse } from './rovo-setup.js';
 
 const MAX_ROWS = 10;
@@ -193,7 +193,9 @@ export function createRovoTicket({ changes, jira, store, checkDone, now = Date.n
   async function proposeChange(payload, { accountId }) {
     const key = keyOf(payload);
     const ctx = await openTicket(accountId, key);
-    const field = pick(ctx.config.fields, payload.detail, 'detail', ctx.issue.projectKey);
+    // The same choice as the what-if, so a detail that shares its name with another is the same one here.
+    const same = watchedField(ctx.config, payload.detail, ctx.issue.values);
+    const field = same.field ?? pick(same.fields.length ? same.fields : ctx.config.fields, payload.detail, 'detail', ctx.issue.projectKey, (f) => (same.fields.length ? `${f.name} (${f.id})` : f.name));
     const value = clean(payload.value);
     const current = ctx.issue.values[field.id] ?? '';
     if (given(payload.from) && norm(payload.from) !== norm(current)) refuse(tr('notNow'), { ticket: key, field: field.name, value: valueText(current), from: clean(payload.from) });
