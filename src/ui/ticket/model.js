@@ -1,6 +1,6 @@
 // Every decision the ticket panel makes, as plain functions. The screens only draw what these return.
 // Words are never built here. Functions return a key (and params) for t(), or { text } for text that came from Jira.
-import { ASKER, BLOCKERS, check, conditionsOf, diff, problems, remaining } from '../../engine/engine.js';
+import { ASKER, BLOCKERS, check, conditionsOf, diff, groupsOf, joinsOf, problems, remaining } from '../../engine/engine.js';
 
 const EMPTY = { key: 'shared.empty' };
 
@@ -100,14 +100,17 @@ export function tipSteps(view) {
 
 /**
  * One reason from the engine, ready for t(): "Guests would be above 30".
- * A rule with more conditions reads "Guests is above 30 and Room is Hall A".
+ * A rule with more conditions reads "Guests is above 30 and Room is Hall A". And binds tighter than or, so when the
+ * groups mix, a comma sets them apart: "Guests is above 30, or Start is below 12 and Room is Hall A".
  */
 export function reasonLine(reason, fields) {
   const params = { field: fieldName(fields, reason.field), value: reason.value };
   if (!reason.more?.length) return { key: `ticket.reason.${reason.op}`, params };
   const cond = (c) => ({ key: `ticket.cond.${c.op}`, params: { field: fieldName(fields, c.field), value: c.value } });
-  const join = reason.join === 'or' ? 'or' : 'and';
-  return [reason, ...reason.more].map(cond).reduce((left, right) => ({ key: `ticket.cond.${join}`, params: { left, right } }));
+  const joined = (items, key) => items.reduce((left, right) => ({ key, params: { left, right } }));
+  const groups = groupsOf(reason);
+  const mixed = groups.length > 1 && groups.some((g) => g.length > 1);
+  return joined(groups.map((g) => joined(g.map(cond), 'ticket.cond.and')), mixed ? 'ticket.cond.orGroups' : 'ticket.cond.or');
 }
 
 /**
@@ -118,7 +121,7 @@ export function groupNeeds(needs, fields, skip = []) {
   const groups = new Map();
   for (const id of Object.keys(needs)) {
     if (skip.includes(id)) continue;
-    const why = needs[id].map((r) => JSON.stringify([r.field, r.op, r.value, r.join ?? '', r.more ?? []])).join('&');
+    const why = needs[id].map((r) => JSON.stringify([r.field, r.op, r.value, joinsOf(r), (r.more ?? []).map((c) => [c.field, c.op, c.value])])).join('&');
     if (!groups.has(why)) groups.set(why, { ids: [], reasons: needs[id].map((r) => reasonLine(r, fields)) });
     groups.get(why).ids.push(id);
   }

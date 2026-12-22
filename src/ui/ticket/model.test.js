@@ -265,6 +265,15 @@ test('a rule with several conditions: the reason names each one, and the hint sa
     },
   });
   assert.equal(reasonLine({ ...reason, join: 'or', more: reason.more.slice(0, 1) }, fields).key, 'ticket.cond.or');
+  // Mixed: Guests above 30, or (Room is Hall A and Start time changes). The or between groups gets a comma.
+  const mixed = { field: 'guests', op: 'above', value: '30', more: [{ ...reason.more[0], join: 'or' }, { ...reason.more[1], join: 'and' }] };
+  assert.deepEqual(reasonLine(mixed, fields), {
+    key: 'ticket.cond.orGroups',
+    params: {
+      left: { key: 'ticket.cond.above', params: { field: 'Guests', value: '30' } },
+      right: { key: 'ticket.cond.and', params: { left: { key: 'ticket.cond.is', params: { field: 'Room', value: 'Hall A' } }, right: { key: 'ticket.cond.changes', params: { field: 'Start time', value: '' } } } },
+    },
+  });
   assert.deepEqual(reasonLine({ field: 'guests', op: 'above', value: '30' }, fields), { key: 'ticket.reason.above', params: { field: 'Guests', value: '30' } }, 'old reasons read the same');
   const joined = [
     { field: 'guests', op: 'above', value: '30', needs: ['cat'] },

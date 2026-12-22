@@ -1,8 +1,8 @@
 // Plain functions for the project page. No React, no Jira. Tested in model.test.js.
-import { ruleIssue, conditionsOf, joinOf, OPS, MORE_OPS, MAX_MORE, BLOCKERS, ASKER } from '../../engine/engine.js';
+import { ruleIssue, conditionsOf, conditionWords, joinOf, joinsOf, OPS, MORE_OPS, MAX_MORE, BLOCKERS, ASKER } from '../../engine/engine.js';
 import { COLORS, ICON_NAMES } from '../shared/icons.js';
 
-export { OPS, MORE_OPS, MAX_MORE, BLOCKERS, ASKER, conditionsOf, joinOf };
+export { OPS, MORE_OPS, MAX_MORE, BLOCKERS, ASKER, conditionsOf, joinOf, joinsOf };
 
 export { COLORS, ICON_NAMES as ICONS };
 
@@ -107,16 +107,26 @@ export function setRule(config, index, patch) {
 /** May this rule get another condition? Not an "any other change" rule, and at most MAX_MORE extra ones. */
 export const canAddCondition = (rule) => rule.op !== 'other' && (rule.more ?? []).length < MAX_MORE;
 
-/** Adds a condition line under a rule, on another detail when there is one. It starts as "changes", so it has no error. */
-export function addCondition(config, index) {
+/** The rule with the join written on each extra condition and none on the rule, as saved now. Reads old rules too. */
+const ownJoins = (rule) => {
+  const joins = joinsOf(rule);
+  const { join, ...rest } = rule;
+  return rest.more?.length ? { ...rest, more: rest.more.map((c, j) => ({ ...c, join: joins[j] })) } : rest;
+};
+
+/**
+ * Adds a condition line under a rule, linked by join ('and' or 'or'), on another detail when there is one.
+ * It starts as "changes", so it has no error.
+ */
+export function addCondition(config, index, join = 'and') {
   const rule = config.rules[index];
   if (!rule || !canAddCondition(rule)) return config;
   const field = config.fields.find((f) => f.id !== rule.field) ?? config.fields.find((f) => f.id === rule.field);
   if (!field) return config;
   return edit(config, (c) => {
-    const r = c.rules[index];
-    r.more = [...(r.more ?? []), { field: field.id, op: 'changes', value: '' }];
-    r.join = r.join === 'or' ? 'or' : 'and';
+    const r = ownJoins(c.rules[index]);
+    r.more = [...(r.more ?? []), { field: field.id, op: 'changes', value: '', join: join === 'or' ? 'or' : 'and' }];
+    c.rules[index] = r;
   });
 }
 
@@ -132,14 +142,20 @@ export function setCondition(config, index, at, patch) {
 /** Takes one extra condition away. With none left, the rule is a plain one again. */
 export function removeCondition(config, index, at) {
   return edit(config, (c) => {
-    const more = (c.rules[index].more ?? []).filter((_, j) => j !== at);
-    c.rules[index] = more.length ? { ...c.rules[index], more } : plainRule(c.rules[index]);
+    // The joins go on each line first, so the lines left keep theirs.
+    const r = ownJoins(c.rules[index]);
+    const more = (r.more ?? []).filter((_, j) => j !== at);
+    c.rules[index] = more.length ? { ...r, more } : plainRule(r);
   });
 }
 
-export function setJoin(config, index, join) {
+/** The join before extra condition at (0 is the first extra line), or before every one when at is left out. */
+export function setJoin(config, index, join, at) {
   return edit(config, (c) => {
-    if (c.rules[index].more?.length) c.rules[index].join = join === 'or' ? 'or' : 'and';
+    if (!c.rules[index].more?.length) return;
+    const r = ownJoins(c.rules[index]);
+    r.more = r.more.map((cond, j) => (at === undefined || j === at ? { ...cond, join: join === 'or' ? 'or' : 'and' } : cond));
+    c.rules[index] = r;
   });
 }
 
@@ -180,10 +196,13 @@ export function fieldName(config, id) {
   return f ? f.name : id;
 }
 
-/** "Guests is above 30", or "Guests is above 30 and Room is Hall A", for the notes. joinText('and') gives the word. */
+/**
+ * "Guests is above 30", or "Guests is above 30, or Start time is below 12 and Room is Hall A", for the notes.
+ * joinText('and') gives the word. And binds tighter than or, so a comma sets the groups apart when they mix.
+ */
 export function ruleSummary(config, rule, opText, joinText = (j) => j) {
   const one = (c) => [fieldName(config, c.field), opText(c.op), takesValue(c.op) ? c.value : ''].filter((x) => x !== '' && x != null).join(' ');
-  return conditionsOf(rule).map(one).join(` ${joinText(joinOf(rule))} `);
+  return conditionWords(rule, one, joinText('and'), joinText('or'));
 }
 
 /** Watched fields that are in use, split by who owns them. */

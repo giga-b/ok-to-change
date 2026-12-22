@@ -90,7 +90,9 @@
         "rest": "Not covered above",
         "free": "Nobody: saves right away",
         "default": "A detail with no matching rule waits until the person asking confirms it, so every change is on record. To let a detail save right away, give it an \"any other change\" rule with nobody in it.",
-        "addCondition": "+ and/or condition",
+        "addAnd": "+ and",
+        "addOr": "+ or",
+        "flipJoin": "Change {join} to {other}",
         "removeCondition": "Take out this condition"
       },
       "op": {
@@ -109,6 +111,7 @@
         "nobody": "Pick at least one. Right now this rule does nothing.",
         "covered": "Already covered by \"{rule}\".",
         "never": "This rule can never match: no {field} value meets all its conditions.",
+        "neverPart": "Part of this rule can never match: no {field} value meets the conditions joined by and there.",
         "valueOn": "Add a value for {field}.",
         "numberOn": "{field} needs a number here.",
         "noValue": "\"Is empty\" takes no value. Clear this box.",

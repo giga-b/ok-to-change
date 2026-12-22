@@ -1,7 +1,10 @@
 // Rules engine. Pure functions: no Jira calls, no clock, no storage.
-// rule   = { field, op, value, needs: [teamId | BLOCKERS | ASKER], more?: [{ field, op, value }], join?: 'and' | 'or' }
+// rule   = { field, op, value, needs: [teamId | BLOCKERS | ASKER], more?: [{ field, op, value, join? }], join?: 'and' | 'or' }
 //   field, op and value are the first condition, so a rule saved before 'more' existed reads the same.
-//   more holds up to MAX_MORE extra conditions, joined to the first by join ('and' when missing).
+//   more holds up to MAX_MORE extra conditions. Each one's join links it to the condition before it. An extra
+//   condition with no join of its own takes the rule's join, as rules saved before per-condition joins did
+//   ('and' when that is missing too). And binds tighter than or: "A or B and C" means A, or both B and C. So the
+//   conditions split into and-groups at each 'or', and the rule's condition holds when any group holds in full.
 //   A condition on a detail this change touches reads its new value. One on an untouched detail reads its value now.
 //   A rule counts for a change only when its whole condition holds and it looks at a detail the change touches.
 // op 'isnot' = the value is anything but value, matched as 'is' matches. op 'empty' = the value is blank; it takes no value.
@@ -48,6 +51,27 @@ export function conditionsOf(rule) {
   return rule.op === 'other' || !Array.isArray(rule.more) ? [first] : [first, ...rule.more.slice(0, MAX_MORE)];
 }
 export const joinOf = (rule) => (rule.join === 'or' ? 'or' : 'and');
+/** The join before each extra condition: ['and' | 'or'], one per extra one. Works on a rule or on a reason. */
+export const joinsOf = (rule) => conditionsOf(rule).slice(1).map((c) => (c.join === 'or' || (c.join === undefined && joinOf(rule) === 'or') ? 'or' : 'and'));
+/** The conditions in and-groups, split at each 'or': [[cond]]. The condition holds when any group holds in full. */
+export function groupsOf(rule) {
+  const joins = joinsOf(rule);
+  const groups = [[]];
+  conditionsOf(rule).forEach((c, i) => {
+    if (i && joins[i - 1] === 'or') groups.push([]);
+    groups.at(-1).push(c);
+  });
+  return groups;
+}
+/**
+ * A rule or reason in words. one(cond) words one condition. And joins inside a group; or joins the groups, after a
+ * comma when a group has more than one condition: "Guests above 30, or Start time below 12 and Room is X".
+ */
+export function conditionWords(rule, one, and = 'and', or = 'or') {
+  const groups = groupsOf(rule);
+  const mixed = groups.length > 1 && groups.some((g) => g.length > 1);
+  return groups.map((g) => g.map(one).join(` ${and} `)).join(mixed ? `, ${or} ` : ` ${or} `);
+}
 const hasMore = (rule) => conditionsOf(rule).length > 1;
 
 /** Problems with the typed values, as [{ field, code }]. */
@@ -87,19 +111,19 @@ function holds(cond, touched, values) {
 
 /** Does the rule count for this change? Its whole condition holds, and it looks at a detail the change touches. */
 function fires(rule, touched, values) {
-  const conds = conditionsOf(rule);
-  if (!conds.some((c) => touched.has(c.field))) return false;
-  const results = conds.map((c) => holds(c, touched, values));
-  return joinOf(rule) === 'or' ? results.some(Boolean) : results.every(Boolean);
+  if (!conditionsOf(rule).some((c) => touched.has(c.field))) return false;
+  return groupsOf(rule).some((group) => group.every((c) => holds(c, touched, values)));
 }
 
-/** The reason a rule gives: its first condition, and for a rule with more, those and the join too. */
+/** The reason a rule gives: its first condition, and for a rule with more, those with the join before each one. */
 function reasonOf(rule) {
   const cond = (c) => ({ field: c.field, op: c.op, value: noValue(c.op) ? '' : text(c.value) });
   const [first, ...more] = conditionsOf(rule).map(cond);
-  return more.length ? { ...first, join: joinOf(rule), more } : first;
+  const joins = joinsOf(rule);
+  return more.length ? { ...first, more: more.map((c, i) => ({ ...c, join: joins[i] })) } : first;
 }
-const reasonKey = (r) => JSON.stringify([r.field, r.op, r.value.toLowerCase(), r.join ?? '', (r.more ?? []).map((c) => [c.field, c.op, c.value.toLowerCase()])]);
+// Old reasons kept the join on the reason, new ones on each extra condition. joinsOf reads both the same way.
+const reasonKey = (r) => JSON.stringify([r.field, r.op, r.value.toLowerCase(), (r.more ?? []).map((c, i) => [joinsOf(r)[i], c.field, c.op, c.value.toLowerCase()])]);
 
 /** Who must act before this change can be saved: { id: [{ field, op, value, join?, more? }] }. Empty means save now. */
 export function check(rules, now, next, hasBlockers) {
@@ -183,12 +207,10 @@ export function settle({ change, rules, now, openBlockers, hasBlockers = openBlo
 }
 
 const sameCond = (a, b) => a.field === b.field && a.op === b.op && (noValue(a.op) || same(a.value, b.value));
-/** Two rules with the same conditions, in any order, and the same join when there is more than one. */
+const sameSet = (x, y, eq) => x.length === y.length && x.every((c) => y.some((d) => eq(c, d))) && y.every((d) => x.some((c) => eq(c, d)));
+/** Two rules with the same and-groups, in any order, each with the same conditions in any order. */
 function sameConditions(a, b) {
-  const x = conditionsOf(a);
-  const y = conditionsOf(b);
-  if (x.length !== y.length || (x.length > 1 && joinOf(a) !== joinOf(b))) return false;
-  return x.every((c) => y.some((d) => sameCond(c, d))) && y.every((d) => x.some((c) => sameCond(c, d)));
+  return sameSet(groupsOf(a), groupsOf(b), (g, h) => sameSet(g, h, sameCond));
 }
 
 /** Two conditions on one detail that no value can meet together, such as "above 30" and "is empty". */
@@ -201,12 +223,9 @@ function clash(a, b) {
   return x.op === 'above' && y.op === 'below' && number(x.value) >= number(y.value);
 }
 
-/** The detail an and-rule can never match on, or null. An or-rule can always match through its other conditions. */
-function neverField(rule) {
-  const conds = conditionsOf(rule);
-  if (conds.length < 2 || joinOf(rule) === 'or') return null;
-  const hit = conds.find((c, i) => conds.slice(i + 1).some((d) => d.field === c.field && clash(c, d)));
-  return hit ? hit.field : null;
+/** For each and-group, the detail it can never match on, or null. A rule can match through any group that can. */
+function neverFields(rule) {
+  return groupsOf(rule).map((g) => g.find((c, i) => g.slice(i + 1).some((d) => d.field === c.field && clash(c, d)))?.field ?? null);
 }
 
 /**
@@ -221,6 +240,8 @@ export function ruleIssue(rules, i) {
   if (Array.isArray(rule.more) && rule.more.length > MAX_MORE) return { level: 'error', code: 'tooMany' };
   if (rule.join !== undefined && !JOINS.includes(rule.join)) return { level: 'error', code: 'join' };
   const conds = conditionsOf(rule);
+  const badJoin = conds.findIndex((c, at) => at > 0 && c.join !== undefined && !JOINS.includes(c.join));
+  if (badJoin > 0) return { level: 'error', code: 'join', at: badJoin };
   for (const [at, c] of conds.entries()) {
     if (at > 0 && !MORE_OPS.includes(c.op)) return { level: 'error', code: 'otherMore', at };
     if (!noValue(c.op) && !text(c.value)) return { level: 'error', code: 'value', at, field: c.field };
@@ -228,8 +249,10 @@ export function ruleIssue(rules, i) {
     if (isLimit(c.op) && Number.isNaN(number(c.value))) return { level: 'error', code: 'number', at, field: c.field };
     if (conds.findIndex((d) => sameCond(c, d)) < at) return { level: 'error', code: 'repeat', at };
   }
-  const never = neverField(rule);
-  if (never) return { level: 'warning', code: 'never', field: never };
+  // Every group can never match: the rule never does. Only some: those parts are dead, the rule still works.
+  const never = neverFields(rule);
+  if (never.every(Boolean)) return { level: 'warning', code: 'never', field: never[0] };
+  if (never.some(Boolean)) return { level: 'warning', code: 'neverPart', field: never.find(Boolean) };
   if (!rule.needs.length) return { level: 'warning', code: 'nobody' };
   // Coverage is only worked out for one condition. With more, a rule can count when another detail changes.
   if (rule.op === 'changes' || hasMore(rule)) return null;

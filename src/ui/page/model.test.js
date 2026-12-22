@@ -228,7 +228,7 @@ test('teams: an existing team gets a group, keeps its name, and never takes a gr
 
 test('rules: a condition line is added on another detail, changed, joined and taken away again', () => {
   let c = m.addCondition(config(), 0);
-  assert.deepEqual(c.rules[0], { id: 'r1', field: 'customfield_1', op: 'above', value: '30', needs: ['a', 'blockers'], more: [{ field: 'duedate', op: 'changes', value: '' }], join: 'and' });
+  assert.deepEqual(c.rules[0], { id: 'r1', field: 'customfield_1', op: 'above', value: '30', needs: ['a', 'blockers'], more: [{ field: 'duedate', op: 'changes', value: '', join: 'and' }] });
   assert.equal(m.ruleProblems(c)[0], null, 'a new line has no error, so saving goes on');
   c = m.setCondition(c, 0, 0, { op: 'is', value: '2027-01-05' });
   c = m.setJoin(c, 0, 'or');
@@ -251,6 +251,24 @@ test('rules: at most 3 extra lines; "any other change" has none; a detail goes w
   assert.deepEqual(m.usedFields(c).jira, ['Due date']);
   assert.deepEqual(m.removeField(c, 'duedate').rules, []);
   assert.equal(m.setJoin(config(), 0, 'or').rules[0].join, undefined, 'no join without more');
+});
+
+test('rules: "+ or" adds an or line, a join flips on one line only, and old rule-level joins move onto the lines', () => {
+  let c = m.addCondition(config(), 0, 'or');
+  c = m.addCondition(c, 0, 'and');
+  assert.deepEqual(m.joinsOf(c.rules[0]), ['or', 'and']);
+  c = m.setJoin(c, 0, 'and', 0);
+  assert.deepEqual(m.joinsOf(c.rules[0]), ['and', 'and'], 'only the first line flipped');
+  c = m.setJoin(c, 0, 'or', 1);
+  const op = (o) => ({ above: 'is above', changes: 'changes' })[o];
+  c = m.setCondition(c, 0, 1, { field: 'customfield_1', op: 'changes' });
+  assert.equal(m.ruleSummary(c, c.rules[0], op), 'Guests is above 30 and Due date changes, or Guests changes');
+  // An old rule: join on the rule. Taking a line away keeps the others' or.
+  const old = { ...config(), rules: [{ ...config().rules[0], join: 'or', more: [{ field: 'duedate', op: 'changes', value: '' }, { field: 'customfield_1', op: 'below', value: '5' }] }] };
+  const less = m.removeCondition(old, 0, 0);
+  assert.deepEqual([less.rules[0].join, m.joinsOf(less.rules[0])], [undefined, ['or']]);
+  const more = m.addCondition(old, 0, 'and');
+  assert.deepEqual([more.rules[0].join, m.joinsOf(more.rules[0])], [undefined, ['or', 'or', 'and']]);
 });
 
 test('"is not" and "is empty" are in the pickers, and "is empty" keeps no value', () => {

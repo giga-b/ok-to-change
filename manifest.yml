@@ -332,12 +332,12 @@ modules:
           title: And or or
           type: string
           required: false
-          description: How the extra conditions join the first one, and or or. Leave out for and.
+          description: and or or, for each extra condition that does not start with its own. Leave out for and.
         more:
           title: More conditions
           type: string
           required: false
-          description: "Extra conditions, ; between them, such as: Room is Hall A; Budget above 5000."
+          description: "Extra conditions split by ;, each may start with and or or, such as: Room is A; or Budget above 5"
     - key: change-rule
       name: Change a rule
       function: changeRule
@@ -382,12 +382,12 @@ modules:
           title: And or or
           type: string
           required: false
-          description: How the extra conditions join the first one, and or or. Leave out for and.
+          description: and or or, for each extra condition that does not start with its own. Leave out for and.
         more:
           title: More conditions
           type: string
           required: false
-          description: "New extra conditions, ; between them, such as: Room is Hall A; Budget above 5000. Or: none."
+          description: "New extra conditions split by ;, each may start with and or or, such as: Room is A; or Day is empty"
     - key: remove-item
       name: Remove a rule, team or detail
       function: removeItem

@@ -88,7 +88,8 @@
       },
       "warn": {
         "covered": "Rule {number} already covers this.",
-        "never": "Rule {number} can never match: no {field} value meets all its conditions. Change or remove a condition."
+        "never": "Rule {number} can never match: no {field} value meets all its conditions. Change or remove a condition.",
+        "neverPart": "Part of rule {number} can never match: no {field} value meets the conditions joined by and there. The rest of the rule still works."
       },
       "read": {
         "none": "none yet",

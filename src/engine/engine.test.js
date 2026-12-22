@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ASKER, BLOCKERS, check, confirm, decline, propose, remaining, ruleIssue, settle } from './engine.js';
+import { ASKER, BLOCKERS, check, conditionWords, confirm, decline, groupsOf, joinsOf, propose, remaining, ruleIssue, settle } from './engine.js';
 
 const rules = [
   { field: 'guests', op: 'above', value: '30', needs: ['catering', 'room', BLOCKERS] },
@@ -171,7 +171,7 @@ test('"any other change" is per touched detail: a detail a hit rule looks at is 
 
 test('the reason names every condition and the join', () => {
   const needs = check(both('or'), { guests: '25', room: 'Hall A' }, { guests: '29', room: 'Hall A' }, false);
-  assert.deepEqual(needs.catering, [{ field: 'guests', op: 'above', value: '30', join: 'or', more: [{ field: 'room', op: 'is', value: 'Hall A' }] }]);
+  assert.deepEqual(needs.catering, [{ field: 'guests', op: 'above', value: '30', more: [{ field: 'room', op: 'is', value: 'Hall A', join: 'or' }] }]);
 });
 
 test('old rules with no more read the same, and an extra-condition number is checked when typed', () => {
@@ -275,4 +275,93 @@ test('old rules read the same: the first condition and its answers are unchanged
     c: [{ field: 'guests', op: 'above', value: '30' }], r: [{ field: 'room', op: 'is', value: 'Hall A' }],
   });
   assert.deepEqual(propose({ rules: old, now: { room: 'x' }, next: { room: '' }, by: 'd' }).problems, [{ field: 'room', code: 'empty' }]);
+});
+
+// ---- mixed and/or: each extra condition has its own join, and binds tighter than or ----------------------------
+
+// Guests above 30, or (Start below 12 and Room is Hall A).
+const mixed = (extra = {}) => [
+  { field: 'guests', op: 'above', value: '30', needs: ['catering'], more: [{ field: 'start', op: 'below', value: '12', join: 'or' }, { field: 'room', op: 'is', value: 'Hall A', join: 'and' }], ...extra },
+  { field: 'guests', op: 'other', value: '', needs: [] },
+  { field: 'start', op: 'other', value: '', needs: [] },
+  { field: 'room', op: 'other', value: '', needs: [] },
+];
+const was = { guests: '20', start: '14', room: 'Hall B' };
+const hits = (rs, to) => Boolean(check(rs, was, { ...was, ...to }, false).catering);
+
+test('A or (B and C): each group hits on its own, and a half-met and-group does not', () => {
+  assert.deepEqual(groupsOf(mixed()[0]).map((g) => g.map((c) => c.field)), [['guests'], ['start', 'room']]);
+  assert.equal(hits(mixed(), { guests: '31' }), true, 'A alone');
+  assert.equal(hits(mixed(), { start: '11', room: 'Hall A' }), true, 'B and C together');
+  assert.equal(hits(mixed(), { start: '11' }), false, 'B without C');
+  assert.equal(hits(mixed(), { room: 'Hall A' }), false, 'C without B');
+  assert.equal(hits(mixed(), { guests: '29', start: '13' }), false, 'nothing');
+  // An untouched detail reads its value now: Room is Hall A already, so changing Start below 12 completes the group.
+  assert.equal(Boolean(check(mixed(), { ...was, room: 'Hall A' }, { ...was, room: 'Hall A', start: '9' }, false).catering), true);
+  // The reason carries the join before each extra condition.
+  const reason = check(mixed(), was, { ...was, guests: '40' }, false).catering[0];
+  assert.deepEqual(reason.more.map((c) => c.join), ['or', 'and']);
+});
+
+test('(A and B) or C: and binds tighter wherever the or sits', () => {
+  const rs = mixed();
+  rs[0].more = [{ field: 'start', op: 'below', value: '12', join: 'and' }, { field: 'room', op: 'is', value: 'Hall A', join: 'or' }];
+  assert.equal(hits(rs, { room: 'Hall A' }), true);
+  assert.equal(hits(rs, { guests: '31' }), false, 'A without B');
+  assert.equal(hits(rs, { guests: '31', start: '11' }), true);
+});
+
+test('old rules with only a rule-level join behave exactly as before', () => {
+  const old = (join) => [{ field: 'guests', op: 'above', value: '30', needs: ['catering'], join, more: [{ field: 'start', op: 'below', value: '12' }, { field: 'room', op: 'is', value: 'Hall A' }] }];
+  assert.deepEqual(joinsOf(old('or')[0]), ['or', 'or']);
+  assert.deepEqual(joinsOf(old(undefined)[0]), ['and', 'and']);
+  assert.equal(hits(old('or'), { room: 'Hall A' }), true, 'or: any one');
+  assert.equal(hits(old('and'), { room: 'Hall A' }), false, 'and: not all');
+  assert.equal(hits(old('and'), { guests: '31', start: '11', room: 'Hall A' }), true, 'and: all');
+  assert.equal(hits(old(undefined), { guests: '31', start: '11' }), false, 'no join is and');
+  // An old reason, with the join on the reason, and a new one with it on each condition, count as the same reason.
+  const r = check(old('or'), was, { ...was, guests: '31' }, false).catering[0];
+  assert.deepEqual(r.more.map((c) => c.join), ['or', 'or']);
+  // A per-condition join wins over the rule's.
+  const both = old('or');
+  both[0].more[1].join = 'and';
+  assert.deepEqual(joinsOf(both[0]), ['or', 'and']);
+});
+
+test('conditions in words: commas only when the groups mix', () => {
+  const one = (c) => c.field;
+  assert.equal(conditionWords(mixed()[0], one), 'guests, or start and room');
+  assert.equal(conditionWords({ ...mixed()[0], more: mixed()[0].more.map(({ join, ...c }) => c), join: 'or' }, one), 'guests or start or room');
+  assert.equal(conditionWords({ ...mixed()[0], more: mixed()[0].more.map(({ join, ...c }) => c) }, one), 'guests and start and room');
+});
+
+test('never-match is worked out per and-group', () => {
+  const base = { field: 'guests', op: 'above', value: '30', needs: ['catering'] };
+  // Guests above 30, or (Guests below 10 and Guests is empty): one dead group, the rule still works.
+  const part = { ...base, more: [{ field: 'guests', op: 'below', value: '10', join: 'or' }, { field: 'guests', op: 'empty', value: '', join: 'and' }] };
+  assert.deepEqual(ruleIssue([part], 0), { level: 'warning', code: 'neverPart', field: 'guests' });
+  // (Guests above 30 and Guests is empty) or (Guests is 5 and Guests is 6): every group dead.
+  const all = { ...base, more: [{ field: 'guests', op: 'empty', value: '', join: 'and' }, { field: 'guests', op: 'below', value: '10', join: 'or' }, { field: 'guests', op: 'empty', value: '', join: 'and' }] };
+  assert.equal(ruleIssue([all], 0).code, 'repeat', 'the same condition twice is still an error first');
+  const all2 = { ...base, more: [{ field: 'guests', op: 'empty', value: '', join: 'and' }, { field: 'guests', op: 'is', value: '5', join: 'or' }, { field: 'guests', op: 'is', value: '6', join: 'and' }] };
+  assert.deepEqual(ruleIssue([all2], 0), { level: 'warning', code: 'never', field: 'guests' });
+  // All or: never warns, as before.
+  const anyOne = { ...base, join: 'or', more: [{ field: 'guests', op: 'empty', value: '' }] };
+  assert.equal(ruleIssue([anyOne], 0), null);
+  // A join that is neither and nor or is an error on its line.
+  assert.deepEqual(ruleIssue([{ ...base, more: [{ field: 'start', op: 'changes', value: '', join: 'xor' }] }], 0), { level: 'error', code: 'join', at: 1 });
+});
+
+test('duplicates compare and-groups, in any order, and the joins matter', () => {
+  const a = mixed()[0];
+  // The same groups the other way round: (Room is Hall A and Start below 12) or Guests above 30.
+  const b = { field: 'room', op: 'is', value: 'Hall A', needs: ['catering'], more: [{ field: 'start', op: 'below', value: '12', join: 'and' }, { field: 'guests', op: 'above', value: '30', join: 'or' }] };
+  assert.equal(ruleIssue([a, b], 1).code, 'duplicate');
+  // Same conditions, other joins: (Guests above 30 and Start below 12) or Room is Hall A is another rule.
+  const c = { ...a, more: [{ ...a.more[0], join: 'and' }, { ...a.more[1], join: 'or' }] };
+  assert.notEqual(ruleIssue([a, c], 1)?.code, 'duplicate');
+  // An old all-or rule and a new one with or on each line are the same rule.
+  const oldOr = { ...a, join: 'or', more: a.more.map(({ join, ...x }) => x) };
+  const newOr = { ...a, more: a.more.map((x) => ({ ...x, join: 'or' })) };
+  assert.equal(ruleIssue([oldOr, newOr], 1).code, 'duplicate');
 });

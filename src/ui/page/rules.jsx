@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Heading, Icon, Inline, Pressable, Select, Stack, TextArea, Textfield, xcss } from '@forge/react';
+import { Box, Heading, Icon, Inline, Pressable, Select, Stack, TextArea, Textfield, Tooltip, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, CloseButton, ErrorNote, Panel, PanelBody, TeamTile, WarningNote } from '../shared/ui.jsx';
 import { Menu } from '../shared/Menu.jsx';
@@ -22,8 +22,9 @@ const COLS = {
   needs: {},
 };
 const ACT = { w: '148px', isEnd: true };
-// An extra condition line starts with the and/or word, then its own detail, check, value and an x.
-const JOIN_WIDTH = '80px';
+// An extra condition sits under the rule's first row: a short line with its AND or OR, then its detail, check and
+// value in the same columns as the first row, and an x. An OR line gets more room above it, so groups read as groups.
+const JOIN_GAP = { and: 'space.050', or: 'space.200' };
 const header = (ro) => Object.entries(COLS).map(([k, c]) => ({ ...c, label: t(`page.rules.check.col.${k}`) })).concat(ro ? [] : [{ ...ACT, label: '' }]);
 const mailBox = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 const fakeButton = xcss({ borderRadius: 'radius.small' });
@@ -143,42 +144,59 @@ export default function Rules({ goTo }) {
   const opOptions = m.OPS.map((op) => opt(op, opText(op)));
   const moreOpOptions = m.MORE_OPS.map((op) => opt(op, opText(op)));
   const joinText = (join) => t(`page.rules.join.${join}`);
-  const joinOptions = ['and', 'or'].map((j) => opt(j, joinText(j)));
+  const textButton = (label, color, onClick) => (
+    <Pressable backgroundColor="color.background.neutral.subtle" paddingBlock="space.025" paddingInline="space.0" xcss={textLink} onClick={onClick}>
+      <Text size="small" weight={color === 'color.link' ? 'medium' : 'bold'} color={color}>{label}</Text>
+    </Pressable>
+  );
+  /** The AND or OR above an extra condition, at the detail column's left edge. Clicking it flips it. */
+  const joinWord = (join, i, j) => {
+    const other = join === 'or' ? 'and' : 'or';
+    const word = joinText(join).toUpperCase();
+    if (ro) return <Text size="small" weight="bold" color="color.text.subtle">{word}</Text>;
+    return (
+      <Tooltip content={t('page.rules.check.flipJoin', { join: joinText(join), other: joinText(other) })}>
+        {textButton(word, 'color.text.subtle', () => update((c) => m.setJoin(c, i, other, j)))}
+      </Tooltip>
+    );
+  };
 
-  /** Under each rule: its extra condition lines, then a small "+ and/or condition" link at the bottom left. */
+  /** Under each rule: each extra condition, its AND or OR on a line of its own, then "+ and" and "+ or" links. */
   const conditionLines = (rule, i, issue) => {
     const more = rule.more ?? [];
+    const joins = m.joinsOf(rule);
     const canAdd = !ro && m.canAddCondition(rule);
     if (!more.length && !canAdd) return undefined;
     return (
-      <Stack space="space.075">
+      <Stack space="space.0">
         {more.map((cond, j) => (
-          <Inline key={`${j}-${more.length}`} space={GAP} alignBlock="center">
-            <Cell w={JOIN_WIDTH}>
-              {j === 0
-                ? <Select spacing="compact" isDisabled={ro} options={joinOptions} value={joinOptions.find((o) => o.value === m.joinOf(rule))} onChange={(o) => o && update((c) => m.setJoin(c, i, o.value))} />
-                : <Box paddingInlineStart="space.100"><Text size="small" weight="bold" color="color.text.subtle">{joinText(m.joinOf(rule))}</Text></Box>}
-            </Cell>
-            <Cell {...COLS.detail}>
-              <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === cond.field) || null} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { field: o.value }))} />
-            </Cell>
-            <Cell {...COLS.op}>
-              <Select spacing="compact" isDisabled={ro} options={moreOpOptions} value={moreOpOptions.find((o) => o.value === cond.op)} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { op: o.value }))} />
-            </Cell>
-            <Cell {...COLS.value}>
-              {cond.op === 'empty' ? null : cond.op === 'changes'
-                ? <Textfield key="any" isCompact isDisabled value={t('page.rules.check.any')} />
-                : <Textfield key="v" isCompact isDisabled={ro} defaultValue={cond.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.at === j + 1)} onChange={(e) => update((c) => m.setCondition(c, i, j, { value: e.target.value }))} />}
-            </Cell>
-            {ro ? null : <CloseButton label={t('page.rules.check.removeCondition')} onPress={() => update((c) => m.removeCondition(c, i, j))} />}
-          </Inline>
+          <Box key={`${j}-${more.length}`} paddingBlockStart={JOIN_GAP[joins[j]]}>
+            <Stack space="space.050">
+              <Inline>{joinWord(joins[j], i, j)}</Inline>
+              <Inline space={GAP} alignBlock="center">
+                <Cell {...COLS.detail}>
+                  <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === cond.field) || null} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { field: o.value }))} />
+                </Cell>
+                <Cell {...COLS.op}>
+                  <Select spacing="compact" isDisabled={ro} options={moreOpOptions} value={moreOpOptions.find((o) => o.value === cond.op)} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { op: o.value }))} />
+                </Cell>
+                <Cell {...COLS.value}>
+                  {cond.op === 'empty' ? null : cond.op === 'changes'
+                    ? <Textfield key="any" isCompact isDisabled value={t('page.rules.check.any')} />
+                    : <Textfield key="v" isCompact isDisabled={ro} defaultValue={cond.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.at === j + 1)} onChange={(e) => update((c) => m.setCondition(c, i, j, { value: e.target.value }))} />}
+                </Cell>
+                {ro ? null : <CloseButton label={t('page.rules.check.removeCondition')} onPress={() => update((c) => m.removeCondition(c, i, j))} />}
+              </Inline>
+            </Stack>
+          </Box>
         ))}
         {canAdd ? (
-          <Inline>
-            <Pressable backgroundColor="color.background.neutral.subtle" paddingBlock="space.025" paddingInline="space.0" xcss={textLink} onClick={() => update((c) => m.addCondition(c, i))}>
-              <Text size="small" weight="medium" color="color.link">{t('page.rules.check.addCondition')}</Text>
-            </Pressable>
-          </Inline>
+          <Box paddingBlockStart="space.100">
+            <Inline space="space.200">
+              {textButton(t('page.rules.check.addAnd'), 'color.link', () => update((c) => m.addCondition(c, i, 'and')))}
+              {textButton(t('page.rules.check.addOr'), 'color.link', () => update((c) => m.addCondition(c, i, 'or')))}
+            </Inline>
+          </Box>
         ) : null}
       </Stack>
     );
@@ -420,7 +438,7 @@ function issueText(config, issue, opText, joinText) {
   if (issue.code === 'covered') {
     return t('page.rules.issue.covered', { rule: m.ruleSummary(config, config.rules[issue.other], opText, joinText) });
   }
-  if (issue.code === 'never') return t('page.rules.issue.never', { field: m.fieldName(config, issue.field) });
+  if (issue.code === 'never' || issue.code === 'neverPart') return t(`page.rules.issue.${issue.code}`, { field: m.fieldName(config, issue.field) });
   if (issue.at && issue.field) return t(`page.rules.issue.${issue.code}On`, { field: m.fieldName(config, issue.field) });
   return t(`page.rules.issue.${issue.code}`);
 }

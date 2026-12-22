@@ -2,7 +2,7 @@
 // Every change is saved with setup.saveRules, the same path as the Rules page, so the same checks and the same
 // admin rule apply. Names from the chat are matched to real ids here. Unknown or unclear names are refused with
 // the valid choices, so no id is ever made up. Each answer is read back from the saved config.
-import { ASKER, BLOCKERS, MAX_MORE, MORE_OPS, OPS, ruleIssue } from '../engine/engine.js';
+import { ASKER, BLOCKERS, MAX_MORE, MORE_OPS, OPS, joinsOf, ruleIssue } from '../engine/engine.js';
 import * as model from '../ui/page/model.js';
 import { AppError } from './jira.js';
 import { accountOf, card, list, say, whenText } from './rovo.js';
@@ -137,7 +137,36 @@ export function moreOf(config, wanted, project) {
   const parts = text.split(/\s*;\s*/).filter(Boolean);
   if (!parts.length) refuse('missing', { what: say('setup.what.more') });
   if (parts.length > MAX_MORE) refuse('tooMany', { count: MAX_MORE });
-  return parts.map((raw) => conditionPart(config, raw, project));
+  return parts.map((raw) => {
+    // "or Budget above 5000": its own join. A detail whose name starts with "and" or "or" is read as the detail.
+    const lead = /^(and|or)\s+/i.exec(raw);
+    const named = config.fields.some((f) => norm(raw) === norm(f.name) || norm(raw).startsWith(`${norm(f.name)} `));
+    if (!lead || named) return conditionPart(config, raw, project);
+    return { ...conditionPart(config, raw.slice(lead[0].length), project), join: lead[1].toLowerCase() };
+  });
+}
+
+/**
+ * "Guests above 30 or Start time below 12 and Room is Hall A" as [{ text, join }]: the first condition, then each
+ * next one with the join before it. It splits only where and or or comes right before a watched detail's name.
+ */
+export function splitWhen(config, when) {
+  const names = config.fields.map((f) => norm(f.name)).sort((a, b) => b.length - a.length);
+  const parts = [];
+  let rest = clean(when);
+  let join = null;
+  for (;;) {
+    const re = /\s+(and|or)\s+/gi;
+    let cut = null;
+    for (let m = re.exec(rest); m && !cut; m = re.exec(rest)) {
+      const after = norm(rest.slice(m.index + m[0].length));
+      if (names.some((n) => after === n || after.startsWith(`${n} `))) cut = m;
+    }
+    if (!cut) return [...parts, { text: rest, join }];
+    parts.push({ text: rest.slice(0, cut.index), join });
+    join = cut[1].toLowerCase();
+    rest = rest.slice(cut.index + cut[0].length);
+  }
 }
 
 /**
@@ -225,14 +254,15 @@ const lost = (p) => card('lost', {}, [['why', say('setup.saved.lost', { project:
 function ruleNote(config, rule) {
   const issue = ruleIssue(config.rules, config.rules.indexOf(rule));
   if (issue?.code === 'covered') return say('setup.warn.covered', { number: numberOf(config, config.rules[issue.other]) });
-  if (issue?.code === 'never') return neverNote(config, rule);
+  if (issue?.code === 'never' || issue?.code === 'neverPart') return neverNote(config, rule);
   return '';
 }
 
-/** "Rule 2 can never match", for a rule whose conditions no value can meet together. A warning only: it still saves. */
+/** "Rule 2 can never match", or only part of it, for conditions no value can meet together. A warning only: it still saves. */
 function neverNote(config, rule) {
   const issue = ruleIssue(config.rules, config.rules.indexOf(rule));
-  return issue?.code === 'never' ? say('setup.warn.never', { number: numberOf(config, rule), field: fieldName(config, issue.field) }) : '';
+  if (issue?.code !== 'never' && issue?.code !== 'neverPart') return '';
+  return say(`setup.warn.${issue.code}`, { number: numberOf(config, rule), field: fieldName(config, issue.field) });
 }
 
 /** A rule by its id, or by its number as listed ("2", "rule 2", "#2"). */
@@ -366,8 +396,9 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
   }
 
   /**
-   * { more, join } from the chat, or nothing. "Any other change" stands alone. "none" takes the extra ones away.
-   * oldJoin: the join the rule has now, kept when the chat does not name one, so an or rule never turns into and unasked.
+   * { more } from the chat, or nothing, each extra condition with its join. "Any other change" stands alone.
+   * "none" takes the extra ones away. A condition that starts with and or or keeps that join; the rest take andOr,
+   * else oldJoin: 'or' when the rule had only or before, so an or rule never turns into and unasked.
    */
   function extraOf(config, payload, project, op, oldJoin = 'and') {
     if (!given(payload.more)) {
@@ -377,7 +408,8 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
     const more = moreOf(config, payload.more, project);
     if (!more.length) return {};
     if (op === 'other') refuse('otherMore');
-    return { join: given(payload.andOr) ? joinWord(payload.andOr) : oldJoin === 'or' ? 'or' : 'and', more };
+    const rest = given(payload.andOr) ? joinWord(payload.andOr) : oldJoin === 'or' ? 'or' : 'and';
+    return { more: more.map((c) => ({ ...c, join: c.join ?? rest })) };
   }
 
   /** The value a rule keeps: none for "changes", "is empty" and "any other change". "Is empty" with a value is refused. */
@@ -414,7 +446,8 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
       // "Is empty" has nothing to compare with, so a value given with it is refused, not quietly dropped.
       if (now.op === 'empty' && given(payload.value)) refuse('noValue', { field: config.fields.find((f) => f.id === now.field)?.name ?? '' });
       if (given(payload.more)) {
-        const extra = extraOf(config, payload, project.key, now.op, rule.more?.length ? rule.join : 'and');
+        const allOr = rule.more?.length && joinsOf(rule).every((j) => j === 'or');
+        const extra = extraOf(config, payload, project.key, now.op, allOr ? 'or' : 'and');
         const { more, join, ...plain } = now;
         next = { ...next, rules: next.rules.map((r) => (r.id === rule.id ? { ...plain, ...extra } : r)) };
       } else if (given(payload.andOr)) {
@@ -701,12 +734,17 @@ export function createRovoSetup({ setup, jira, changes, sample, newId, store = n
       next = { ...next, teams: [...next.teams, { id: `team-${newId()}`, name, groupId: group?.groupId ?? null, icon: 'user', color }] };
     }
     // 4. Rules in add-rule's words. "Any other change" takes the place of the rule a new detail starts with.
+    // A rule may have more conditions, each with its join: "Guests above 30 or Start time below 12 and Room is X".
     for (const line of rules) {
       const [when, who] = ruleWordsOf(line);
-      const c = conditionPart(next, when, project.key, { allowOther: true });
+      const [first, ...rest] = splitWhen(next, when);
+      if (rest.length > MAX_MORE) refuse('tooMany', { count: MAX_MORE });
+      const c = conditionPart(next, first.text, project.key, { allowOther: !rest.length });
+      const more = rest.map((part) => ({ ...conditionPart(next, part.text, project.key), join: part.join }));
       const needs = teamIds(next, who, project.key);
       const other = c.op === 'other' ? next.rules.findIndex((r) => r.field === c.field && r.op === 'other') : -1;
-      next = other >= 0 ? model.setRule(next, other, { needs }) : { ...next, rules: [...next.rules, { id: model.newRuleId(next.rules), ...c, needs }] };
+      const rule = { id: model.newRuleId(next.rules), ...c, ...(more.length ? { more } : {}), needs };
+      next = other >= 0 ? model.setRule(next, other, { needs }) : { ...next, rules: [...next.rules, rule] };
     }
     // The checks the Rules page makes, now, so no new Jira field is made for a setup that would be refused.
     next.rules.forEach((r, i) => {

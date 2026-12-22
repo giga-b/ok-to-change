@@ -182,7 +182,8 @@
       "isnot": "{field} is not {value}",
       "empty": "{field} is empty",
       "and": "{left} and {right}",
-      "or": "{left} or {right}"
+      "or": "{left} or {right}",
+      "orGroups": "{left}, or {right}"
     }
   }
 }

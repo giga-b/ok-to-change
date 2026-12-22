@@ -140,9 +140,11 @@ test('saveRules: extra conditions are kept, cleaned and checked', async () => {
   assert.equal(await code({ rules: [{ ...r1, more: [{ ...room, value: '' }] }] }), 'empty');
   assert.equal(await code({ rules: [{ ...r1, more: [{ field: 'customfield_1', op: 'below', value: 'few' }] }] }), 'number');
   assert.equal(await code({ rules: [{ ...r1, more: [{ field: 'customfield_1', op: 'above', value: '30' }] }] }), 'same', 'the same condition twice');
+  assert.equal(await code({ rules: [{ ...r1, more: [{ ...room, join: 'xor' }] }] }), 'not-found', 'a join on a condition is and or or');
   assert.equal(w.config().version, 1);
   assert.equal(await code({ rules: [{ ...r1, more: [{ ...room, value: '  Hall B ', extra: 'x' }], join: 'or' }, ...CONFIG.rules.slice(1)] }), 'ok');
-  assert.deepEqual(w.config().rules[0], { ...r1, join: 'or', more: [room] });
+  // The rule's old join is written on each extra condition, and the rule keeps none.
+  assert.deepEqual(w.config().rules[0], { ...r1, more: [{ ...room, join: 'or' }] });
   // An empty list is the same as none, so an old rule keeps its old shape.
   assert.equal(await code({ rules: [{ ...r1, more: [] }, ...CONFIG.rules.slice(1)], version: 2 }), 'ok');
   assert.deepEqual(w.config().rules[0], r1);
@@ -198,7 +200,9 @@ test('saveRules: "is not" and "is empty" are kept, "is empty" with a value is re
     { id: 'n2', field: 'customfield_1', op: 'above', value: '40', needs: ['catering'], join: 'or', more: [{ field: 'duedate', op: 'empty', value: '' }] },
   ];
   await page(w, 'adam', 'saveRules', { config: rules({ rules: [...before.rules, ...added] }) });
-  assert.deepEqual(w.config().rules, [...before.rules, ...added], 'old rules read back exactly, new ones too');
+  // Rules with no extra conditions read back exactly. An old rule-level join moves onto each condition: same meaning.
+  const { join, ...n2 } = added[1];
+  assert.deepEqual(w.config().rules, [...before.rules, added[0], { ...n2, more: [{ ...n2.more[0], join: 'or' }] }]);
   const bad = await page(w, 'adam', 'saveRules', { config: rules({ version: w.config().version, rules: [...before.rules, { id: 'n3', field: 'customfield_2', op: 'empty', value: 'x', needs: ['rooms'] }] }) });
   assert.deepEqual([bad.error.code, bad.error.params.field], ['no-value', 'Room']);
   const noValue = await page(w, 'adam', 'saveRules', { config: rules({ version: w.config().version, rules: [{ id: 'n4', field: 'customfield_2', op: 'isnot', value: ' ', needs: ['rooms'] }] }) });

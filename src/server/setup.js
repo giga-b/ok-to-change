@@ -1,5 +1,5 @@
 // Rules for a project: the three starting templates, our own fields, screens, and saving what the Rules screen sends.
-import { ASKER, BLOCKERS, JOINS, MAX_MORE, MORE_OPS, OPS, ruleIssue } from '../engine/engine.js';
+import { ASKER, BLOCKERS, JOINS, MAX_MORE, MORE_OPS, OPS, joinsOf, ruleIssue } from '../engine/engine.js';
 import { fail } from './jira.js';
 
 // The same lists as src/ui/shared/icons.js. A test keeps them equal.
@@ -213,12 +213,15 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
       const ok = known(r.field) && OPS.includes(r.op) && Array.isArray(r.needs);
       if (!ok || !r.needs.every((n) => n === BLOCKERS || n === ASKER || teams.some((t) => t.id === n))) fail('not-found', { rule: r.id });
       const rule = { id: r.id, field: r.field, op: r.op, value: ruleValue(r.op, r.value), needs: [...new Set(r.needs)] };
-      // Extra conditions: each on a watched detail with an op other than 'other', at most MAX_MORE, joined by and or or.
+      // Extra conditions: each on a watched detail with an op other than 'other', at most MAX_MORE. Each is saved
+      // with its own join, and the rule keeps none. One with no join takes the rule's, as rules saved before did.
       if (r.more === undefined || (Array.isArray(r.more) && !r.more.length)) return rule;
-      const fine = Array.isArray(r.more) && r.more.length <= MAX_MORE && r.op !== 'other' && (r.join === undefined || JOINS.includes(r.join))
-        && r.more.every((c) => isObject(c) && known(c.field) && MORE_OPS.includes(c.op));
+      const okJoin = (j) => j === undefined || JOINS.includes(j);
+      const fine = Array.isArray(r.more) && r.more.length <= MAX_MORE && r.op !== 'other' && okJoin(r.join)
+        && r.more.every((c) => isObject(c) && known(c.field) && MORE_OPS.includes(c.op) && okJoin(c.join));
       if (!fine) fail('not-found', { rule: r.id });
-      return { ...rule, join: r.join === 'or' ? 'or' : 'and', more: r.more.map((c) => ({ field: c.field, op: c.op, value: ruleValue(c.op, c.value) })) };
+      const joins = joinsOf(r);
+      return { ...rule, more: r.more.map((c, j) => ({ field: c.field, op: c.op, value: ruleValue(c.op, c.value), join: joins[j] })) };
     });
     rules.forEach((r, i) => {
       const issue = ruleIssue(rules, i);

@@ -180,7 +180,9 @@ test('prompt: setup reads first, asks when unsure, shows the change, and knows t
   const p = readFileSync(new URL('../rovo/agent-prompt.txt', import.meta.url), 'utf8');
   assert.match(p, /Always call get-setup before any change/);
   assert.match(p, /Never make one up/);
-  assert.match(p, /If you are not sure which detail, team, rule or number they mean, ask one short question/);
+  assert.match(p, /If unsure which detail, team, rule or number they mean, ask one short question/);
+  // Mixed and and or in one rule: a join per extra condition, and binds first.
+  assert.match(p, /Each starts with a detail name, or and or or as its own join; andOr sets the rest\. And binds first: "A; or B; and C" is A, or B and C\./);
   assert.match(p, /Before every change, show what you will set/);
   assert.match(p, /add-rule with detail Guests, condition above, value 30, teams Catering/);
   for (const key of ['add-rule', 'change-rule', 'remove-item', 'add-team', 'change-team', 'add-detail', 'change-detail', 'change-message']) assert.match(p, new RegExp(key));

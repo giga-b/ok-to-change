@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { SETUP_ACTIONS, answerSetup, conditionOf, joinWord, listed, moreOf } from './rovo-setup.js';
+import { SETUP_ACTIONS, answerSetup, conditionOf, joinWord, listed, moreOf, splitWhen } from './rovo-setup.js';
+import { joinsOf } from '../engine/engine.js';
 import { ready, world } from './testkit.js';
 
 test.beforeEach(({ mock }) => mock.method(console, 'error', () => {}));
@@ -158,10 +159,10 @@ test('add-rule with more conditions: "Guests above 30 and Room is Hall A" in one
   const w = ready();
   const r = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '30', teams: 'Catering', andOr: 'and', more: 'Room is Hall A' });
   assert.equal(r.outcome, 'saved');
-  assert.deepEqual(w.config().rules.at(-1), { id: 'rule-4', field: 'customfield_1', op: 'above', value: '30', needs: ['catering'], join: 'and', more: [{ field: 'customfield_2', op: 'is', value: 'Hall A' }] });
+  assert.deepEqual(w.config().rules.at(-1), { id: 'rule-4', field: 'customfield_1', op: 'above', value: '30', needs: ['catering'], more: [{ field: 'customfield_2', op: 'is', value: 'Hall A', join: 'and' }] });
   assert.match(r.summary, /- \*\*Rule 4:\*\* when Guests is above 30 and Room is Hall A, the change waits for Catering\./);
   const or = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'over', value: '40', teams: 'Rooms', andOr: 'either', more: 'Guests less than 10; Room changes' });
-  assert.deepEqual(w.config().rules.at(-1).more, [{ field: 'customfield_1', op: 'below', value: '10' }, { field: 'customfield_2', op: 'changes', value: '' }]);
+  assert.deepEqual(w.config().rules.at(-1).more, [{ field: 'customfield_1', op: 'below', value: '10', join: 'or' }, { field: 'customfield_2', op: 'changes', value: '', join: 'or' }]);
   assert.match(or.summary, /when Guests is above 40 or Guests is below 10 or Room changes, the change waits for Rooms\./);
   const setup = await run(w, 'ann', 'getSetup');
   assert.equal(setup.rules.find((x) => x.id === 'rule-5').text, 'when Guests is above 40 or Guests is below 10 or Room changes, the change waits for Rooms.');
@@ -193,15 +194,51 @@ test('more conditions are read strictly and anything unclear is refused with the
 test('change-rule: more conditions are replaced, their join changed, or taken away', async () => {
   const w = ready();
   await run(w, 'adam', 'changeRule', { rule: '1', more: 'Room is Hall A' });
-  assert.deepEqual([w.config().rules[0].join, w.config().rules[0].more], ['and', [{ field: 'customfield_2', op: 'is', value: 'Hall A' }]]);
+  assert.deepEqual([w.config().rules[0].join, w.config().rules[0].more], [undefined, [{ field: 'customfield_2', op: 'is', value: 'Hall A', join: 'and' }]]);
   await run(w, 'adam', 'changeRule', { rule: '1', andOr: 'or' });
-  assert.equal(w.config().rules[0].join, 'or');
+  assert.deepEqual(joinsOf(w.config().rules[0]), ['or']);
   assert.equal((await run(w, 'adam', 'changeRule', { rule: '2', andOr: 'or' })).code, 'noMore');
   // New conditions without andOr keep the or the rule has.
   await run(w, 'adam', 'changeRule', { rule: '1', more: 'Room is Hall B; Guests below 10' });
-  assert.deepEqual([w.config().rules[0].join, w.config().rules[0].more.length], ['or', 2]);
+  assert.deepEqual(joinsOf(w.config().rules[0]), ['or', 'or']);
   await run(w, 'adam', 'changeRule', { rule: '1', more: 'none' });
   assert.deepEqual(w.config().rules[0], { id: 'r1', field: 'customfield_1', op: 'above', value: '30', needs: ['catering', 'rooms', 'blockers'] });
+});
+
+test('mixed and and or: each extra condition may name its own join, and the read-outs word the groups', async () => {
+  const w = ready();
+  // Guests above 30, or (Day is empty and Room is Hall A).
+  const r = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '30', teams: 'Catering', more: 'or Day is empty; and Room is Hall A' });
+  assert.equal(r.outcome, 'saved');
+  assert.deepEqual(w.config().rules.at(-1).more.map((c) => [c.field, c.join]), [['duedate', 'or'], ['customfield_2', 'and']]);
+  const words = 'when Guests is above 30, or Day is empty and Room is Hall A, the change waits for Catering.';
+  assert.ok(r.summary.includes(words), r.summary);
+  assert.equal((await run(w, 'ann', 'getSetup')).rules.find((x) => x.id === 'rule-4').text, words);
+  // andOr sets the joins the conditions do not name.
+  await run(w, 'adam', 'changeRule', { rule: '4', andOr: 'or', more: 'Day is empty; and Room is Hall A' });
+  assert.deepEqual(joinsOf(w.config().rules.at(-1)), ['or', 'and']);
+  // A detail whose name starts with "or" is not read as a join.
+  const config = { ...w.config(), fields: [...w.config().fields, { id: 'cf-order', name: 'Order size', source: 'ours', icon: 'tag' }] };
+  assert.deepEqual(moreOf(config, 'Order size above 5; or Order size below 2', 'EVT'), [{ field: 'cf-order', op: 'above', value: '5' }, { field: 'cf-order', op: 'below', value: '2', join: 'or' }]);
+});
+
+test('set-up-project reads mixed rules: "Guests above 30 or Day is empty and Room is Hall A needs Catering"', async () => {
+  const w = world();
+  w.kvs.data.set('demo-project', { projectId: '100', key: 'EVT' });
+  const config = { fields: [{ name: 'Guests' }, { name: 'Day' }, { name: 'Room' }] };
+  assert.deepEqual(splitWhen(config, 'Guests above 30 or Day is empty and Room is Hall A'), [{ text: 'Guests above 30', join: null }, { text: 'Day is empty', join: 'or' }, { text: 'Room is Hall A', join: 'and' }]);
+  assert.deepEqual(splitWhen(config, 'Room is Rock and Roll Hall'), [{ text: 'Room is Rock and Roll Hall', join: null }], 'and inside a value stays');
+  const r = await run(w, 'adam', 'setUpProject', { template: 'event booking', rules: 'Guests above 100 or Room changes and Guests above 10 needs Catering' });
+  assert.equal(r.outcome, 'saved');
+  const rule = w.config().rules.at(-1);
+  assert.deepEqual([rule.op, rule.value, joinsOf(rule), rule.more.map((c) => c.op)], ['above', '100', ['or', 'and'], ['changes', 'above']]);
+});
+
+test('a part of a rule that can never match is named, and the rule still saves', async () => {
+  const w = ready();
+  const r = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '30', teams: 'Catering', more: 'or Room is Hall A; and Room is Hall B' });
+  assert.equal(r.outcome, 'saved');
+  assert.match(r.summary, /- \*\*Note:\*\* Part of rule 4 can never match: no Room value meets the conditions joined by and there\. The rest of the rule still works\./);
 });
 
 test('change-rule: by id or number, only what is given changes, read back from storage', async () => {
@@ -434,7 +471,7 @@ test('"is not" and "is empty": add-rule and change-rule read the plain words, an
   assert.match(empty.summary, /when Guests is empty, the change waits for Catering\./);
   // Extra conditions, in the words the person uses.
   const both = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '50', teams: 'Catering', andOr: 'and', more: 'Room is not Hall A; Day is empty' });
-  assert.deepEqual(w.config().rules.at(-1).more, [{ field: 'customfield_2', op: 'isnot', value: 'Hall A' }, { field: 'duedate', op: 'empty', value: '' }]);
+  assert.deepEqual(w.config().rules.at(-1).more, [{ field: 'customfield_2', op: 'isnot', value: 'Hall A', join: 'and' }, { field: 'duedate', op: 'empty', value: '', join: 'and' }]);
   assert.match(both.summary, /when Guests is above 50 and Room is not Hall A and Day is empty, the change waits for Catering\./);
   assert.equal((await run(w, 'ann', 'getSetup')).rules.find((x) => x.id === 'rule-6').text, 'when Guests is above 50 and Room is not Hall A and Day is empty, the change waits for Catering.');
   // "is empty" with a value, and "is not" without one, are refused and nothing is saved.
