@@ -313,11 +313,11 @@ test('the three tables fit Jira at 1100px (about 780px of content): Rules and Ov
   const { readFileSync } = await import('node:fs');
   const src = (f) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
   const px = (s) => Number(s.replace('px', ''));
-  // Rules: no column for Add and Remove; they sit under the rule. 16 + 576 + 16 + 140 + 16 = 764.
+  // Rules: Add and Remove have their own column (the owner's choice), so at 1100px the table scrolls a little.
+  // 16 + 576 + 16 + 140 + 16 + 156 + 16 = 936.
   const rules = src('rules.jsx');
-  assert.doesNotMatch(rules, /const ACT =/);
-  assert.match(rules, /const TABLE_MIN = '764px'/);
-  assert.equal(16 + px(/const BLOCK = '(\d+px)'/.exec(rules)[1]) + 16 + 140 + 16, 764);
+  assert.match(rules, /const TABLE_MIN = '936px'/);
+  assert.equal(16 + px(/const BLOCK = '(\d+px)'/.exec(rules)[1]) + 16 + 140 + 16 + px(/const ACT_W = '(\d+px)'/.exec(rules)[1]) + 16, 936);
   assert.match(rules, /<Table min=\{TABLE_MIN\}>/);
   assert.match(rules, /below=\{ruleLinks\(rule, i, choices\)\}/);
   // Overview: the floors, five 12px gaps and the padding come to 706, under its 720 floor.

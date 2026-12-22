@@ -14,7 +14,7 @@ import * as m from './model.js';
 
 const SAVE_DELAY = 900;
 // Fixed widths for the three pickers, so they stay snug at the left and "any other change" fits.
-// "Must confirm first" takes the rest and its teams wrap. Add and Remove sit in the link row under each rule.
+// "Must confirm first" takes the rest and its teams wrap. Add and Remove sit in their own column at the right.
 const COLS = {
   detail: { w: '152px' },
   op: { w: '176px' },
@@ -33,12 +33,15 @@ const boxed = xcss({ borderRadius: 'radius.small' });
 const xSlot = xcss({ width: X_SLOT, minWidth: X_SLOT });
 const orLine = xcss({ flexGrow: 1, borderBottomWidth: 'border.width', borderBottomStyle: 'solid', borderBottomColor: 'color.border' });
 // Row padding 16 + block 576 + gap 16 + at least 140 for the teams + padding 16: the table fits 764px, then scrolls.
-const TABLE_MIN = '764px';
-const header = () => [
+// Add and Remove sit in their own column at the right: 156px plus its 16px gap.
+const ACT_W = '156px';
+const TABLE_MIN = '936px';
+const header = (ro) => [
   { w: '0px', label: '' },
   ...['detail', 'op', 'value'].map((k) => ({ ...COLS[k], label: t(`page.rules.check.col.${k}`) })),
   { w: '40px', label: '' },
   { ...COLS.needs, label: t('page.rules.check.col.needs') },
+  ...(ro ? [] : [{ w: ACT_W, label: '' }]),
 ];
 const mailBox = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 // Button names are one or two words, so their boxes are short.
@@ -247,9 +250,7 @@ export default function Rules({ goTo }) {
   };
 
   /**
-   * The line under a rule, in line with the Detail column: "+ and" adds to the last group, "+ or" starts a new one.
-   * At the right, the rule's Add (a team) menu and Remove, so the table needs no column for them.
-   */
+   * The line under a rule, in line with the Detail column: "+ and" adds to the last group, "+ or" starts a new one.   */
   const ruleLinks = (rule, i, choices) => (ro ? undefined : (
     <Box paddingInlineStart="space.200">
       <Inline spread="space-between" alignBlock="center" space="space.200" shouldWrap>
@@ -257,17 +258,20 @@ export default function Rules({ goTo }) {
           {m.canAddCondition(rule) ? textButton(t('page.rules.check.addAnd'), 'color.link', () => update((c) => m.addCondition(c, i, 'and'))) : null}
           {m.canAddCondition(rule) ? textButton(t('page.rules.check.addOr'), 'color.link', () => update((c) => m.addCondition(c, i, 'or'))) : null}
         </Inline>
-        <Inline space="space.100" alignBlock="center">
-          {choices.length ? (
-            <Menu
-              hasArrow={false} label={t('page.rules.check.add')} onPick={(id) => update((c) => m.addNeed(c, i, id))}
-              items={choices.map((id) => ({ id, name: find(config, id).name, team: find(config, id) }))}
-            />
-          ) : null}
-          <ActionButton kind="no" onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
-        </Inline>
       </Inline>
     </Box>
+  ));
+  // The rule's Add (a team) menu and Remove, in their own column at the right of the rule's first line.
+  const ruleActions = (i, choices) => (ro ? null : (
+    <Inline space="space.100" alignBlock="center">
+      {choices.length ? (
+        <Menu
+          hasArrow={false} label={t('page.rules.check.add')} onPick={(id) => update((c) => m.addNeed(c, i, id))}
+          items={choices.map((id) => ({ id, name: find(config, id).name, team: find(config, id) }))}
+        />
+      ) : null}
+      <ActionButton kind="no" onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
+    </Inline>
   ));
   const names = (l) => l.join(', ');
 
@@ -336,7 +340,7 @@ export default function Rules({ goTo }) {
       <Fold title={t('page.rules.check.title')} hint={open.check ? t('page.rules.check.hint') : config.rules.length === 1 ? t('page.rules.check.countOne') : t('page.rules.check.countMany', { count: config.rules.length })} open={open.check} onToggle={() => toggle('check')} isFlush>
         <Stack>
           <Table min={TABLE_MIN}>
-              <HeaderRow cols={header()} isPlain />
+              <HeaderRow cols={header(ro)} isPlain />
               {config.rules.map((rule, i) => {
                 const issue = problems[i];
                 const choices = m.needChoices(config, i);
@@ -359,6 +363,7 @@ export default function Rules({ goTo }) {
                         {issue ? <Text size="small" color={issue.level === 'error' ? 'color.text.danger' : 'color.text.warning'}>{issueText(config, issue, opText, joinText)}</Text> : null}
                       </Stack>
                     </Cell>
+                    {ro ? null : <Cell w={ACT_W}>{ruleActions(i, choices)}</Cell>}
                   </Row>
                 );
               })}

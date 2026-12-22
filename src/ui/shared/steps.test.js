@@ -148,7 +148,7 @@ test('templates read Event booking, Software release, IT service desk, in that o
 test('button labels the owner set: Rules page and the ticket panel', () => {
   const part = (name) => JSON.parse(readFileSync(new URL(`../../../locales/parts/en/${name}.json`, import.meta.url), 'utf8'));
   const check = part('page').page.rules.check;
-  assert.deepEqual([check.add, check.remove, check.moreTeams], ['+ Add team', 'Remove rule', '+ New team']);
+  assert.deepEqual([check.add, check.remove, check.moreTeams], ['Add', 'Remove', '+ New team']);
   const ticket = part('ticket').ticket;
   // One label whether only the asker confirms or teams are needed.
   assert.deepEqual([ticket.button.ask, ticket.button.hold], ['Send for OK', 'Send for OK']);
