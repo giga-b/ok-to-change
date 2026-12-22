@@ -517,3 +517,47 @@ test('two watched details with one name and nothing to tell them apart: the what
   const refused = await run(w, 'cat', 'proposeChange', { ticket: 'EVT-13', detail: 'Guests', value: '50', noWhatIf: true });
   assert.equal(refused.code, 'ambiguous');
 });
+
+test('EVT as its Rules page shows it: one protected Guests, "Guests is above 30" with blockers, six details; the log names the ids', async (t) => {
+  const w = world();
+  w.fields.push(
+    { id: 'customfield_3', name: 'Start time', schema: { custom: 'ours', type: 'string' } },
+    { id: 'customfield_4', name: 'Event count', schema: { custom: 'float', type: 'number' } },
+    { id: 'customfield_5', name: 'Headcount', schema: { custom: 'float', type: 'number' } },
+    { id: 'customfield_6', name: 'Event date', schema: { custom: 'datepicker', type: 'date' } },
+  );
+  w.kvs.data.set('config:100', {
+    version: 1,
+    fields: [
+      { id: 'customfield_1', name: 'Guests', icon: 'user', source: 'ours', type: 'string' },
+      { id: 'customfield_3', name: 'Start time', icon: 'clock', source: 'ours', type: 'string' },
+      { id: 'customfield_2', name: 'Room', icon: 'home', source: 'jira', type: 'string' },
+      { id: 'customfield_4', name: 'Event count', icon: 'tag', source: 'jira', type: 'number' },
+      { id: 'customfield_5', name: 'Headcount', icon: 'eye', source: 'jira', type: 'number' },
+      { id: 'customfield_6', name: 'Event date', icon: 'cal', source: 'jira', type: 'date' },
+    ],
+    teams: [
+      { id: 'catering', name: 'Catering', groupId: null, icon: 'food', color: 'orange' },
+      { id: 'room-setup', name: 'Room setup', groupId: null, icon: 'chair', color: 'teal' },
+      { id: 'entertainment', name: 'Entertainment', groupId: null, icon: 'music', color: 'purple' },
+      { id: 'team-sec', name: 'Security', groupId: 'food', icon: 'shield', color: 'red' },
+    ],
+    rules: [
+      { id: 'event-1', field: 'customfield_1', op: 'above', value: '30', needs: ['catering', 'room-setup', 'blockers'] },
+      { id: 'event-2', field: 'customfield_3', op: 'changes', value: '', needs: ['catering', 'entertainment', 'room-setup'] },
+      { id: 'event-3', field: 'customfield_2', op: 'changes', value: '', needs: ['room-setup'] },
+      { id: 'rule-4', field: 'customfield_6', op: 'other', value: '', needs: ['asker'] },
+      { id: 'rule-5', field: 'customfield_6', op: 'changes', value: '', needs: ['catering', 'room-setup', 'entertainment'] },
+    ],
+    message: '{person} wants to change {field} from {old} to {new} on {ticket}.',
+    buttons: { yes: 'Confirm', no: 'Decline' },
+  });
+  w.addIssue('12', { customfield_1: '25', customfield_2: 'Garden Room' });
+  await w.ok('ann', 'propose', { next: { customfield_1: '36' }, reason: 'Two more tables' }, '12');
+  const logs = t.mock.method(console, 'log', () => {});
+  const r = await whatIf(w, 'cat', { ticket: 'EVT-12', detail: 'Guests', value: '50' });
+  assert.match(r.summary, /^⚠️ \*\*What it would need\*\*\n- \*\*Ticket:\*\* EVT-12\n- \*\*Change:\*\* Guests 25 → 50\n- \*\*Waits for:\*\* Catering and Room setup\n- \*\*Why:\*\* Guests goes above 30\n/);
+  const line = logs.mock.calls.map((c) => c.arguments[0]).find((l) => l.startsWith('what-if on EVT-12:'));
+  assert.equal(line, 'what-if on EVT-12: picked customfield_1; details customfield_1, customfield_3, customfield_2, customfield_4, customfield_5, customfield_6; rules event-1=customfield_1:above>catering/room-setup/blockers, event-2=customfield_3:changes>catering/entertainment/room-setup, event-3=customfield_2:changes>room-setup, rule-4=customfield_6:other>asker, rule-5=customfield_6:changes>catering/room-setup/entertainment; result wait needs catering/room-setup');
+  assert.doesNotMatch(line, /25|50|Garden/, 'no values in the log');
+});

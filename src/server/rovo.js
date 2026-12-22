@@ -202,6 +202,9 @@ export function createRovoActions(services) {
 
     const hasBlockers = view.isBlocked ?? openBlockers(view).length > 0;
     const result = propose({ rules: view.config.rules, now, next: { ...now, [field.id]: value }, by: null, hasBlockers });
+    // Ids and rule shapes only, never values: enough to see which detail was picked and which rules could fire.
+    console.log(`what-if on ${issueKey}: picked ${field.id}; details ${view.config.fields.map((f) => f.id).join(', ')}; rules ${view.config.rules
+      .map((r) => `${r.id}=${conditionsOf(r).map((c) => `${c.field}:${c.op}`).join('+')}>${r.needs.join('/')}`).join(', ')}; result ${result.kind}${result.change ? ` needs ${Object.keys(result.change.needs).join('/')}` : ''}`);
 
     // A change already waits: the impact is still shown, but it cannot be asked for yet, so canAsk is false and no
     // note is left for propose-change. Nothing was asked, so the card does not say "Not changed".
