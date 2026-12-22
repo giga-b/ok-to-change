@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Box, Heading, Icon, Inline, Link, Select, Stack, Textfield, Tooltip } from '@forge/react';
+import { Box, Heading, Icon, Inline, Link, Select, Stack, Textfield, Tooltip, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
-import { ActionButton, ChangeCell, ErrorNote, PersonChip, StatusTag, WarningNote } from '../shared/ui.jsx';
+import { ActionButton, ChangeCell, CloseButton, ErrorNote, PersonChip, StatusTag, WarningNote } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
 import PageTip from './tip.jsx';
@@ -27,13 +27,18 @@ const HGAP = 'space.150';
 const TABLE_MIN = '932px';
 const header = () => Object.entries(COLS).map(([k, c]) => ({ ...c, label: k === 'steps' ? '' : t(`page.history.col.${k}`) }));
 const NOTE = { good: ['color.background.success', 'status-success', 'color.icon.success'], bad: ['color.background.danger', 'error', 'color.icon.danger'], info: ['color.background.neutral.subtle', 'information', 'color.icon.information'] };
-/** One line of the check's answer: a colored note with an icon, or a quiet line. */
-function CheckLine({ tone, text }) {
+const grow = xcss({ flexGrow: 1, minWidth: '0px' });
+/** One line of the check's answer: a colored note with an icon and a close x, or a quiet line. */
+function CheckLine({ tone, text, onClose }) {
   if (!NOTE[tone]) return <Text size="small" color="color.text.subtle">{text}</Text>;
   const [bg, glyph, color] = NOTE[tone];
   return (
     <Box backgroundColor={bg} padding="space.100">
-      <Inline space="space.100" alignBlock="start"><Icon glyph={glyph} label="" size="small" color={color} /><Text size="small">{text}</Text></Inline>
+      <Inline space="space.100" alignBlock="start">
+        <Icon glyph={glyph} label="" size="small" color={color} />
+        <Box xcss={grow}><Text size="small">{text}</Text></Box>
+        {onClose ? <CloseButton label={t('page.history.check.close')} onPress={onClose} /> : null}
+      </Inline>
     </Box>
   );
 }
@@ -75,12 +80,20 @@ export default function History({ goTo }) {
         <Heading as="h2" size="large">{t('page.history.title')}</Heading>
         <ActionButton kind="plain" onPress={runCheck} isLoading={Boolean(check?.busy)}>{t('page.history.check.button')}</ActionButton>
       </Inline>
+      {/* The answer stays until it is closed or the record is checked again. Its own lines sit a normal gap apart. */}
       {check?.result ? (
-        <Stack space="space.050">
-          {checkLines(check.result, (at) => whenText(at, t('page.when.today'))).map((l) => <CheckLine key={l.key} tone={l.tone} text={t(l.key, l.params)} />)}
+        <Stack space="space.100">
+          {checkLines(check.result, (at) => whenText(at, t('page.when.today'))).map((l, i) => (
+            <CheckLine key={l.key} tone={l.tone} text={t(l.key, l.params)} onClose={i === 0 ? () => setCheck(null) : undefined} />
+          ))}
         </Stack>
       ) : null}
-      {check?.error ? <ErrorNote code={check.error.code} params={check.error.params} /> : null}
+      {check?.error ? (
+        <Inline space="space.100" alignBlock="center">
+          <Box xcss={grow}><ErrorNote code={check.error.code} params={check.error.params} /></Box>
+          <CloseButton label={t('page.history.check.close')} onPress={() => setCheck(null)} />
+        </Inline>
+      ) : null}
       <Inline space="space.100" alignBlock="center" shouldWrap>
         <Textfield isCompact placeholder={t('page.history.search')} width="medium" value={filters.q} onChange={(e) => set({ q: e.target.value })} />
         <Select spacing="compact" options={statusOptions} value={pick(statusOptions, filters.status)} onChange={(o) => set({ status: o.value })} />

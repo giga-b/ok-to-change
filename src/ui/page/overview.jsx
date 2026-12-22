@@ -61,7 +61,7 @@ export default function Overview({ goTo }) {
 
   if (!data) return error ? <ErrorNote code={error.code} params={error.params} /> : <Text>{t('shared.loading')}</Text>;
 
-  const { rows, hasSamples, people } = data;
+  const { rows, hasSamples, canRemoveSamples, people } = data;
   if (showEmptyCard(data)) return (
     <Page><Stack space="space.200">
       <Card><Empty onAdded={(added) => { setNotes(onceNotes(added)); loadRules(); load(''); }} onOwn={() => goTo('rules')} onSetUp={() => { loadRules(); load(''); }} /></Card>
@@ -132,15 +132,15 @@ export default function Overview({ goTo }) {
                 <ActionButton key={p.as || 'asker'} kind="plain" isSelected={p.as === as} onPress={() => pickPerson(p.as)}>{actAsLabel(p)}</ActionButton>
               ))}
             </Inline>
-            {/* Apart from the people, bottom right, so it is not taken for one of them. */}
+            {/* Apart from the people, bottom right, so it is not taken for one of them. Only for people who may remove the samples. */}
             <Inline alignInline="end" alignBlock="center" space="space.100" shouldWrap>
               <Text size="small" color="color.text.subtle">{t('page.sample.barNote')}</Text>
-              <ActionButton kind="quiet" onPress={() => setAskRemove(true)}>{t('page.sample.remove')}</ActionButton>
+              {canRemoveSamples ? <ActionButton kind="quiet" onPress={() => setAskRemove(true)}>{t('page.sample.remove')}</ActionButton> : null}
             </Inline>
           </Stack>
         </Box>
       ) : null}
-      {askRemove ? (
+      {askRemove && canRemoveSamples ? (
         <Panel tone="bad"><PanelBody>
           <Stack space="space.100">
             <Text weight="bold">{t('page.sample.removeAsk')}</Text>

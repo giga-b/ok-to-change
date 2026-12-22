@@ -349,3 +349,15 @@ test('short text boxes are capped and the add-detail sections have icons', async
   assert.match(walk, /<Box xcss=\{shortInput\}><Picked id="start-group"[^>]*placeholder=\{t\('start\.walk\.groupPick'\)\}/);
   assert.match(walk, /<Box xcss=\{shortPick\}><Picked id="start-project"/);
 });
+
+test('Remove samples is only for admins, and the record check can be closed', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const overview = src('./overview.jsx');
+  assert.match(overview, /\{canRemoveSamples \? <ActionButton kind="quiet" onPress=\{\(\) => setAskRemove\(true\)\}>/);
+  assert.match(overview, /\{askRemove && canRemoveSamples \? \(/);
+  const history = src('./history.jsx');
+  assert.match(history, /onClose=\{i === 0 \? \(\) => setCheck\(null\) : undefined\}/);
+  assert.match(history, /<ErrorNote code=\{check\.error\.code\}[^\n]*\n\s*<CloseButton label=\{t\('page\.history\.check\.close'\)\} onPress=\{\(\) => setCheck\(null\)\}/);
+  assert.match(history, /<Stack space="space\.100">\s*\{checkLines\(/);
+});

@@ -84,8 +84,12 @@ test('remove deletes only samples', async () => {
   w.kvs.data.set('samples:100:3', { issueId: '3' });
   w.kvs.data.set('sample:3', { template: 'event', role: 'ticket' });
   await w.ask();
+  // Overview shows Remove samples only to an admin, and the server refuses everyone else.
+  assert.equal((await w.ok('ann', 'getOverview', {}, null)).canRemoveSamples, false);
+  assert.equal((await w.ok('adam', 'getOverview', {}, null)).canRemoveSamples, true);
   assert.equal(await w.code('ann', 'removeSamples', {}, null), 'not-admin');
   assert.deepEqual(await w.ok('adam', 'removeSamples', {}, null), { removed: 3 });
+  assert.equal((await w.ok('adam', 'getOverview', {}, null)).canRemoveSamples, false);
   assert.deepEqual([...w.issues.keys()].sort(), ['1', '2', listed.id]);
   for (const start of ['sample:', 'samples:']) assert.deepEqual(w.keys(start), []);
   // The real waiting change and the real rules are still there.

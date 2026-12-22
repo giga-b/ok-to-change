@@ -305,6 +305,7 @@
       },
       "check": {
         "button": "Check the record",
+        "close": "Close the check result",
         "ok": "Record intact. {count} entries checked, none changed since they were written.",
         "okOne": "Record intact. 1 entry checked, not changed since it was written.",
         "empty": "Nothing is in the record yet. Entries are added as changes happen.",
@@ -325,16 +326,16 @@
     },
     "tips": {
       "overview": {
-        "step1": "Each row is one waiting change. Click it to open the ticket.",
-        "step2": "Pick a name next to \"Act as\". You can then confirm or decline right here."
+        "step1": "Each row in the table below is one waiting change. Click it to open the ticket.",
+        "step2": "With sample tickets, pick a name next to \"Act as\" in the box above. Then confirm or decline in the table."
       },
       "rules": {
-        "step1": "Each row says when a change needs a check, and who must confirm.",
-        "step2": "Open Teams to add a Jira group, or to change its icon and color."
+        "step1": "Each row in the table below says when a change needs a check, and who must confirm.",
+        "step2": "Open Teams, under the rules, to add a Jira group or to change its icon and color."
       },
       "history": {
-        "step1": "Each row shows what changed, who started it and who answered.",
-        "step2": "Use the filters to find one person or one status."
+        "step1": "Each row in the table below shows what changed, who started it and who answered.",
+        "step2": "Use the filters above the table to find one person or one status."
       }
     },
     "note": {

@@ -677,6 +677,8 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     return {
       rows: rows.filter(Boolean).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
       hasSamples: askers.length > 0,
+      // Only with samples does this ask Jira, with the same check as removeSamples and the ticket panel.
+      canRemoveSamples: askers.length > 0 ? await jira.isAdmin(projectId) : false,
       people: askers.length ? actAs((askers.find((s) => s.main) ?? askers[0]).asker, config) : [],
     };
   }
