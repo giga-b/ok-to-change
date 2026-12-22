@@ -108,7 +108,7 @@ modules:
         Changes nothing.
       inputs:
         issueKey:
-          title: Ticket key
+          title: Ticket
           type: string
           required: false
           description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on
@@ -131,7 +131,7 @@ modules:
         whole project. Changes nothing.
       inputs:
         target:
-          title: Ticket or project key
+          title: Ticket or project
           type: string
           required: false
           description: A ticket key such as EVT-12 or a project key such as EVT. Leave out
@@ -146,7 +146,7 @@ modules:
         nothing.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
@@ -159,7 +159,7 @@ modules:
         admins can do this.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
@@ -181,7 +181,7 @@ modules:
           description: The value for above, below or is, such as 30. Leave out for changes
             and any other change.
         teams:
-          title: Who must confirm
+          title: Who confirms
           type: string
           required: true
           description: "Team names from get-setup, comma separated. Or: blockers, asker, nobody (saves at once)."
@@ -193,7 +193,7 @@ modules:
         project admins can do this.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
@@ -219,7 +219,7 @@ modules:
           required: false
           description: The new value for above, below or is.
         teams:
-          title: Who must confirm
+          title: Who confirms
           type: string
           required: false
           description: The full new list of team names, split by commas. It replaces the
@@ -233,7 +233,7 @@ modules:
         Only project admins can do this.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
@@ -256,7 +256,7 @@ modules:
         Only project admins can do this.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
@@ -289,7 +289,7 @@ modules:
         parts given change. Only project admins can do this.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
@@ -323,10 +323,11 @@ modules:
       function: addDetail
       actionVerb: CREATE
       description: Starts watching a ticket detail in a project, using a Jira field
-        with that name. Only project admins can do this.
+        with that name. Can add its first rule in the same save, so the person
+        confirms once. Only project admins can do this.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
@@ -351,6 +352,21 @@ modules:
           type: string
           required: false
           description: One color name from the list get-setup gives.
+        condition:
+          title: "Rule: condition"
+          type: string
+          required: false
+          description: "Optional first rule: changes, above, below, is, or any other change."
+        value:
+          title: "Rule: value"
+          type: string
+          required: false
+          description: The value for above, below or is, such as 500. Leave out otherwise.
+        teams:
+          title: "Rule: who confirms"
+          type: string
+          required: false
+          description: "Team names from get-setup, comma separated. Or: blockers, asker, nobody."
     - key: change-detail
       name: Change a detail
       function: changeDetail
@@ -359,7 +375,7 @@ modules:
         can do this.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
@@ -386,7 +402,7 @@ modules:
         two buttons. Only project admins can do this.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
@@ -415,12 +431,12 @@ modules:
         team or a person. Changes nothing.
       inputs:
         project:
-          title: Project key
+          title: Project
           type: string
           required: false
           description: The Jira project key, such as EVT. Leave out to use the project on screen.
         filter:
-          title: Which list
+          title: List
           type: string
           required: false
           description: "One of: all, for-me, asked-by-me, done-by-me, history, team, person."
@@ -438,7 +454,7 @@ modules:
         Call what-if-change first.
       inputs:
         ticket:
-          title: Ticket key
+          title: Ticket
           type: string
           required: false
           description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
@@ -453,7 +469,7 @@ modules:
           required: true
           description: The value it should become, such as 30.
         from:
-          title: Old value
+          title: Value now
           type: string
           required: false
           description: The value the person thinks it has now. The change stops if it is different.
@@ -470,12 +486,12 @@ modules:
         the same way as the Ok to Change panel.
       inputs:
         ticket:
-          title: Ticket key
+          title: Ticket
           type: string
           required: false
           description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
         decision:
-          title: Answer
+          title: Your answer
           type: string
           required: true
           description: confirm or decline.
@@ -502,7 +518,7 @@ modules:
         cancel it. The ticket keeps the old value.
       inputs:
         ticket:
-          title: Ticket key
+          title: Ticket
           type: string
           required: false
           description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.
@@ -514,7 +530,7 @@ modules:
         waiting on the ticket.
       inputs:
         ticket:
-          title: Ticket key
+          title: Ticket
           type: string
           required: false
           description: The Jira ticket key, such as EVT-12. Leave out to use the ticket on screen.

@@ -24,8 +24,16 @@ test('get-setup: details, teams and rules in plain words, and who may change the
     'any other change to Guests saves right away.',
   ]);
   assert.equal(r.canEdit, false);
-  assert.match(r.summary, /^In EVT, the watched details are Guests, Room and Day\. The teams are Catering, Rooms and Nobody\. There are 3 rules\./);
-  assert.match(r.summary, /Only a project admin can change these\.$/);
+  assert.equal(r.summary, [
+    "📋 **Setup for EVT**",
+    "- **Details:** Guests, Room and Day",
+    "- **Teams:** Catering, Rooms and Nobody",
+    "- **Rules:** 3 rules",
+    "- **Rule 1:** when Guests goes above 30, the change waits for Catering, Rooms and every blocking ticket to be done.",
+    "- **Rule 2:** when Room changes, the change waits for Rooms.",
+    "- **Rule 3:** any other change to Guests saves right away.",
+    "- **Who can change it:** Only a project admin.",
+  ].join('\n'));
   assert.equal((await run(w, 'adam', 'getSetup')).canEdit, true);
 });
 
@@ -51,7 +59,12 @@ test('add-rule: "notify catering if guests go over 50" is saved and read back', 
   assert.equal(r.outcome, 'saved');
   assert.equal(r.changed, true);
   assert.deepEqual(w.config().rules.at(-1), { id: 'rule-4', field: 'customfield_1', op: 'above', value: '50', needs: ['catering', 'rooms'] });
-  assert.equal(r.summary, 'Saved in EVT. Rule 4: when Guests goes above 50, the change waits for Catering and Rooms. Note: Rule 1 already covers this.');
+  assert.equal(r.summary, [
+    "✅ **Rule added**",
+    "- **Project:** EVT",
+    "- **Rule 4:** when Guests goes above 50, the change waits for Catering and Rooms.",
+    "- **Note:** Rule 1 already covers this.",
+  ].join('\n'));
   assert.equal(version(w), 2);
 });
 
@@ -66,12 +79,16 @@ test('add-rule: an unknown detail or team is refused with the real choices, and 
   const w = ready();
   const a = await run(w, 'adam', 'addRule', { detail: 'Attendees', condition: 'above', value: '30', teams: 'Catering' });
   assert.deepEqual([a.outcome, a.code, a.changed], ['refused', 'unknown', false]);
-  assert.equal(a.summary, 'There is no watched detail called "Attendees" in EVT. Choices: Guests, Room and Day. Nothing was changed.');
+  assert.equal(a.summary, [
+    "❓ **I need one more thing**",
+    "- **Why:** There is no watched detail called \"Attendees\" in EVT.",
+    "- **Choices:** Guests, Room and Day",
+  ].join('\n'));
   const b = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '40', teams: 'Security' });
-  assert.match(b.summary, /no team called "Security" in EVT\. Choices: Catering, Rooms and Nobody\./);
+  assert.match(b.summary, /no team called "Security" in EVT\.\n- \*\*Choices:\*\* Catering, Rooms and Nobody$/);
   const c = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'roughly', value: '40', teams: 'Catering' });
   assert.equal(c.code, 'badChoice');
-  assert.match(c.summary, /Choices: changes, above, below, is and any other change/);
+  assert.match(c.summary, /- \*\*Choices:\*\* changes, above, below, is and any other change/);
   assert.equal((await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '40', teams: '' })).code, 'needTeams');
   assert.equal(version(w), 1);
 });
@@ -82,7 +99,11 @@ test('add-rule: an unclear name is refused and lists only the names it could be'
   await run(w, 'adam', 'addTeam', { name: 'Room setup', group: 'setup' });
   const r = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '40', teams: 'room' });
   assert.deepEqual([r.code, r.changed], ['ambiguous', false]);
-  assert.equal(r.summary, '"room" could be more than one team in EVT: Rooms and Room setup. Say which one. Nothing was changed.');
+  assert.equal(r.summary, [
+    "❓ **I need one more thing**",
+    "- **Why:** \"room\" could be more than one team in EVT. Say which one.",
+    "- **Choices:** Rooms and Room setup",
+  ].join('\n'));
   // An exact name always wins over a partial one.
   assert.equal((await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: '40', teams: 'Rooms' })).outcome, 'saved');
 });
@@ -92,7 +113,7 @@ test('only people who may edit the Rules page may write, and they get a plain re
   for (const user of ['ann', 'eve']) {
     const r = await run(w, user, 'addRule', { detail: 'Room', condition: 'changes', teams: 'Catering' });
     assert.deepEqual([r.code, r.changed], ['notAdmin', false]);
-    assert.equal(r.summary, 'Only a project admin can change the rules in EVT. Nothing was changed. You can still ask me what the rules are.');
+    assert.equal(r.summary, '⛔ **Not changed**\n- **Why:** Only a project admin can change the rules in EVT. You can still ask me what the rules are.');
   }
   assert.equal((await run(w, 'ann', 'removeItem', { kind: 'team', which: 'Catering' })).code, 'notAdmin');
   assert.equal((await run(w, 'ann', 'changeMessage', { message: 'Hi {person}' })).code, 'notAdmin');
@@ -105,7 +126,7 @@ test('rules the Rules page refuses are refused here too (ruleIssue)', async () =
   const w = ready();
   const dup = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'over', value: '30', teams: 'Catering' });
   assert.equal(dup.code, 'same');
-  assert.equal(dup.summary, 'EVT already has that rule. Rule 1: when Guests goes above 30, the change waits for Catering, Rooms and every blocking ticket to be done. Nothing was changed.');
+  assert.equal(dup.summary, '⛔ **Not changed**\n- **Why:** EVT already has that rule. Rule 1: when Guests goes above 30, the change waits for Catering, Rooms and every blocking ticket to be done.');
   const nan = await run(w, 'adam', 'addRule', { detail: 'Guests', condition: 'above', value: 'lots', teams: 'Catering' });
   assert.equal(nan.code, 'number');
   assert.match(nan.summary, /needs a number for Guests/);
@@ -118,24 +139,43 @@ test('change-rule: by id or number, only what is given changes, read back from s
   const w = ready();
   const r = await run(w, 'adam', 'changeRule', { rule: 'r2', teams: 'Catering, blockers' });
   assert.deepEqual(w.config().rules[1], { id: 'r2', field: 'customfield_2', op: 'changes', value: '', needs: ['catering', 'blockers'] });
-  assert.equal(r.summary, 'Saved in EVT. Now Rule 2: when Room changes, the change waits for Catering and every blocking ticket to be done.');
+  assert.equal(r.summary, [
+    "✅ **Rule changed**",
+    "- **Project:** EVT",
+    "- **Rule 2:** when Room changes, the change waits for Catering and every blocking ticket to be done.",
+  ].join('\n'));
   const n = await run(w, 'adam', 'changeRule', { rule: 'rule 1', value: '40' });
-  assert.match(n.summary, /Rule 1: when Guests goes above 40/);
+  assert.match(n.summary, /- \*\*Rule 1:\*\* when Guests goes above 40/);
   const gone = await run(w, 'adam', 'changeRule', { rule: '9', value: '1' });
   assert.equal(gone.code, 'unknown');
-  assert.match(gone.summary, /Choices: Rule 1: .*, Rule 2: .* and Rule 3: any other change to Guests saves right away\./);
+  assert.match(gone.summary, /- \*\*Choices:\*\* Rule 1: .*, Rule 2: .* and Rule 3: any other change to Guests saves right away\.$/);
   assert.equal((await run(w, 'adam', 'changeRule', { rule: 'r2' })).code, 'nothing');
 });
 
 test('remove: a rule, a team (out of its rules too) and a detail (with its rules)', async () => {
   const w = ready();
   const rule = await run(w, 'adam', 'removeItem', { kind: 'rule', which: '2' });
-  assert.equal(rule.summary, 'Saved in EVT. This rule is gone: when Room changes, the change waits for Rooms. Rules left: 2.');
+  assert.equal(rule.summary, [
+    "✅ **Rule removed**",
+    "- **Project:** EVT",
+    "- **Rule:** when Room changes, the change waits for Rooms.",
+    "- **Rules left:** 2",
+  ].join('\n'));
   const team = await run(w, 'adam', 'removeItem', { kind: 'team', which: 'catering' });
-  assert.equal(team.summary, 'Saved in EVT. Team Catering is gone. It was taken out of 1 rule.');
+  assert.equal(team.summary, [
+    "✅ **Team removed**",
+    "- **Project:** EVT",
+    "- **Team:** Catering",
+    "- **Taken out of:** 1 rule",
+  ].join('\n'));
   assert.deepEqual(w.config().rules[0].needs, ['rooms', 'blockers']);
   const detail = await run(w, 'adam', 'removeItem', { kind: 'detail', which: 'Guests' });
-  assert.equal(detail.summary, 'Saved in EVT. Guests is no longer watched. Its 2 rules were removed too.');
+  assert.equal(detail.summary, [
+    "✅ **Detail removed**",
+    "- **Project:** EVT",
+    "- **Detail:** Guests",
+    "- **Rules removed with it:** 2 rules",
+  ].join('\n'));
   assert.deepEqual([w.config().fields.map((f) => f.id), w.config().rules], [['customfield_2', 'duedate'], []]);
   assert.equal((await run(w, 'adam', 'removeItem', { kind: 'page', which: 'x' })).code, 'badChoice');
 });
@@ -144,7 +184,7 @@ test('remove: a team a waiting change needs stays, as on the Rules page', async 
   const w = ready();
   await w.ask();
   const r = await run(w, 'adam', 'removeItem', { kind: 'team', which: 'Catering' });
-  assert.deepEqual([r.code, r.summary], ['busy', 'Catering is used by a change waiting on EVT-1. Finish or cancel that change first. Nothing was changed.']);
+  assert.deepEqual([r.code, r.summary], ['busy', '⛔ **A change is already waiting**\n- **Why:** Catering is used by a change waiting on EVT-1. Finish or cancel that change first.']);
   assert.ok(w.config().teams.some((t) => t.id === 'catering'));
 });
 
@@ -154,19 +194,31 @@ test('add-team and change-team: group by exact name, icon and color from the lis
   w.groups['kitchen-staff'] = ['cat'];
   const fuzzy = await run(w, 'adam', 'addTeam', { name: 'Kitchen', group: 'kitch' });
   assert.equal(fuzzy.code, 'unknownGroup');
-  assert.match(fuzzy.summary, /Groups that match: kitchen and kitchen-staff\./);
+  assert.match(fuzzy.summary, /These match\.\n- \*\*Choices:\*\* kitchen and kitchen-staff$/);
   assert.equal((await run(w, 'adam', 'addTeam', { name: 'Kitchen', group: 'food' })).code, 'groupUsed');
   assert.equal((await run(w, 'adam', 'addTeam', { name: 'Kitchen', icon: 'pizza' })).code, 'badChoice');
   assert.equal((await run(w, 'adam', 'addTeam', { name: 'catering' })).code, 'teamExists');
   const r = await run(w, 'adam', 'addTeam', { name: 'Kitchen', group: 'kitchen', icon: 'food', color: 'green' });
-  assert.equal(r.summary, 'Saved in EVT. Team Kitchen is added, with icon food and color green. Its members come from a Jira group.');
+  assert.equal(r.summary, [
+    "✅ **Team added**",
+    "- **Project:** EVT",
+    "- **Team:** Kitchen",
+    "- **Look:** icon food, green",
+    "- **Jira group:** comes from a Jira group",
+  ].join('\n'));
   const made = w.config().teams.at(-1);
   assert.deepEqual([made.name, made.groupId, made.icon, made.color], ['Kitchen', 'kitchen', 'food', 'green']);
   assert.match(made.id, /^team-/);
   const bare = await run(w, 'adam', 'addTeam', { name: 'Bar' });
-  assert.match(bare.summary, /color lime\. It has no Jira group yet, so nobody can confirm for Bar\./);
+  assert.match(bare.summary, /- \*\*Look:\*\* icon user, lime\n- \*\*Jira group:\*\* none yet, so nobody can confirm for Bar\./);
   const c = await run(w, 'adam', 'changeTeam', { team: 'Bar', newName: 'Drinks', group: 'kitchen-staff', color: 'grey' });
-  assert.equal(c.summary, 'Saved in EVT. Team Drinks now has icon user and color gray. Its members come from a Jira group.');
+  assert.equal(c.summary, [
+    "✅ **Team changed**",
+    "- **Project:** EVT",
+    "- **Team:** Drinks",
+    "- **Look:** icon user, gray",
+    "- **Jira group:** comes from a Jira group",
+  ].join('\n'));
   assert.equal((await run(w, 'adam', 'changeTeam', { team: 'Drinks', newName: 'Kitchen' })).code, 'teamExists');
 });
 
@@ -174,11 +226,21 @@ test('add-detail: picks a Jira field by name, or makes a new one only when asked
   const w = ready();
   const none = await run(w, 'adam', 'addDetail', { name: 'Budget' });
   assert.equal(none.code, 'noField');
-  assert.equal(none.summary, 'There is no Jira field called "Budget" that Ok to Change can watch. Fields you can pick: none yet. Or ask me to make a new detail called Budget. Nothing was changed.');
+  assert.equal(none.summary, [
+    "❓ **I need one more thing**",
+    "- **Why:** There is no Jira field called \"Budget\" that Ok to Change can watch. Pick one below, or ask me to make a new detail called Budget.",
+    "- **Choices:** none yet",
+  ].join('\n'));
   assert.equal((await run(w, 'adam', 'addDetail', { name: 'guests' })).code, 'detailExists');
   w.fields.push({ id: 'customfield_3', name: 'Budget', schema: { custom: TEXT, type: 'string' } });
   const r = await run(w, 'adam', 'addDetail', { name: 'budget', icon: 'cash', color: 'lime' });
-  assert.equal(r.summary, 'Saved in EVT. Budget is now watched, with icon cash and color lime. Rule 4: any other change to Budget waits for the person asking.');
+  assert.equal(r.summary, [
+    "✅ **Detail watched**",
+    "- **Project:** EVT",
+    "- **Detail:** Budget",
+    "- **Look:** icon cash, lime",
+    "- **Rule 4:** any other change to Budget waits for the person asking.",
+  ].join('\n'));
   assert.deepEqual(w.config().fields.at(-1), { id: 'customfield_3', name: 'Budget', icon: 'cash', color: 'lime', source: 'jira', type: 'string' });
   const made = await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true });
   assert.equal(made.outcome, 'saved');
@@ -186,12 +248,54 @@ test('add-detail: picks a Jira field by name, or makes a new one only when asked
   assert.equal(w.config().fields.at(-1).source, 'ours');
 });
 
+test('add-detail with a rule: watch a new detail and add its rule in one save', async () => {
+  const w = ready();
+  w.fields.push({ id: 'customfield_3', name: 'Budget', schema: { custom: TEXT, type: 'string' } });
+  const r = await run(w, 'adam', 'addDetail', { name: 'Budget', condition: 'goes over', value: '500', teams: 'Catering' });
+  assert.deepEqual([r.outcome, r.changed, version(w)], ['saved', true, 2], 'one save');
+  assert.deepEqual(w.config().rules.slice(-2), [
+    { id: 'rule-4', field: 'customfield_3', op: 'other', value: '', needs: ['asker'] },
+    { id: 'rule-5', field: 'customfield_3', op: 'above', value: '500', needs: ['catering'] },
+  ]);
+  assert.equal(r.summary, [
+    "✅ **Detail watched and rule added**",
+    "- **Project:** EVT",
+    "- **Detail:** Budget",
+    "- **Look:** icon tag, no color",
+    "- **Rule 4:** any other change to Budget waits for the person asking.",
+    "- **Rule 5:** when Budget goes above 500, the change waits for Catering.",
+  ].join('\n'));
+});
+
+test('add-detail with a rule: teams alone mean any change; "any other change" takes the default rule\'s place', async () => {
+  const w = ready();
+  w.fields.push({ id: 'customfield_3', name: 'Budget', schema: { custom: TEXT, type: 'string' } }, { id: 'customfield_4', name: 'Menu', schema: { custom: TEXT, type: 'string' } });
+  await run(w, 'adam', 'addDetail', { name: 'Budget', teams: 'Rooms' });
+  assert.deepEqual(w.config().rules.at(-1), { id: 'rule-5', field: 'customfield_3', op: 'changes', value: '', needs: ['rooms'] });
+  await run(w, 'adam', 'addDetail', { name: 'Menu', condition: 'anything else', teams: 'Catering' });
+  const menu = w.config().rules.filter((x) => x.field === 'customfield_4');
+  assert.deepEqual(menu, [{ id: 'rule-6', field: 'customfield_4', op: 'other', value: '', needs: ['catering'] }]);
+});
+
+test('add-detail with a rule: a bad rule is refused before any field is made, and nothing is saved', async () => {
+  const w = ready();
+  const before = w.fields.length;
+  assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'above', value: 'lots', teams: 'Catering' })).code, 'number');
+  assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'above', value: '9', teams: 'Security' })).code, 'unknown');
+  assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'above', value: '9' })).code, 'needTeams');
+  assert.equal((await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'is', teams: 'Catering' })).code, 'empty');
+  assert.deepEqual([w.fields.length, version(w)], [before, 1]);
+  const ok = await run(w, 'adam', 'addDetail', { name: 'Tables', makeNew: true, condition: 'above', value: '9', teams: 'Catering' });
+  assert.equal(ok.outcome, 'saved');
+  assert.deepEqual(w.config().rules.at(-1).needs, ['catering']);
+});
+
 test('change-detail: icon and color, and "none" takes the color away', async () => {
   const w = ready();
   const r = await run(w, 'adam', 'changeDetail', { detail: 'Room', icon: 'pin', color: 'teal' });
-  assert.equal(r.summary, 'Saved in EVT. Room now has icon pin and color teal.');
+  assert.equal(r.summary, '✅ **Detail changed**\n- **Project:** EVT\n- **Detail:** Room\n- **Look:** icon pin, teal');
   const off = await run(w, 'adam', 'changeDetail', { detail: 'Room', color: 'none' });
-  assert.equal(off.summary, 'Saved in EVT. Room now has icon pin and no color.');
+  assert.equal(off.summary, '✅ **Detail changed**\n- **Project:** EVT\n- **Detail:** Room\n- **Look:** icon pin, no color');
   assert.ok(!Object.hasOwn(w.config().fields[1], 'color'));
   assert.equal((await run(w, 'adam', 'changeDetail', { detail: 'Room', color: 'chartreuse' })).code, 'badChoice');
 });
@@ -199,9 +303,14 @@ test('change-detail: icon and color, and "none" takes the color away', async () 
 test('change-message: only the words the email can fill in', async () => {
   const w = ready();
   const bad = await run(w, 'adam', 'changeMessage', { message: '{persn} wants {field}' });
-  assert.equal(bad.summary, 'The email can only fill in {person}, {field}, {old}, {new} and {ticket}. {persn} cannot be filled in. Nothing was changed.');
+  assert.equal(bad.summary, '⛔ **Not changed**\n- **Why:** The email can only fill in {person}, {field}, {old}, {new} and {ticket}. {persn} cannot be filled in.');
   const r = await run(w, 'adam', 'changeMessage', { message: 'Please check {field} on {ticket}.', yesButton: 'Looks good' });
-  assert.equal(r.summary, 'Saved in EVT. The email now opens with: "Please check {field} on {ticket}." The buttons say Looks good and Decline.');
+  assert.equal(r.summary, [
+    "✅ **Email words saved**",
+    "- **Project:** EVT",
+    "- **Email opens with:** \"Please check {field} on {ticket}.\"",
+    "- **Buttons:** Looks good / Decline",
+  ].join('\n'));
 });
 
 test('two saves at once: one wins, the other is told and nothing is lost', async () => {

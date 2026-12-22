@@ -5,7 +5,7 @@
 import { ASKER, BLOCKERS, OPS, ruleIssue } from '../engine/engine.js';
 import * as model from '../ui/page/model.js';
 import { AppError } from './jira.js';
-import { accountOf, list, say } from './rovo.js';
+import { accountOf, card, list, say } from './rovo.js';
 import { COLORS, ICONS } from './setup.js';
 
 const PROJECT = /^[A-Z][A-Z0-9_]*$/;
@@ -28,15 +28,25 @@ const BLOCKER_WORDS = ['blockers', 'blocker', 'blocking tickets', 'blocking tick
 const ASKER_WORDS = ['asker', 'the person asking', 'person asking', 'the asker', 'requester'];
 const NOBODY_WORDS = ['nobody', 'no one', 'none', 'noone'];
 
-/** A refusal with plain words. Nothing has been saved when one is thrown. A key with a dot is a full path, such as ticket.error.busy. */
+// Refusals that need one more answer from the person, so the reply asks instead of saying "not changed".
+const QUESTIONS = ['missing', 'unknown', 'ambiguous', 'badChoice', 'needTeams', 'badProject', 'badTicket', 'noField', 'noChoices', 'whichTeam', 'whichMove', 'needReason', 'unknownGroup', 'emptyName'];
+
+/**
+ * A refusal with plain words. Nothing has been saved when one is thrown. A key with a dot is a full path, such as
+ * ticket.error.busy. The reply is a card: a status line, the reason, and the choices when there are some.
+ * shape: { status, rows } to use a card made for this case instead.
+ */
 export class Refusal extends Error {
-  constructor(key, params = {}) {
+  constructor(key, params = {}, shape = null) {
     super(key);
     const path = key.includes('.') ? key : `setup.error.${key}`;
-    this.result = { outcome: 'refused', code: path.split('.').at(-1), changed: false, summary: say(path, params) };
+    const code = path.split('.').at(-1);
+    const status = shape?.status ?? (QUESTIONS.includes(code) ? 'question' : code === 'busy' ? 'busy' : code === 'failed' ? 'error' : 'stopped');
+    const rows = shape?.rows ?? [['why', say(path, params)], ['choices', params.choices]];
+    this.result = { outcome: 'refused', code, changed: false, summary: card(status, {}, rows) };
   }
 }
-export const refuse = (key, params) => { throw new Refusal(key, params); };
+export const refuse = (key, params, shape) => { throw new Refusal(key, params, shape); };
 export const choices = (names) => (names.length > MAX_CHOICES ? `${list(names.slice(0, MAX_CHOICES))} ${say('setup.more', { count: names.length - MAX_CHOICES })}` : list(names));
 
 /**
@@ -108,16 +118,19 @@ export function ruleText(config, rule) {
   return rule.needs.length ? say('setup.rule.waits', { when, who }) : say('setup.rule.nobody', { when });
 }
 const ruleLine = (config, rule) => say('setup.rule.line', { number: config.rules.indexOf(rule) + 1, text: ruleText(config, rule) });
+/** A rule as a bullet with its number as the label: "- **Rule 4:** when ...". */
+const ruleRow = (config, rule) => `- **${say('setup.rule.label', { number: config.rules.indexOf(rule) + 1 })}:** ${ruleText(config, rule)}`;
 
-/** " It was taken out of 2 rules." and the like. Empty for none. */
-const counted = (count, key) => (count ? ` ${say(`setup.saved.${key}${count === 1 ? 'One' : 'Many'}`, { count })}` : '');
-const colorText = (color) => (color ? say('setup.color', { color }) : say('setup.noColor'));
+/** "2 rules" and the like. Empty for none, so the row is left out. */
+const rulesCount = (count) => (count ? say(count === 1 ? 'count.ruleOne' : 'count.rules', { count }) : '');
+const lookText = (icon, color) => say('setup.look', { icon, color: color || say('setup.noColor') });
 const groupText = (team) => (team.groupId ? say('setup.team.hasGroup') : say('setup.team.noGroup', { name: team.name }));
+const lost = (p) => card('lost', {}, [['why', say('setup.saved.lost', { project: p.key })]]);
 
 /** A note when a saved rule is covered by another one. Errors never reach here: saveRules refuses them. */
 function ruleNote(config, rule) {
   const issue = ruleIssue(config.rules, config.rules.indexOf(rule));
-  return issue?.code === 'covered' ? ` ${say('setup.warn.covered', { number: issue.other + 1 })}` : '';
+  return issue?.code === 'covered' ? say('setup.warn.covered', { number: issue.other + 1 }) : '';
 }
 
 /** A rule by its id, or by its number as listed ("2", "rule 2", "#2"). */
@@ -233,16 +246,13 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       message: config.message,
       buttons: config.buttons,
       choices: { conditions: OPS.map((o) => say(`setup.op.${o}`)), icons: ICONS, colors: COLORS, emailWords: model.MESSAGE_WORDS.map((w) => `{${w}}`) },
-      summary: [
-        say('setup.read.summary', {
-          project: project.key,
-          details: list(config.fields.map((f) => f.name)) || none,
-          teams: list(config.teams.map((t) => t.name)) || none,
-          count: config.rules.length,
-        }),
-        ...config.rules.map((r) => ruleLine(config, r)),
-        say(canEdit ? 'setup.read.canEdit' : 'setup.read.readOnly'),
-      ].join('\n'),
+      summary: card('setup', { project: project.key }, [
+        ['details', list(config.fields.map((f) => f.name)) || none],
+        ['teams', list(config.teams.map((t) => t.name)) || none],
+        ['rules', rulesCount(config.rules.length) || none],
+        ...config.rules.map((r) => ruleRow(config, r)),
+        ['edit', say(canEdit ? 'setup.read.canEdit' : 'setup.read.readOnly')],
+      ]),
     };
   }
 
@@ -258,7 +268,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
         config: { ...config, rules: [...config.rules, rule] },
         after: (saved, p) => {
           const got = saved.rules.find((r) => r.id === rule.id);
-          return got ? say('setup.saved.ruleAdded', { project: p.key, rule: ruleLine(saved, got) }) + ruleNote(saved, got) : say('setup.saved.lost', { project: p.key });
+          return got ? card('ruleAdded', {}, [['project', p.key], ruleRow(saved, got), ['note', ruleNote(saved, got)]]) : lost(p);
         },
       };
     });
@@ -277,7 +287,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
         config: next,
         after: (saved, p) => {
           const got = saved.rules.find((r) => r.id === rule.id);
-          return got ? say('setup.saved.ruleChanged', { project: p.key, rule: ruleLine(saved, got) }) + ruleNote(saved, got) : say('setup.saved.lost', { project: p.key });
+          return got ? card('ruleChanged', {}, [['project', p.key], ruleRow(saved, got), ['note', ruleNote(saved, got)]]) : lost(p);
         },
       };
     });
@@ -301,7 +311,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
         config: { ...config, teams: [...config.teams, team] },
         after: (saved, p) => {
           const got = saved.teams.find((t) => t.id === id);
-          return got ? say('setup.saved.teamAdded', { project: p.key, name: got.name, icon: got.icon, color: got.color, group: groupText(got) }) : say('setup.saved.lost', { project: p.key });
+          return got ? card('teamAdded', {}, [['project', p.key], ['team', got.name], ['look', lookText(got.icon, got.color)], ['group', groupText(got)]]) : lost(p);
         },
       };
     });
@@ -327,10 +337,31 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
         config: model.setTeam(config, team.id, patch),
         after: (saved, p) => {
           const got = saved.teams.find((t) => t.id === team.id);
-          return got ? say('setup.saved.teamChanged', { project: p.key, name: got.name, icon: got.icon, color: got.color, group: groupText(got) }) : say('setup.saved.lost', { project: p.key });
+          return got ? card('teamChanged', {}, [['project', p.key], ['team', got.name], ['look', lookText(got.icon, got.color)], ['group', groupText(got)]]) : lost(p);
         },
       };
     });
+  }
+
+  /** The rule asked for along with a new detail, or null. Teams with no condition means "any change". */
+  function ruleInputs(config, payload, project) {
+    if (!given(payload.condition) && !given(payload.teams) && !given(payload.value)) return null;
+    const op = given(payload.condition) ? conditionOf(payload.condition) : 'changes';
+    const rule = { op, value: ruleValue(op, payload.value), needs: teamIds(config, payload.teams, project) };
+    // The value checks the Rules page makes, done now, before a new Jira field could be made for nothing.
+    const issue = ruleIssue([{ field: 'new', ...rule }], 0);
+    if (issue?.code === 'number') refuse('number', { field: clean(payload.name) });
+    if (issue?.code === 'value') refuse('empty', { field: clean(payload.name) });
+    return rule;
+  }
+
+  /** Adds the rule for a new detail. "Any other change" takes the place of the default rule the detail starts with. */
+  function withRule(config, fieldId, rule) {
+    if (rule.op === 'other') {
+      const i = config.rules.findIndex((r) => r.field === fieldId && r.op === 'other');
+      return model.setRule(config, i, { needs: rule.needs });
+    }
+    return { ...config, rules: [...config.rules, { id: model.newRuleId(config.rules), field: fieldId, ...rule }] };
   }
 
   async function addDetail(payload) {
@@ -341,6 +372,8 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       const color = colorOf(payload.color);
       const watched = config.fields.find((f) => norm(f.name) === norm(name));
       if (watched) refuse('detailExists', { project: project.key, name: watched.name });
+      // An optional first rule, checked before anything is made, so one confirmation does both.
+      const rule = ruleInputs(config, payload, project.key);
       const offered = model.fieldChoices(config, await jira.listFields(project.id));
       let field;
       const exact = offered.filter((f) => norm(f.name) === norm(name));
@@ -350,13 +383,18 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       else refuse('noField', { name, choices: choices(offered.map((f) => f.name)) || say('setup.read.none') });
       let next = model.addField(config, { id: field.id, name: field.name, source: field.source, icon: icon ?? 'tag' });
       if (color) next = model.setField(next, field.id, { color });
+      if (rule) next = withRule(next, field.id, rule);
       return {
         config: next,
         after: (saved, p) => {
           const got = saved.fields.find((f) => f.id === field.id);
-          if (!got) return say('setup.saved.lost', { project: p.key });
-          const rules = saved.rules.filter((r) => r.field === got.id).map((r) => ruleLine(saved, r));
-          return say('setup.saved.detailAdded', { project: p.key, name: got.name, icon: got.icon, color: colorText(got.color), rules: rules.join(' ') });
+          if (!got) return lost(p);
+          const rules = saved.rules.filter((r) => r.field === got.id);
+          return card(rule ? 'detailAddedRule' : 'detailAdded', {}, [
+            ['project', p.key], ['detail', got.name], ['look', lookText(got.icon, got.color)],
+            ...rules.map((r) => ruleRow(saved, r)),
+            ...rules.map((r) => ['note', ruleNote(saved, r)]),
+          ]);
         },
       };
     });
@@ -375,7 +413,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
         config: next,
         after: (saved, p) => {
           const got = saved.fields.find((f) => f.id === field.id);
-          return got ? say('setup.saved.detailChanged', { project: p.key, name: got.name, icon: got.icon, color: colorText(got.color) }) : say('setup.saved.lost', { project: p.key });
+          return got ? card('detailChanged', {}, [['project', p.key], ['detail', got.name], ['look', lookText(got.icon, got.color)]]) : lost(p);
         },
       };
     });
@@ -390,7 +428,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
         const text = ruleText(config, rule);
         return {
           config: model.removeRule(config, config.rules.indexOf(rule)),
-          after: (saved, p) => (saved.rules.some((r) => r.id === rule.id) ? say('setup.saved.lost', { project: p.key }) : say('setup.saved.ruleRemoved', { project: p.key, rule: text, count: saved.rules.length })),
+          after: (saved, p) => (saved.rules.some((r) => r.id === rule.id) ? lost(p) : card('ruleRemoved', {}, [['project', p.key], ['rule', text], ['rulesLeft', saved.rules.length]])),
         };
       }
       if (kind === 'team') {
@@ -398,14 +436,14 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
         const uses = model.teamUse(config, team.id);
         return {
           config: model.removeTeam(config, {}, team.id),
-          after: (saved, p) => (saved.teams.some((t) => t.id === team.id) ? say('setup.saved.lost', { project: p.key }) : say('setup.saved.teamRemoved', { project: p.key, name: team.name }) + counted(uses, 'outOf')),
+          after: (saved, p) => (saved.teams.some((t) => t.id === team.id) ? lost(p) : card('teamRemoved', {}, [['project', p.key], ['team', team.name], ['takenOut', rulesCount(uses)]])),
         };
       }
       const field = pick(config.fields, payload.which, 'detail', project.key);
       const uses = model.fieldUse(config, field.id);
       return {
         config: model.removeField(config, field.id),
-        after: (saved, p) => (saved.fields.some((f) => f.id === field.id) ? say('setup.saved.lost', { project: p.key }) : say('setup.saved.detailRemoved', { project: p.key, name: field.name }) + counted(uses, 'rulesGone')),
+        after: (saved, p) => (saved.fields.some((f) => f.id === field.id) ? lost(p) : card('detailRemoved', {}, [['project', p.key], ['detail', field.name], ['rulesRemoved', rulesCount(uses)]])),
       };
     });
   }
@@ -422,7 +460,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       if (given(payload.noButton)) next = model.setButton(next, 'no', clean(payload.noButton).slice(0, 40));
       return {
         config: next,
-        after: (saved, p) => say('setup.saved.message', { project: p.key, message: saved.message, yes: saved.buttons.yes, no: saved.buttons.no }),
+        after: (saved, p) => card('message', {}, [['project', p.key], ['email', `"${saved.message}"`], ['buttons', `${saved.buttons.yes} / ${saved.buttons.no}`]]),
       };
     });
   }
@@ -434,7 +472,7 @@ export const SETUP_ACTIONS = ['getSetup', 'addRule', 'changeRule', 'addTeam', 'c
 
 /** Runs one setup action for Rovo. Who is asking comes from the Forge context only, never from the chat. */
 export async function answerSetup(actions, name, payload, context, failed = 'setup.error.failed') {
-  if (!accountOf(context ?? {})) return { outcome: 'refused', code: 'noUser', changed: false, summary: say('error.noUser') };
+  if (!accountOf(context ?? {})) return { outcome: 'refused', code: 'noUser', changed: false, summary: card('stopped', {}, [['why', say('error.noUser')]]) };
   try {
     return await actions[name](payload ?? {}, { accountId: accountOf(context) });
   } catch (error) {
@@ -442,6 +480,6 @@ export async function answerSetup(actions, name, payload, context, failed = 'set
     // Forge shows its own "allow access" prompt for this one, but only when it is not caught.
     if (error?.name === 'NEEDS_AUTHENTICATION_ERR') throw error;
     console.error(`Rovo ${name} failed:`, error);
-    return { outcome: 'error', code: 'failed', changed: false, summary: say(failed) };
+    return { outcome: 'error', code: 'failed', changed: false, summary: card('error', {}, [['why', say(failed)]]) };
   }
 }

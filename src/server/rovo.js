@@ -24,7 +24,35 @@ export const list = (items) => (items.length < 2 ? items.join('') : `${items.sli
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
 const text = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
-const fail = (code, params) => ({ outcome: 'error', code, summary: say(`error.${code}`, params), changed: false });
+/**
+ * A reply that is easy to scan: one bold status line with one emoji, then one bullet per labelled fact.
+ * rows: [label, value] pairs (labels from rovo.label) or ready-made lines. Empty values are left out.
+ */
+export function card(status, params, rows = []) {
+  const lines = rows
+    .filter((r) => typeof r === 'string' || (r && r[1] !== undefined && r[1] !== null && String(r[1]).trim() !== ''))
+    .map((r) => (typeof r === 'string' ? r : `- **${say(`label.${r[0]}`)}:** ${r[1]}`));
+  return [say(`status.${status}`, params), ...lines].join('\n');
+}
+
+/** A bullet for one ticket in a list: "- **EVT-1:** text". */
+export const item = (key, line) => `- **${key}:** ${line}`;
+
+/** "2 teams and blocking tickets", from needed ids. Teams are counted; the person asking and blockers are named. */
+export function waitCount(ids) {
+  const teams = ids.filter((id) => id !== 'asker' && id !== 'blockers').length;
+  const parts = [];
+  if (teams) parts.push(teams === 1 ? say('count.teamOne') : say('count.teams', { count: teams }));
+  if (ids.includes('asker')) parts.push(say('asker'));
+  if (ids.includes('blockers')) parts.push(say('count.blockers'));
+  return parts.length ? list(parts) : say('count.none');
+}
+
+const QUESTIONS = ['badTicket', 'badTarget', 'unknownField', 'empty', 'number'];
+const fail = (code, params = {}) => ({
+  outcome: 'error', code, changed: false,
+  summary: card(code === 'failed' ? 'error' : QUESTIONS.includes(code) ? 'question' : 'stopped', {}, [['why', say(`error.${code}`, params)], ['choices', params.fields]]),
+});
 
 /** Accepts a plain value or the { ok, data } envelope the resolvers use. Returns { data } or { code }. */
 function unwrap(result) {
@@ -49,6 +77,9 @@ export const accountOf = (context) => context?.principal?.accountId ?? context?.
 const fieldName = (view, id) => view.config.fields.find((f) => f.id === id)?.name ?? id;
 const teamName = (view, id) => (id === 'asker' ? say('asker') : view.config.teams.find((t) => t.id === id)?.name ?? id);
 const changeText = (view, c) => say('change', { field: fieldName(view, c.field), from: c.from || '-', to: c.to || '-' });
+export const DEFAULT_BUTTONS = { yes: say('buttons.yes'), no: say('buttons.no') };
+/** The project's own yes and no words, as set on the Rules page. */
+export const buttonsOf = (view) => ({ yes: view?.config?.buttons?.yes || DEFAULT_BUTTONS.yes, no: view?.config?.buttons?.no || DEFAULT_BUTTONS.no });
 const openBlockers = (view) => (view.blockers ?? []).filter((b) => !b.done).map((b) => b.key);
 
 function reasonText(view, r) {
@@ -85,21 +116,31 @@ export function createRovoActions(services) {
     const value = text(payload.value);
     const now = view.values ?? {};
     const base = { ticket: issueKey, field: field.name, from: text(now[field.id]) || '-', value };
-    const next = say('whatIf.next', { ticket: issueKey });
+    const change = say('change', { field: field.name, from: base.from, to: value || '-' });
 
-    if (view.waiting) return { outcome: 'busy', ticket: issueKey, changed: false, summary: say('whatIf.busy', base), next };
+    if (view.waiting) {
+      return { outcome: 'busy', ticket: issueKey, changed: false, summary: card('busy', {}, [['ticket', issueKey], ['change', list(view.waiting.changes.map((c) => changeText(view, c)))], ['next', say('next.busy')]]) };
+    }
 
     const hasBlockers = view.isBlocked ?? openBlockers(view).length > 0;
     const result = propose({ rules: view.config.rules, now, next: { ...now, [field.id]: value }, by: null, hasBlockers });
 
-    if (result.kind === 'same') return { outcome: 'same', ticket: issueKey, changed: false, summary: say('whatIf.same', base) };
+    if (result.kind === 'same') return { outcome: 'same', ticket: issueKey, changed: false, summary: card('noChange', {}, [['ticket', issueKey], ['change', say('whatIf.same', base)]]) };
     if (result.kind === 'invalid') {
       return { ...fail(result.problems[0].code === 'empty' ? 'empty' : 'number', { field: field.name }), ticket: issueKey };
     }
-    if (result.kind === 'save') return { outcome: 'saves', ticket: issueKey, changed: false, who: [], summary: say('whatIf.saves', base), next };
+    if (result.kind === 'save') {
+      return { outcome: 'saves', ticket: issueKey, changed: false, who: [], summary: card('wouldSave', {}, [['ticket', issueKey], ['change', change], ['waitsFor', say('count.none')], ['next', say('next.whatIfSaves')]]) };
+    }
 
     const needs = result.change.needs;
     const ids = Object.keys(needs);
+    // Who will be asked and why. One shared reason is said once; different reasons are said per team.
+    const teams = ids.filter((id) => id !== 'blockers');
+    const why = (id) => list(needs[id].map((r) => reasonText(view, r)));
+    const oneWhy = new Set(teams.map(why)).size === 1;
+    const asked = oneWhy ? list(teams.map((id) => teamName(view, id))) : list(teams.map((id) => `${teamName(view, id)} (${why(id)})`));
+    const blockers = openBlockers(view);
     return {
       outcome: 'waits',
       ticket: issueKey,
@@ -109,8 +150,14 @@ export function createRovoActions(services) {
         why: list(needs[id].map((r) => reasonText(view, r))),
       })),
       blockers: ids.includes('blockers') ? openBlockers(view) : [],
-      summary: say('whatIf.waits', { ...base, who: whoText(view, ids) }),
-      next,
+      summary: card('before', {}, [
+        ['ticket', issueKey],
+        ['change', change],
+        ['waitsFor', asked],
+        ['why', oneWhy ? why(teams[0]) : ''],
+        ['blockedBy', ids.includes('blockers') ? (blockers.length ? blockers.join(', ') : say('blockersOnly')) : ''],
+        ['next', say('next.whatIf')],
+      ]),
     };
   }
 
@@ -122,42 +169,46 @@ export function createRovoActions(services) {
       return {
         outcome: 'waiting', ticket: issueKey, changed: false,
         waiting: { changes, waitingFor: who, askedBy: waiting.by?.name ?? '' },
-        summary: say('waiting.ticket', { ticket: issueKey, changes, who, by: waiting.by?.name ?? '' }),
-        next: say('waiting.next'),
+        summary: card('waiting', { what: waitCount(waiting.left) }, [
+          ['ticket', issueKey], ['change', changes], ['waitsFor', who], ['askedBy', waiting.by?.name ?? ''],
+          ['next', say('next.answer', buttonsOf(view))],
+        ]),
       };
     }
     if (declined) {
       const changes = list(declined.changes.map((c) => changeText(view, c)));
       return {
         outcome: 'declined', ticket: issueKey, changed: false,
-        summary: say('waiting.declined', { ticket: issueKey, team: teamName(view, declined.team), changes, reason: clip(declined.reason, MAX_REASON) }),
+        summary: card('declined', {}, [['ticket', issueKey], ['change', changes], ['declinedBy', teamName(view, declined.team)], ['reason', clip(declined.reason, MAX_REASON) || say('ticket.noReason')]]),
       };
     }
     if (outside) {
-      return { outcome: 'outside', ticket: issueKey, changed: false, summary: say('waiting.outside', { ticket: issueKey, by: outside.person?.name ?? '' }) };
+      return { outcome: 'outside', ticket: issueKey, changed: false, summary: card('outside', {}, [['ticket', issueKey], ['changedBy', outside.person?.name ?? ''], ['next', say('next.putBack')]]) };
     }
-    return { outcome: 'none', ticket: issueKey, changed: false, summary: say('waiting.none', { ticket: issueKey }) };
+    return { outcome: 'none', ticket: issueKey, changed: false, summary: card('nothingWaiting', {}, [['ticket', issueKey]]) };
   }
 
   async function projectAnswer(accountId, projectKey) {
     const got = await read(() => services.getOverview({ accountId, projectKey }), projectKey);
     if (got.error) return got.error;
     const rows = got.data.rows ?? [];
-    if (!rows.length) return { outcome: 'none', project: projectKey, changed: false, count: 0, summary: say('waiting.noneProject', { project: projectKey }) };
+    if (!rows.length) return { outcome: 'none', project: projectKey, changed: false, count: 0, summary: card('nothingWaiting', {}, [['project', projectKey]]) };
     const shown = rows.slice(0, MAX_ROWS).map((r) => {
       const changes = list(r.changes.map((c) => say('change', { field: c.field, from: c.from || '-', to: c.to || '-' })));
       const who = list((r.left ?? []).map((l) => l.label));
       return {
         ticket: r.issue.key, state: r.state, changes, waitingFor: who,
-        line: r.state === 'declined' ? say('waiting.rowDeclined', { ticket: r.issue.key, changes }) : say('waiting.row', { ticket: r.issue.key, changes, who }),
+        line: r.state === 'declined' ? say('waiting.rowDeclined', { changes }) : say('waiting.row', { changes, who }),
       };
     });
     const more = rows.length - shown.length;
     return {
       outcome: 'waiting', project: projectKey, changed: false, count: rows.length, rows: shown,
-      summary: say('waiting.project', { count: rows.length, project: projectKey, verb: say(rows.length === 1 ? 'waiting.verbOne' : 'waiting.verbMany') })
-        + (more > 0 ? ` ${say('waiting.more', { count: more })}` : ''),
-      next: say('waiting.next'),
+      summary: card('list', { title: say('waiting.project', { count: rows.length, project: projectKey }) }, [
+        ...shown.map((r) => item(r.ticket, r.line)),
+        ['more', more > 0 ? say('ticket.list.more', { count: more }) : ''],
+        ['next', say(more > 0 ? 'next.more' : 'next.pick')],
+      ]),
     };
   }
 

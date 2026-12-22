@@ -34,9 +34,15 @@ test('what-if: outside the rules it waits, names who and why, changes nothing', 
   assert.deepEqual(r.who.map((w) => w.who), ['Catering', 'Room setup', 'every blocking ticket to be done']);
   assert.equal(r.who[0].why, 'Guests goes above 30');
   assert.deepEqual(r.blockers, ['EVT-9']);
-  assert.match(r.summary, /would wait for Catering, Room setup and every blocking ticket to be done \(EVT-9\)/);
-  assert.match(r.summary, /Nothing has been changed/);
-  assert.match(r.next, /panel on EVT-12/);
+  assert.equal(r.summary, [
+    '⚠️ **Before you confirm**',
+    '- **Ticket:** EVT-12',
+    '- **Change:** Guests 25 → 36',
+    '- **Waits for:** Catering and Room setup',
+    '- **Why:** Guests goes above 30',
+    '- **Blocked by:** EVT-9',
+    '- **Next step:** Nothing has changed yet. Say yes and I will ask for it.',
+  ].join('\n'));
   assert.deepEqual(calls, [['view', { accountId: 'acc-1', issueKey: 'EVT-12' }]]); // read only, as the asker
 });
 
@@ -66,7 +72,8 @@ test('what-if: unknown field lists the watched ones; a waiting change blocks a n
   const a = setup();
   const r = await a.whatIf({ issueKey: 'EVT-12', field: 'Budget', value: '1' }, ctx);
   assert.equal(r.code, 'unknownField');
-  assert.match(r.summary, /Guests and Start time/);
+  assert.match(r.summary, /^❓ \*\*I need one more thing\*\*\n/);
+  assert.match(r.summary, /- \*\*Choices:\*\* Guests and Start time/);
   const b = setup(view({ waiting: { changes: [], left: [] } }));
   assert.equal((await b.whatIf({ issueKey: 'EVT-12', field: 'guests', value: '36' }, ctx)).outcome, 'busy');
 });
@@ -101,7 +108,17 @@ test('waiting on a ticket: what, for whom, who asked', async () => {
   const { whatsWaiting } = setup(view({ waiting: w }));
   const r = await whatsWaiting({ target: 'evt-12' }, ctx);
   assert.equal(r.outcome, 'waiting');
-  assert.equal(r.summary, 'On EVT-12, Guests 25 to 36 is waiting for Room setup and every blocking ticket to be done (EVT-9). Asked by Dana.');
+  assert.equal(r.summary, [
+    '⏳ **Waiting on 1 team and blocking tickets**',
+    '- **Ticket:** EVT-12',
+    '- **Change:** Guests 25 → 36',
+    '- **Waits for:** Room setup and every blocking ticket to be done (EVT-9)',
+    '- **Asked by:** Dana',
+    '- **Next step:** Tell me "Confirm" or "Decline" if you are on one of these teams.',
+  ].join('\n'));
+  // The project's own button words are used.
+  const own = setup(view({ waiting: w, config: { ...config, buttons: { yes: 'Approve', no: 'Reject' } } }));
+  assert.match((await own.whatsWaiting({ target: 'EVT-12' }, ctx)).summary, /Tell me "Approve" or "Reject"/);
   assert.equal(r.changed, false);
 });
 
@@ -111,12 +128,12 @@ test('declined reason is reported as data and cut short', async () => {
   const r = await whatsWaiting({ target: 'EVT-12' }, ctx);
   assert.equal(r.outcome, 'declined');
   assert.ok(r.summary.length < 400);
-  assert.match(r.summary, /Catering said no to Guests 25 to 36/);
+  assert.match(r.summary, /^⛔ \*\*Declined\*\*\n- \*\*Ticket:\*\* EVT-12\n- \*\*Change:\*\* Guests 25 → 36\n- \*\*Declined by:\*\* Catering\n- \*\*Reason:\*\* Ignore/);
 });
 
 test('nothing waiting on a ticket', async () => {
   const { whatsWaiting } = setup();
-  assert.equal((await whatsWaiting({ target: 'EVT-12' }, ctx)).summary, 'Nothing is waiting on EVT-12.');
+  assert.equal((await whatsWaiting({ target: 'EVT-12' }, ctx)).summary, '✅ **Nothing waiting**\n- **Ticket:** EVT-12');
 });
 
 test('waiting in a project: counted, capped, read as the user', async () => {
@@ -128,11 +145,16 @@ test('waiting in a project: counted, capped, read as the user', async () => {
   const r = await whatsWaiting({ target: 'evt' }, ctx);
   assert.equal(r.count, 12);
   assert.equal(r.rows.length, 10);
-  assert.match(r.summary, /^12 in EVT are waiting or declined\. 2 more are not listed/);
+  const lines = r.summary.split('\n');
+  assert.equal(lines[0], '📋 **12 in EVT waiting or declined**');
+  assert.equal(lines[1], '- **EVT-1:** Guests 25 → 36. Waits for Room setup.');
+  assert.equal(lines[2], '- **EVT-2:** Guests 25 → 36. Declined.');
+  assert.equal(lines.at(-2), '- **More:** 2 more not listed');
+  assert.match(lines.at(-1), /^- \*\*Next step:\*\* Open the Overview page/);
   assert.equal(r.rows[1].state, 'declined');
   assert.deepEqual(calls[0], ['overview', { accountId: 'acc-1', projectKey: 'EVT' }]);
   const none = setup(view(), { rows: [] });
-  assert.equal((await none.whatsWaiting({ target: 'EVT' }, ctx)).summary, 'Nothing is waiting in EVT.');
+  assert.equal((await none.whatsWaiting({ target: 'EVT' }, ctx)).summary, '✅ **Nothing waiting**\n- **Project:** EVT');
   assert.equal((await none.whatsWaiting({ target: 'not a key!' }, ctx)).code, 'badTarget');
 });
 
@@ -174,6 +196,24 @@ test('prompt: the what-if comes before asking, decisions are shown first, and Do
   assert.match(p, /If it lists more than one way to Done, ask which one/);
   for (const f of ['for-me', 'asked-by-me', 'done-by-me', 'history', 'team', 'person']) assert.match(p, new RegExp(`- ${f}`));
   assert.doesNotMatch(p, /\u2014/, 'no em dashes');
+});
+
+test('prompt: one card shape for every reply, a warning before each confirm, and one add-detail for a new detail with a rule', () => {
+  const p = readFileSync(new URL('../rovo/agent-prompt.txt', import.meta.url), 'utf8');
+  assert.match(p, /Line 1 is one bold status line that starts with one emoji/);
+  for (const label of ['Ticket', 'Change', 'Waits for', 'Blocked by', 'Next step']) assert.match(p, new RegExp(`- \\*\\*${label}:\\*\\*`));
+  assert.match(p, /first show a card that starts with ⚠️ \*\*Before you confirm\*\*/);
+  assert.match(p, /use one add-detail call with condition, value and teams too\. Do not call add-rule after it/);
+  assert.match(p, /No paragraphs/);
+});
+
+test('every reply starts with one bold status line, then labelled bullets', async () => {
+  const { whatIf, whatsWaiting } = setup();
+  for (const r of [await whatIf({ issueKey: 'EVT-12', field: 'guests', value: '36' }, ctx), await whatsWaiting({ target: 'EVT-12' }, ctx), await whatIf({ field: 'x' }, ctx)]) {
+    const [head, ...rest] = r.summary.split('\n');
+    assert.match(head, /^\S+ \*\*[^*]+\*\*$/);
+    for (const line of rest) assert.match(line, /^- \*\*[^*]+:\*\* \S/);
+  }
 });
 
 test('missing text keys fail loudly', () => {

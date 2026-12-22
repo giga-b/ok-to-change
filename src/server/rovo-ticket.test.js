@@ -18,8 +18,11 @@ test('lists: waiting for me, asked by me, for a team, all, as on the Overview pa
   w.time += 3 * 3_600_000;
   const mine = await list(w, 'cat', 'waiting for me');
   assert.deepEqual([mine.outcome, mine.changed, mine.filter, mine.count], ['list', false, 'for-me', 1]);
-  assert.equal(mine.summary, '1 in EVT, waiting for you to answer:\nEVT-1: Guests 25 → 36, waiting for Catering and Rooms. Asked by Ann Asker, 3 hours ago.');
-  assert.equal((await list(w, 'eve', 'for-me')).summary, 'Nothing in EVT is waiting for you to answer.');
+  assert.equal(mine.summary, [
+    "📋 **1 in EVT waiting for you to answer**",
+    "- **EVT-1:** Guests 25 → 36. Waits for Catering and Rooms. Asked by Ann Asker, 3 hours ago.",
+  ].join('\n'));
+  assert.equal((await list(w, 'eve', 'for-me')).summary, '📋 **Nothing in EVT is waiting for you to answer**');
   assert.equal((await list(w, 'ann', 'asked-by-me')).count, 1);
   assert.equal((await list(w, 'cat', 'asked-by-me')).count, 0);
   assert.equal((await list(w, 'eve', 'team', { name: 'rooms' })).count, 1);
@@ -40,9 +43,13 @@ test('lists: waiting on a person, as the asker or through a team; groups only wh
   w.noBrowse.push('eve');
   const blind = await list(w, 'eve', 'person', { name: 'Ann' });
   assert.equal(blind.count, 1);
-  assert.match(blind.summary, /I can only match changes Ann Asker asked for/);
+  assert.match(blind.summary, /\n- \*\*Note:\*\* I can only match changes Ann Asker asked for/);
   const zed = await list(w, 'eve', 'person', { name: 'Zed' });
-  assert.equal(zed.summary, 'There is no person called "Zed" in EVT. Choices: Ann Asker. Nothing was changed.');
+  assert.equal(zed.summary, [
+    "❓ **I need one more thing**",
+    "- **Why:** There is no person called \"Zed\" in EVT.",
+    "- **Choices:** Ann Asker",
+  ].join('\n'));
   await w.ok('ann', 'cancel');
   assert.equal((await list(w, 'eve', 'person', { name: 'Zed' })).code, 'noPerson', 'nobody to match at all');
 });
@@ -64,7 +71,7 @@ test('lists: capped at 10 with how many more', async () => {
   const r = await list(w, 'ann', 'all');
   assert.equal(r.count, 12);
   assert.equal(r.rows.length, 10);
-  assert.match(r.summary, /\n2 more are not listed\. Open the Overview page/);
+  assert.match(r.summary, /\n- \*\*More:\*\* 2 more not listed\n- \*\*Next step:\*\* Open the Overview page in Ok to Change to see the rest\.$/);
 });
 
 test('lists: what I confirmed, and recent history', async () => {
@@ -74,7 +81,10 @@ test('lists: what I confirmed, and recent history', async () => {
   await w.ok('rob', 'answer', { teamId: 'rooms', yes: true });
   const done = await list(w, 'cat', 'i confirmed');
   assert.equal(done.filter, 'done-by-me');
-  assert.equal(done.summary, '1 in EVT, confirmed or declined by you, or saved for you:\nEVT-1: Guests 25 → 36, confirmed and saved. Asked by Ann Asker, just now.');
+  assert.equal(done.summary, [
+    "📋 **1 in EVT confirmed or declined by you, or saved for you**",
+    "- **EVT-1:** Guests 25 → 36, confirmed and saved. Asked by Ann Asker, just now.",
+  ].join('\n'));
   assert.equal((await list(w, 'ann', 'done-by-me')).count, 1, 'her change was saved');
   assert.equal((await list(w, 'eve', 'done-by-me')).count, 0);
   assert.equal((await list(w, 'eve', 'history')).count, 1);
@@ -91,7 +101,13 @@ test('ask: the what-if shows the blast radius first and writes nothing, then pro
 
   const r = await run(w, 'ann', 'proposeChange', { ticket: 'evt-1', detail: 'guests', value: '36', from: '25', reason: 'Two more tables' });
   assert.deepEqual([r.outcome, r.changed], ['waiting', true]);
-  assert.equal(r.summary, 'Asked on EVT-1. Guests 25 → 36 is now waiting for Catering and Rooms. The ticket keeps the old value until then.');
+  assert.equal(r.summary, [
+    "⏳ **Asked: waiting on 2 teams**",
+    "- **Ticket:** EVT-1",
+    "- **Change:** Guests 25 → 36",
+    "- **Waits for:** Catering and Rooms",
+    "- **Next step:** The ticket keeps the old value until then.",
+  ].join('\n'));
   assert.equal(w.guests(), '25');
   assert.equal(w.kvs.data.get('waiting:1').reason, 'Two more tables');
   assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Room', value: 'Hall B' })).code, 'busy');
@@ -100,7 +116,12 @@ test('ask: the what-if shows the blast radius first and writes nothing, then pro
 test('ask: inside the rules it saves at once, read back from Jira', async () => {
   const w = ready();
   const r = await run(w, 'ann', 'proposeChange', { context: { jira: { issueKey: 'EVT-1' } }, detail: 'Guests', value: '29' });
-  assert.deepEqual([r.outcome, r.summary], ['saved', 'Saved on EVT-1: Guests 25 → 29. No team had to confirm.']);
+  assert.deepEqual([r.outcome, r.summary], ['saved', [
+    "✅ **Saved**",
+    "- **Ticket:** EVT-1",
+    "- **Change:** Guests 25 → 29",
+    "- **Waits for:** nobody",
+  ].join('\n')]);
   assert.equal(w.guests(), '29');
 });
 
@@ -108,12 +129,12 @@ test('ask: refused without edit rights, for an unknown or hidden ticket, an old 
   const w = ready();
   const eve = await run(w, 'eve', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '36' });
   assert.deepEqual([eve.code, eve.changed], ['no-permission', false]);
-  assert.equal(eve.summary, 'You cannot edit EVT-1, so you cannot ask for a change or answer there.');
-  assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-99', detail: 'Guests', value: '36' })).summary, 'I cannot find EVT-99, or you cannot see it.');
+  assert.equal(eve.summary, '⛔ **Not changed**\n- **Why:** You cannot edit EVT-1, so you cannot ask for a change or answer there.');
+  assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-99', detail: 'Guests', value: '36' })).summary, '⛔ **Not changed**\n- **Why:** I cannot find EVT-99, or you cannot see it.');
   w.hidden['1'] = ['cat'];
   assert.equal((await run(w, 'cat', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '36' })).code, 'notFound');
   const old = await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: '36', from: '20' });
-  assert.equal(old.summary, 'Guests on EVT-1 is 25 now, not 20. Nothing was changed. Tell me if you still want the change.');
+  assert.equal(old.summary, '⛔ **Not changed**\n- **Why:** Guests on EVT-1 is 25 now, not 20. Tell me if you still want the change.');
   assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Attendees', value: '36' })).code, 'unknown');
   assert.equal((await run(w, 'ann', 'proposeChange', { detail: 'Guests', value: '36' })).code, 'badTicket');
   assert.equal((await run(w, 'ann', 'proposeChange', { ticket: 'EVT-1', detail: 'Guests', value: 'lots' })).code, 'number');
@@ -124,9 +145,20 @@ test('answer: confirm for my team, then the last confirm saves', async () => {
   const w = ready();
   await w.ask();
   const one = await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'confirm', value: '36' });
-  assert.equal(one.summary, 'You confirmed for Catering. On EVT-1, Guests 25 → 36 is waiting for Rooms.');
+  assert.equal(one.summary, [
+    "✅ **Confirm for Catering: still waiting on 1 team**",
+    "- **Ticket:** EVT-1",
+    "- **Change:** Guests 25 → 36",
+    "- **Waits for:** Rooms",
+    "- **Next step:** The ticket keeps the old value until then.",
+  ].join('\n'));
   const two = await run(w, 'rob', 'answerChange', { ticket: 'EVT-1', decision: 'yes' });
-  assert.equal(two.summary, 'You confirmed for Rooms. Everyone needed has confirmed, so EVT-1 now has Guests 25 → 36.');
+  assert.equal(two.summary, [
+    "✅ **Confirm for Rooms: saved**",
+    "- **Ticket:** EVT-1",
+    "- **Change:** Guests 25 → 36",
+    "- **Waits for:** nobody",
+  ].join('\n'));
   assert.equal(w.guests(), '36');
 });
 
@@ -136,13 +168,30 @@ test('answer: decline needs a reason; only my teams; the value must be the one w
   assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'decline' })).code, 'needReason');
   assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'confirm', value: '40' })).code, 'notThisOne');
   const eve = await run(w, 'eve', 'answerChange', { ticket: 'EVT-1', decision: 'confirm' });
-  assert.equal(eve.summary, 'You cannot answer the change on EVT-1. It is waiting for Catering and Rooms.');
+  assert.equal(eve.summary, '⛔ **Not changed**\n- **Why:** You cannot answer the change on EVT-1. It is waiting for Catering and Rooms.');
   assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'confirm', team: 'Rooms' })).code, 'not-member');
   assert.equal((await run(w, 'ann', 'answerChange', { ticket: 'EVT-1', decision: 'confirm', team: 'Catering' })).code, 'own-change');
   const no = await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'decline', reason: 'No more chairs' });
-  assert.equal(no.summary, 'You declined for Catering. On EVT-1, Catering said no to Guests 25 → 36.');
+  assert.equal(no.summary, [
+    "✅ **Decline for Catering: the change stopped**",
+    "- **Ticket:** EVT-1",
+    "- **Change:** Guests 25 → 36",
+    "- **Reason:** No more chairs",
+    "- **Next step:** The ticket keeps the old value.",
+  ].join('\n'));
   assert.equal(w.guests(), '25');
   assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-99', decision: 'confirm' })).code, 'notFound');
+});
+
+test('answer: the project\'s own button words are used and understood', async () => {
+  const w = ready();
+  const config = JSON.parse(JSON.stringify(w.kvs.data.get('config:100')));
+  w.kvs.data.set('config:100', { ...config, buttons: { yes: 'Approve', no: 'Reject' } });
+  await w.ask();
+  const r = await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'Approve' });
+  assert.match(r.summary, /^✅ \*\*Approve for Catering: still waiting on 1 team\*\*/);
+  const bad = await run(w, 'rob', 'answerChange', { ticket: 'EVT-1', decision: 'maybe' });
+  assert.match(bad.summary, /- \*\*Choices:\*\* Approve and Reject/);
 });
 
 test('answer: the asker confirms a change no rule covers, and cannot decline it', async () => {
@@ -151,16 +200,21 @@ test('answer: the asker confirms a change no rule covers, and cannot decline it'
   assert.equal((await run(w, 'ann', 'answerChange', { ticket: 'EVT-1', decision: 'decline', reason: 'x' })).code, 'askerNoDecline');
   assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-1', decision: 'confirm' })).code, 'cannotAnswer');
   const r = await run(w, 'ann', 'answerChange', { ticket: 'EVT-1', decision: 'confirm' });
-  assert.match(r.summary, /^You confirmed for the person asking\. Everyone needed has confirmed, so EVT-1 now has Day - → 2027-01-05\.$/);
+  assert.match(r.summary, /^✅ \*\*Confirm for the person asking: saved\*\*\n- \*\*Ticket:\*\* EVT-1\n- \*\*Change:\*\* Day - → 2027-01-05\n/);
 });
 
 test('cancel: only my own change, through the panel path', async () => {
   const w = ready();
-  assert.equal((await run(w, 'ann', 'cancelChange', { ticket: 'EVT-1' })).summary, 'No change is waiting on EVT-1. Nothing is waiting on EVT-1.');
+  assert.equal((await run(w, 'ann', 'cancelChange', { ticket: 'EVT-1' })).summary, '⛔ **Not changed**\n- **Why:** No change is waiting on EVT-1.');
   await w.ask();
-  assert.equal((await run(w, 'cat', 'cancelChange', { ticket: 'EVT-1' })).summary, 'Only Ann Asker, who asked for it, can cancel the change on EVT-1.');
+  assert.equal((await run(w, 'cat', 'cancelChange', { ticket: 'EVT-1' })).summary, '⛔ **Not changed**\n- **Why:** Only Ann Asker, who asked for it, can cancel the change on EVT-1.');
   const r = await run(w, 'ann', 'cancelChange', { ticket: 'EVT-1' });
-  assert.equal(r.summary, 'Cancelled on EVT-1: Guests 25 → 36. The ticket keeps the old value.');
+  assert.equal(r.summary, [
+    "✅ **Cancelled**",
+    "- **Ticket:** EVT-1",
+    "- **Change:** Guests 25 → 36",
+    "- **Next step:** The ticket keeps the old value.",
+  ].join('\n'));
   assert.deepEqual([w.keys('waiting:'), w.guests()], [[], '25']);
 });
 
@@ -169,11 +223,17 @@ test('Done: refused while a change waits, with what waits; then moves as the per
   await w.ask();
   const blocked = await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' });
   assert.deepEqual([blocked.code, blocked.changed], ['doneWaiting', false]);
-  assert.equal(blocked.summary, 'EVT-1 cannot be Done yet. Guests 25 → 36 is waiting for Catering and Rooms. Finish or cancel that change first.');
+  assert.equal(blocked.summary, [
+    "⛔ **Not done yet**",
+    "- **Status:** EVT-1 is not done",
+    "- **Change:** Guests 25 → 36",
+    "- **Waits for:** Catering and Rooms",
+    "- **Next step:** Finish or cancel that change, then ask me again.",
+  ].join('\n'));
   assert.deepEqual(w.moves, []);
   await w.ok('ann', 'cancel');
   const r = await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' });
-  assert.equal(r.summary, 'EVT-1 is now in Done.');
+  assert.equal(r.summary, '✅ **Done**\n- **Ticket:** EVT-1\n- **Status:** EVT-1 is now in Done');
   assert.deepEqual(w.moves, [{ issue: '1', who: 'user', transition: '5' }]);
   assert.equal((await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' })).code, 'alreadyDone');
 });
@@ -181,7 +241,9 @@ test('Done: refused while a change waits, with what waits; then moves as the per
 test('Done: an outside change blocks it too, someone who may not move tickets is refused, unknown ticket', async () => {
   const w = ready();
   w.kvs.data.set('outside:1', { id: 'o1', changes: [{ field: 'customfield_2', from: 'Garden Room', to: 'Terrace' }] });
-  assert.equal((await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' })).code, 'doneOutside');
+  const outside = await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' });
+  assert.equal(outside.code, 'doneOutside');
+  assert.match(outside.summary, /^⛔ \*\*Not done yet\*\*\n- \*\*Status:\*\* EVT-1 is not done\n- \*\*Blocked by:\*\* A watched detail was changed outside Ok to Change\./);
   w.kvs.data.delete('outside:1');
   assert.equal((await run(w, 'eve', 'finishTicket', { ticket: 'EVT-1' })).code, 'noDoneMove');
   assert.equal((await run(w, 'ann', 'finishTicket', { ticket: 'EVT-99' })).code, 'notFound');
@@ -192,9 +254,13 @@ test('Done: more than one way is listed and never guessed', async () => {
   const w = ready();
   w.transitions.push({ id: '9', name: 'Close', to: { name: 'Closed', statusCategory: { key: 'done' } } });
   const r = await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1' });
-  assert.equal(r.summary, 'EVT-1 can go to Done in more than one way: Done and Close (to Closed). Say which one.');
+  assert.equal(r.summary, [
+    "❓ **I need one more thing**",
+    "- **Why:** EVT-1 can go to Done in more than one way. Say which one.",
+    "- **Choices:** Done and Close (to Closed)",
+  ].join('\n'));
   assert.deepEqual(w.moves, []);
-  assert.equal((await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1', transition: 'close' })).summary, 'EVT-1 is now in Closed.');
+  assert.equal((await run(w, 'ann', 'finishTicket', { ticket: 'EVT-1', transition: 'close' })).summary, '✅ **Done**\n- **Ticket:** EVT-1\n- **Status:** EVT-1 is now in Closed');
   assert.deepEqual(w.moves.map((m) => m.transition), ['9']);
 });
 
