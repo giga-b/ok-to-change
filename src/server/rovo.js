@@ -5,7 +5,7 @@
 //   getTicketView({ accountId, issueKey }) -> TicketView, as the user. Throws or returns { ok:false, error:{code} } on failure.
 //   getOverview({ accountId, projectKey }) -> { rows: OverviewRow[] } (or wrapped as { ok:true, data }), as the user.
 // The person is read from the Forge context only. Anything the model passes in is data, never trusted for who is asking.
-import { propose } from '../engine/engine.js';
+import { conditionsOf, joinOf, propose } from '../engine/engine.js';
 import messages from '../../locales/parts/en/rovo.json' with { type: 'json' };
 
 const MAX_ROWS = 10;
@@ -82,8 +82,18 @@ export const DEFAULT_BUTTONS = { yes: say('buttons.yes'), no: say('buttons.no') 
 export const buttonsOf = (view) => ({ yes: view?.config?.buttons?.yes || DEFAULT_BUTTONS.yes, no: view?.config?.buttons?.no || DEFAULT_BUTTONS.no });
 const openBlockers = (view) => (view.blockers ?? []).filter((b) => !b.done).map((b) => b.key);
 
+/**
+ * A rule or a reason in words. One condition: "Guests goes above 30". Several: "Guests is above 30 and Room is Hall A".
+ * nameOf(fieldId) gives the detail's name.
+ */
+export function whenText(r, nameOf) {
+  const conds = r.more?.length && r.op !== 'other' ? conditionsOf(r) : [r];
+  if (conds.length === 1) return say(`reason.${r.op}`, { field: nameOf(r.field), value: r.value });
+  return conds.map((c) => say(`cond.${c.op}`, { field: nameOf(c.field), value: c.value })).join(` ${say(`join.${joinOf(r)}`)} `);
+}
+
 function reasonText(view, r) {
-  return say(`reason.${r.op}`, { field: fieldName(view, r.field), value: r.value });
+  return whenText(r, (id) => fieldName(view, id));
 }
 
 /** Names of who is still needed, from ids such as a team id or "blockers". */

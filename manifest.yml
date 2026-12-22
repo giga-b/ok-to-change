@@ -155,7 +155,8 @@ modules:
       function: addRule
       actionVerb: CREATE
       description: Adds one rule to a project. When the watched detail meets the
-        condition, the change waits until the named teams confirm. Only project
+        condition, the change waits until the named teams confirm. A rule can
+        also have up to 3 more conditions, joined by and or or. Only project
         admins can do this.
       inputs:
         project:
@@ -185,6 +186,16 @@ modules:
           type: string
           required: true
           description: "Team names from get-setup, comma separated. Or: blockers, asker, nobody (saves at once)."
+        andOr:
+          title: And or or
+          type: string
+          required: false
+          description: How the extra conditions join the first one, and or or. Leave out for and.
+        more:
+          title: More conditions
+          type: string
+          required: false
+          description: "Extra conditions, ; between them, such as: Room is Hall A; Budget above 5000."
     - key: change-rule
       name: Change a rule
       function: changeRule
@@ -224,6 +235,16 @@ modules:
           required: false
           description: The full new list of team names, split by commas. It replaces the
             old list.
+        andOr:
+          title: And or or
+          type: string
+          required: false
+          description: How the extra conditions join the first one, and or or. Leave out for and.
+        more:
+          title: More conditions
+          type: string
+          required: false
+          description: "New extra conditions, ; between them, such as: Room is Hall A; Budget above 5000. Or: none."
     - key: remove-item
       name: Remove a rule, team or detail
       function: removeItem

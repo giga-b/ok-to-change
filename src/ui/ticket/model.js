@@ -1,6 +1,6 @@
 // Every decision the ticket panel makes, as plain functions. The screens only draw what these return.
 // Words are never built here. Functions return a key (and params) for t(), or { text } for text that came from Jira.
-import { ASKER, BLOCKERS, check, diff, problems, remaining } from '../../engine/engine.js';
+import { ASKER, BLOCKERS, check, conditionsOf, diff, problems, remaining } from '../../engine/engine.js';
 
 const EMPTY = { key: 'shared.empty' };
 
@@ -37,8 +37,19 @@ export function buttonKey(view, draft) {
   return ids.every((id) => id === BLOCKERS || id === ASKER) ? 'hold' : 'ask';
 }
 
-/** The small line under a field: what is allowed without asking. { key, params }. */
+/**
+ * The small line under a field: what is allowed without asking. { key, params }.
+ * Limits come from rules with one condition. A rule that also looks at other details adds "unless ...",
+ * because whether it counts depends on those details too.
+ */
 export function fieldHint(rules, fieldId) {
+  const base = plainHint(rules.filter((r) => conditionsOf(r).length === 1), fieldId);
+  const joined = rules.some((r) => r.needs.length && conditionsOf(r).length > 1 && conditionsOf(r).some((c) => c.field === fieldId));
+  if (!joined || base.key === 'ticket.hint.any') return base;
+  return { key: 'ticket.hint.withMore', params: { hint: base } };
+}
+
+function plainHint(rules, fieldId) {
   const free = rules.some((r) => r.field === fieldId && r.op === 'other' && !r.needs.length);
   const own = rules.filter((r) => r.field === fieldId && r.needs.length && r.op !== 'other');
   const limits = (op) => own.filter((r) => r.op === op).map((r) => asNumber(r.value)).filter((n) => !Number.isNaN(n));
@@ -59,7 +70,7 @@ export function fieldHint(rules, fieldId) {
 
 /** A change worth trying first, from the rules: { field, value } (field is a name) or null. */
 export function tryIdea(config, values) {
-  for (const rule of config.rules) {
+  for (const rule of config.rules.filter((r) => conditionsOf(r).length === 1)) {
     const f = config.fields.find((x) => x.id === rule.field);
     const limit = asNumber(rule.value);
     if (!f || !rule.needs.length) continue;
@@ -83,10 +94,16 @@ export function tipSteps(view) {
 
 // ---- reasons ---------------------------------------------------------------------------------------------------
 
-/** One reason from the engine, ready for t(): "Guests would be above 30". */
+/**
+ * One reason from the engine, ready for t(): "Guests would be above 30".
+ * A rule with more conditions reads "Guests is above 30 and Room is Hall A".
+ */
 export function reasonLine(reason, fields) {
   const params = { field: fieldName(fields, reason.field), value: reason.value };
-  return { key: `ticket.reason.${reason.op}`, params };
+  if (!reason.more?.length) return { key: `ticket.reason.${reason.op}`, params };
+  const cond = (c) => ({ key: `ticket.cond.${c.op}`, params: { field: fieldName(fields, c.field), value: c.value } });
+  const join = reason.join === 'or' ? 'or' : 'and';
+  return [reason, ...reason.more].map(cond).reduce((left, right) => ({ key: `ticket.cond.${join}`, params: { left, right } }));
 }
 
 /**
@@ -97,7 +114,7 @@ export function groupNeeds(needs, fields, skip = []) {
   const groups = new Map();
   for (const id of Object.keys(needs)) {
     if (skip.includes(id)) continue;
-    const why = needs[id].map((r) => `${r.field}|${r.op}|${r.value}`).join('&');
+    const why = needs[id].map((r) => JSON.stringify([r.field, r.op, r.value, r.join ?? '', r.more ?? []])).join('&');
     if (!groups.has(why)) groups.set(why, { ids: [], reasons: needs[id].map((r) => reasonLine(r, fields)) });
     groups.get(why).ids.push(id);
   }

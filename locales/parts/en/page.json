@@ -61,7 +61,7 @@
       "blockers": "Blocking tickets",
       "check": {
         "title": "What needs a check",
-        "hint": "One rule per row.",
+        "hint": "One rule per row. Use + and/or to make a rule look at more than one detail.",
         "countOne": "1 rule",
         "countMany": "{count} rules",
         "col": {
@@ -84,7 +84,9 @@
         "add": "+ Add",
         "rest": "Not covered above",
         "free": "Nobody: saves right away",
-        "default": "A detail with no matching rule waits until the person asking confirms it, so every change is on record. To let a detail save right away, give it an \"any other change\" rule with nobody in it."
+        "default": "A detail with no matching rule waits until the person asking confirms it, so every change is on record. To let a detail save right away, give it an \"any other change\" rule with nobody in it.",
+        "addCondition": "+ and/or",
+        "removeCondition": "Take out this condition"
       },
       "op": {
         "changes": "changes",
@@ -98,7 +100,13 @@
         "value": "Add a value.",
         "number": "This needs a number.",
         "nobody": "Pick at least one. Right now this rule does nothing.",
-        "covered": "Already covered by \"{rule}\"."
+        "covered": "Already covered by \"{rule}\".",
+        "valueOn": "Add a value for {field}.",
+        "numberOn": "{field} needs a number here.",
+        "repeat": "This condition is in the rule twice.",
+        "otherMore": "\"Any other change\" works on its own, without more conditions.",
+        "tooMany": "A rule can have at most 3 extra conditions.",
+        "join": "Pick and or or."
       },
       "teams": {
         "title": "Teams",
@@ -231,7 +239,11 @@
         "color": "Color",
         "none": "No color"
       },
-      "asker": "The person asking"
+      "asker": "The person asking",
+      "join": {
+        "and": "and",
+        "or": "or"
+      }
     },
     "history": {
       "title": "History",

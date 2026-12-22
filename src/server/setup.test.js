@@ -125,3 +125,38 @@ test('the server and the screens offer the same icons and colors, and new icons 
   await page(w, 'adam', 'saveRules', { config: rules({ fields }) });
   assert.deepEqual(w.config().fields.map((f) => f.icon), ['plus', 'pin', 'chart']);
 });
+
+test('saveRules: extra conditions are kept, cleaned and checked', async () => {
+  const w = ready();
+  const code = async (over) => (await page(w, 'adam', 'saveRules', { config: rules(over) })).error?.code ?? 'ok';
+  const r1 = CONFIG.rules[0];
+  const room = { field: 'customfield_2', op: 'is', value: 'Hall B' };
+  assert.equal(await code({ rules: [{ ...r1, more: [{ ...room, field: 'description' }] }] }), 'not-found', 'only watched details');
+  assert.equal(await code({ rules: [{ ...r1, more: [{ ...room, op: 'other' }] }] }), 'not-found', 'no "any other change" in more');
+  assert.equal(await code({ rules: [{ ...r1, more: [room, room, room, room] }] }), 'not-found', 'at most 3');
+  assert.equal(await code({ rules: [{ ...r1, more: [room], join: 'xor' }] }), 'not-found');
+  assert.equal(await code({ rules: [{ ...r1, more: 'x' }] }), 'not-found');
+  assert.equal(await code({ rules: [{ ...CONFIG.rules[2], more: [room] }] }), 'not-found', 'an "any other change" rule stands alone');
+  assert.equal(await code({ rules: [{ ...r1, more: [{ ...room, value: '' }] }] }), 'empty');
+  assert.equal(await code({ rules: [{ ...r1, more: [{ field: 'customfield_1', op: 'below', value: 'few' }] }] }), 'number');
+  assert.equal(await code({ rules: [{ ...r1, more: [{ field: 'customfield_1', op: 'above', value: '30' }] }] }), 'same', 'the same condition twice');
+  assert.equal(w.config().version, 1);
+  assert.equal(await code({ rules: [{ ...r1, more: [{ ...room, value: '  Hall B ', extra: 'x' }], join: 'or' }, ...CONFIG.rules.slice(1)] }), 'ok');
+  assert.deepEqual(w.config().rules[0], { ...r1, join: 'or', more: [room] });
+  // An empty list is the same as none, so an old rule keeps its old shape.
+  assert.equal(await code({ rules: [{ ...r1, more: [] }, ...CONFIG.rules.slice(1)], version: 2 }), 'ok');
+  assert.deepEqual(w.config().rules[0], r1);
+});
+
+test('a rule with an untouched detail reads its value on the ticket now', async () => {
+  const w = ready();
+  const r1 = { ...CONFIG.rules[0], more: [{ field: 'customfield_2', op: 'is', value: 'Hall B' }] };
+  await page(w, 'adam', 'saveRules', { config: rules({ rules: [r1, ...CONFIG.rules.slice(1)] }) });
+  // The room is Garden Room, so "Guests above 30 and Room is Hall B" does not hold, and Guests saves right away.
+  await w.ask('36');
+  assert.equal(w.guests(), '36');
+  w.issues.get('1').fields.customfield_2 = 'Hall B';
+  const held = await w.ask('40');
+  assert.ok(held.waiting.needs.catering, 'now it holds, so Catering is asked');
+  assert.equal(w.guests(), '36');
+});

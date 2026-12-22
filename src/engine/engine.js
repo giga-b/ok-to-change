@@ -1,12 +1,20 @@
 // Rules engine. Pure functions: no Jira calls, no clock, no storage.
-// rule   = { field, op, value, needs: [teamId | BLOCKERS | ASKER] }
+// rule   = { field, op, value, needs: [teamId | BLOCKERS | ASKER], more?: [{ field, op, value }], join?: 'and' | 'or' }
+//   field, op and value are the first condition, so a rule saved before 'more' existed reads the same.
+//   more holds up to MAX_MORE extra conditions, joined to the first by join ('and' when missing).
+//   A condition on a detail this change touches reads its new value. One on an untouched detail reads its value now.
+//   A rule counts for a change only when its whole condition holds and it looks at a detail the change touches.
 // op 'other' = any change no other rule of that detail matched. With no 'other' rule, the person asking must confirm.
-// An 'other' rule that needs nobody lets those changes save at once.
+// An 'other' rule that needs nobody lets those changes save at once. It never has more conditions.
 // change = { by, from: {field: old}, to: {field: new}, needs: {id: [reason]}, answers: {teamId: accountId} }
 
 export const BLOCKERS = 'blockers';
 export const ASKER = 'asker';
 export const OPS = ['changes', 'above', 'below', 'is', 'other'];
+/** Ops an extra condition may use. 'other' only makes sense on its own. */
+export const MORE_OPS = ['changes', 'above', 'below', 'is'];
+export const JOINS = ['and', 'or'];
+export const MAX_MORE = 3;
 
 const text = (v) => (v === null || v === undefined ? '' : String(v).trim());
 const number = (v) => (/^-?\d+(\.\d+)?$/.test(text(v)) ? Number(text(v)) : NaN);
@@ -25,11 +33,19 @@ export function diff(now, next) {
     .map((f) => ({ field: f, from: text(now[f]), to: text(next[f]) }));
 }
 
+/** Every condition of a rule, the first one included: [{ field, op, value }]. */
+export function conditionsOf(rule) {
+  const first = { field: rule.field, op: rule.op, value: rule.value };
+  return rule.op === 'other' || !Array.isArray(rule.more) ? [first] : [first, ...rule.more.slice(0, MAX_MORE)];
+}
+export const joinOf = (rule) => (rule.join === 'or' ? 'or' : 'and');
+const hasMore = (rule) => conditionsOf(rule).length > 1;
+
 /** Problems with the typed values, as [{ field, code }]. */
 export function problems(rules, now, next) {
   return diff(now, next).flatMap(({ field, to }) => {
     if (!to) return [{ field, code: 'empty' }];
-    const limited = rules.some((r) => r.field === field && isLimit(r.op));
+    const limited = rules.some((r) => conditionsOf(r).some((c) => c.field === field && isLimit(c.op)));
     return limited && Number.isNaN(number(to)) ? [{ field, code: 'number' }] : [];
   });
 }
@@ -44,24 +60,59 @@ function matches(rule, to) {
   return rule.op === 'above' ? value > limit : value < limit;
 }
 
-/** Who must act before this change can be saved: { id: [{ field, op, value }] }. Empty means save now. */
+/**
+ * Does one condition hold? touched = the details this change touches, values = the ticket as it would be.
+ * On a touched detail it reads the new value, as before. On an untouched one it reads the value now:
+ * "changes" is false there, and a value that is empty or not a number does not count as above or below.
+ */
+function holds(cond, touched, values) {
+  if (touched.has(cond.field)) return matches(cond, values[cond.field]);
+  if (cond.op === 'changes') return false;
+  if (cond.op === 'is') return same(values[cond.field], cond.value);
+  const value = number(values[cond.field]);
+  const limit = number(cond.value);
+  if (Number.isNaN(value) || Number.isNaN(limit)) return false;
+  return cond.op === 'above' ? value > limit : value < limit;
+}
+
+/** Does the rule count for this change? Its whole condition holds, and it looks at a detail the change touches. */
+function fires(rule, touched, values) {
+  const conds = conditionsOf(rule);
+  if (!conds.some((c) => touched.has(c.field))) return false;
+  const results = conds.map((c) => holds(c, touched, values));
+  return joinOf(rule) === 'or' ? results.some(Boolean) : results.every(Boolean);
+}
+
+/** The reason a rule gives: its first condition, and for a rule with more, those and the join too. */
+function reasonOf(rule) {
+  const cond = (c) => ({ field: c.field, op: c.op, value: noValue(c.op) ? '' : text(c.value) });
+  const [first, ...more] = conditionsOf(rule).map(cond);
+  return more.length ? { ...first, join: joinOf(rule), more } : first;
+}
+const reasonKey = (r) => JSON.stringify([r.field, r.op, r.value.toLowerCase(), r.join ?? '', (r.more ?? []).map((c) => [c.field, c.op, c.value.toLowerCase()])]);
+
+/** Who must act before this change can be saved: { id: [{ field, op, value, join?, more? }] }. Empty means save now. */
 export function check(rules, now, next, hasBlockers) {
   const needs = {};
-  for (const { field, to } of diff(now, next)) {
-    const own = rules.filter((r) => r.field === field);
-    // A rule with nobody in it does nothing, as the Rules page says. Only 'other' with nobody lets a change through.
-    const hit = own.filter((r) => r.op !== 'other' && r.needs.length && matches(r, to));
-    const other = own.filter((r) => r.op === 'other');
-    const used = hit.length ? hit : other.length ? other : [{ field, op: 'other', value: '', needs: [ASKER] }];
-    for (const rule of used) {
-      for (const id of rule.needs) {
-        if (id === BLOCKERS && !hasBlockers) continue;
-        const reasons = (needs[id] ??= []);
-        if (!reasons.some((r) => r.field === field && r.op === rule.op && same(r.value, rule.value))) {
-          reasons.push({ field, op: rule.op, value: noValue(rule.op) ? '' : text(rule.value) });
-        }
-      }
+  const add = (rule) => {
+    const reason = reasonOf(rule);
+    for (const id of rule.needs) {
+      if (id === BLOCKERS && !hasBlockers) continue;
+      const reasons = (needs[id] ??= []);
+      if (!reasons.some((r) => reasonKey(r) === reasonKey(reason))) reasons.push(reason);
     }
+  };
+  const changed = diff(now, next);
+  const touched = new Set(changed.map((c) => c.field));
+  const values = { ...now, ...next };
+  // A rule with nobody in it does nothing, as the Rules page says. Only 'other' with nobody lets a change through.
+  const hit = rules.filter((r) => r.op !== 'other' && r.needs.length && fires(r, touched, values));
+  hit.forEach(add);
+  // A touched detail that no hit rule looks at falls to its 'other' rule, or to the person asking.
+  for (const { field } of changed) {
+    if (hit.some((r) => conditionsOf(r).some((c) => c.field === field))) continue;
+    const other = rules.filter((r) => r.field === field && r.op === 'other');
+    for (const rule of other.length ? other : [{ field, op: 'other', value: '', needs: [ASKER] }]) add(rule);
   }
   return needs;
 }
@@ -121,17 +172,37 @@ export function settle({ change, rules, now, openBlockers, hasBlockers = openBlo
   return left.length ? { kind: 'wait', change: updated, left } : { kind: 'save', change: updated };
 }
 
-/** A problem with one rule row, for the Rules page: { level, code, other? } or null. */
+const sameCond = (a, b) => a.field === b.field && a.op === b.op && (noValue(a.op) || same(a.value, b.value));
+/** Two rules with the same conditions, in any order, and the same join when there is more than one. */
+function sameConditions(a, b) {
+  const x = conditionsOf(a);
+  const y = conditionsOf(b);
+  if (x.length !== y.length || (x.length > 1 && joinOf(a) !== joinOf(b))) return false;
+  return x.every((c) => y.some((d) => sameCond(c, d))) && y.every((d) => x.some((c) => sameCond(c, d)));
+}
+
+/**
+ * A problem with one rule row, for the Rules page: { level, code, other?, at? } or null.
+ * at is the index of the condition with the problem: 0 is the first, 1 the first extra one.
+ */
 export function ruleIssue(rules, i) {
   const rule = rules[i];
-  const twin = rules.findIndex((r) => r.field === rule.field && r.op === rule.op && (noValue(rule.op) || same(r.value, rule.value)));
+  const twin = rules.findIndex((r) => sameConditions(r, rule));
   if (twin < i) return { level: 'error', code: 'duplicate', other: twin };
-  if (rule.op === 'other') return null; // nobody here means: save at once
-  if (rule.op !== 'changes' && !text(rule.value)) return { level: 'error', code: 'value' };
-  if (isLimit(rule.op) && Number.isNaN(number(rule.value))) return { level: 'error', code: 'number' };
+  if (rule.op === 'other') return Array.isArray(rule.more) && rule.more.length ? { level: 'error', code: 'otherMore' } : null; // nobody here means: save at once
+  if (Array.isArray(rule.more) && rule.more.length > MAX_MORE) return { level: 'error', code: 'tooMany' };
+  if (rule.join !== undefined && !JOINS.includes(rule.join)) return { level: 'error', code: 'join' };
+  const conds = conditionsOf(rule);
+  for (const [at, c] of conds.entries()) {
+    if (at > 0 && !MORE_OPS.includes(c.op)) return { level: 'error', code: 'otherMore', at };
+    if (c.op !== 'changes' && !text(c.value)) return { level: 'error', code: 'value', at, field: c.field };
+    if (isLimit(c.op) && Number.isNaN(number(c.value))) return { level: 'error', code: 'number', at, field: c.field };
+    if (conds.findIndex((d) => sameCond(c, d)) < at) return { level: 'error', code: 'repeat', at };
+  }
   if (!rule.needs.length) return { level: 'warning', code: 'nobody' };
-  if (rule.op === 'changes') return null;
-  const other = rules.findIndex((r, j) => j !== i && r.field === rule.field && rule.needs.every((n) => r.needs.includes(n))
+  // Coverage is only worked out for one condition. With more, a rule can count when another detail changes.
+  if (rule.op === 'changes' || hasMore(rule)) return null;
+  const other = rules.findIndex((r, j) => j !== i && !hasMore(r) && r.field === rule.field && rule.needs.every((n) => r.needs.includes(n))
     && (r.op === 'changes'
       || (r.op === rule.op && rule.op === 'above' && number(r.value) < number(rule.value))
       || (r.op === rule.op && rule.op === 'below' && number(r.value) > number(rule.value))));

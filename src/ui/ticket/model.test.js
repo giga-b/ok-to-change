@@ -254,3 +254,26 @@ test('links: fields, groups, notes, summary', () => {
   assert.equal(linkSummary(linkGroups([items[0]])), 'ticket.links.summaryOne');
   assert.equal(linkSummary(g), 'ticket.links.summaryMany');
 });
+
+test('a rule with several conditions: the reason names each one, and the hint says a joined rule may apply', () => {
+  const reason = { field: 'guests', op: 'above', value: '30', join: 'and', more: [{ field: 'room', op: 'is', value: 'Hall A' }, { field: 'start', op: 'changes', value: '' }] };
+  assert.deepEqual(reasonLine(reason, fields), {
+    key: 'ticket.cond.and',
+    params: {
+      left: { key: 'ticket.cond.and', params: { left: { key: 'ticket.cond.above', params: { field: 'Guests', value: '30' } }, right: { key: 'ticket.cond.is', params: { field: 'Room', value: 'Hall A' } } } },
+      right: { key: 'ticket.cond.changes', params: { field: 'Start time', value: '' } },
+    },
+  });
+  assert.equal(reasonLine({ ...reason, join: 'or', more: reason.more.slice(0, 1) }, fields).key, 'ticket.cond.or');
+  assert.deepEqual(reasonLine({ field: 'guests', op: 'above', value: '30' }, fields), { key: 'ticket.reason.above', params: { field: 'Guests', value: '30' } }, 'old reasons read the same');
+  const joined = [
+    { field: 'guests', op: 'above', value: '30', needs: ['cat'] },
+    { field: 'guests', op: 'other', value: '', needs: [] },
+    { field: 'room', op: 'is', value: 'Hall A', needs: ['set'], more: [{ field: 'guests', op: 'above', value: '10' }] },
+  ];
+  assert.deepEqual(fieldHint(joined, 'guests'), { key: 'ticket.hint.withMore', params: { hint: { key: 'ticket.hint.upTo', params: { high: 30 } } } });
+  assert.deepEqual(fieldHint(joined.slice(0, 2), 'guests'), { key: 'ticket.hint.upTo', params: { high: 30 } });
+  // Two teams with the same joined reason share one "Because" line.
+  const needs = { cat: [reason], set: [reason] };
+  assert.equal(groupNeeds(needs, fields).length, 1);
+});

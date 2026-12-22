@@ -20,7 +20,8 @@
       "betweenHeld": "Outside {low} to {high} asks a team. Inside, you confirm it.",
       "upToHeld": "Above {high} asks a team. Up to {high}, you confirm it.",
       "fromHeld": "Below {low} asks a team. From {low} up, you confirm it.",
-      "isHeld": "{value} asks a team. Anything else, you confirm it."
+      "isHeld": "{value} asks a team. Anything else, you confirm it.",
+      "withMore": "{hint}, unless a rule with more than one condition applies"
     },
     "button": {
       "preview": "What would happen?",
@@ -166,6 +167,14 @@
     "title": "Watched details",
     "asker": {
       "label": "The person asking"
+    },
+    "cond": {
+      "changes": "{field} changes",
+      "above": "{field} is above {value}",
+      "below": "{field} is below {value}",
+      "is": "{field} is {value}",
+      "and": "{left} and {right}",
+      "or": "{left} or {right}"
     }
   }
 }

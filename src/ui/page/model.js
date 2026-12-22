@@ -1,8 +1,8 @@
 // Plain functions for the project page. No React, no Jira. Tested in model.test.js.
-import { ruleIssue, OPS, BLOCKERS, ASKER } from '../../engine/engine.js';
+import { ruleIssue, conditionsOf, joinOf, OPS, MORE_OPS, MAX_MORE, BLOCKERS, ASKER } from '../../engine/engine.js';
 import { COLORS, ICON_NAMES } from '../shared/icons.js';
 
-export { OPS, BLOCKERS, ASKER };
+export { OPS, MORE_OPS, MAX_MORE, BLOCKERS, ASKER, conditionsOf, joinOf };
 
 export { COLORS, ICON_NAMES as ICONS };
 
@@ -87,13 +87,62 @@ export function newRuleId(rules) {
   return `rule-${n}`;
 }
 
+const plainRule = (rule) => {
+  const { more, join, ...rest } = rule;
+  return rest;
+};
+
 export function setRule(config, index, patch) {
   return edit(config, (c) => {
-    const rule = { ...c.rules[index], ...patch };
+    let rule = { ...c.rules[index], ...patch };
     if (rule.op === 'changes' || rule.op === 'other') rule.value = '';
+    // "Any other change" stands alone, so its extra conditions go.
+    if (rule.op === 'other') rule = plainRule(rule);
     c.rules[index] = rule;
   });
 }
+
+/** May this rule get another condition? Not an "any other change" rule, and at most MAX_MORE extra ones. */
+export const canAddCondition = (rule) => rule.op !== 'other' && (rule.more ?? []).length < MAX_MORE;
+
+/** Adds a condition line under a rule, on another detail when there is one. It starts as "changes", so it has no error. */
+export function addCondition(config, index) {
+  const rule = config.rules[index];
+  if (!rule || !canAddCondition(rule)) return config;
+  const field = config.fields.find((f) => f.id !== rule.field) ?? config.fields.find((f) => f.id === rule.field);
+  if (!field) return config;
+  return edit(config, (c) => {
+    const r = c.rules[index];
+    r.more = [...(r.more ?? []), { field: field.id, op: 'changes', value: '' }];
+    r.join = r.join === 'or' ? 'or' : 'and';
+  });
+}
+
+/** Changes one extra condition (at = 0 is the first extra line). */
+export function setCondition(config, index, at, patch) {
+  return edit(config, (c) => {
+    const cond = { ...c.rules[index].more[at], ...patch };
+    if (cond.op === 'changes') cond.value = '';
+    c.rules[index].more[at] = cond;
+  });
+}
+
+/** Takes one extra condition away. With none left, the rule is a plain one again. */
+export function removeCondition(config, index, at) {
+  return edit(config, (c) => {
+    const more = (c.rules[index].more ?? []).filter((_, j) => j !== at);
+    c.rules[index] = more.length ? { ...c.rules[index], more } : plainRule(c.rules[index]);
+  });
+}
+
+export function setJoin(config, index, join) {
+  return edit(config, (c) => {
+    if (c.rules[index].more?.length) c.rules[index].join = join === 'or' ? 'or' : 'and';
+  });
+}
+
+/** Does any condition of this rule look at this detail? */
+export const ruleUses = (rule, fieldId) => conditionsOf(rule).some((x) => x.field === fieldId);
 
 export function removeRule(config, index) {
   return edit(config, (c) => c.rules.splice(index, 1));
@@ -129,14 +178,15 @@ export function fieldName(config, id) {
   return f ? f.name : id;
 }
 
-/** "Guests is above 30" for the covered and duplicate notes. */
-export function ruleSummary(config, rule, opText) {
-  return [fieldName(config, rule.field), opText(rule.op), rule.value].filter((x) => x !== '' && x != null).join(' ');
+/** "Guests is above 30", or "Guests is above 30 and Room is Hall A", for the notes. joinText('and') gives the word. */
+export function ruleSummary(config, rule, opText, joinText = (j) => j) {
+  const one = (c) => [fieldName(config, c.field), opText(c.op), c.op === 'changes' || c.op === 'other' ? '' : c.value].filter((x) => x !== '' && x != null).join(' ');
+  return conditionsOf(rule).map(one).join(` ${joinText(joinOf(rule))} `);
 }
 
 /** Watched fields that are in use, split by who owns them. */
 export function usedFields(config) {
-  const used = config.fields.filter((f) => config.rules.some((r) => r.field === f.id));
+  const used = config.fields.filter((f) => config.rules.some((r) => ruleUses(r, f.id)));
   return { ours: used.filter((f) => f.source === 'ours').map((f) => f.name), jira: used.filter((f) => f.source === 'jira').map((f) => f.name) };
 }
 
@@ -200,14 +250,17 @@ export function setField(config, id, patch) {
   });
 }
 
-/** How many rules use this detail. */
-export const fieldUse = (config, id) => config.rules.filter((r) => r.field === id).length;
+/** How many rules use this detail, in any of their conditions. */
+export const fieldUse = (config, id) => config.rules.filter((r) => ruleUses(r, id)).length;
 
-/** Takes a detail off the ticket panel, with every rule about it. */
+/**
+ * Takes a detail off the ticket panel, with every rule that looks at it. A rule that only had it as an extra
+ * condition goes too, because without that condition it would hold far more often than its owner meant.
+ */
 export function removeField(config, id) {
   return edit(config, (c) => {
     c.fields = c.fields.filter((f) => f.id !== id);
-    c.rules = c.rules.filter((r) => r.field !== id);
+    c.rules = c.rules.filter((r) => !ruleUses(r, id));
   });
 }
 

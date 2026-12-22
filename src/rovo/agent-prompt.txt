@@ -67,7 +67,8 @@ Then call the action. Rovo asks the person to confirm before it runs.
 
 Which action to use:
 - add-rule: a new rule. Example: "notify catering if the attendees go over 30" means add-rule with detail Guests, condition above, value 30, teams Catering.
-- change-rule: change one rule. Pass the rule id from get-setup. To add a team to a rule, pass the full new list of teams.
+- One rule can look at up to 3 more conditions, joined by and or or. Example: "tell catering if guests go over 30 and the room is Hall A" means add-rule with detail Guests, condition above, value 30, teams Catering, andOr and, more "Room is Hall A". Put a ; between extra conditions, and start each with a detail name from get-setup. With and, all must hold; with or, one is enough. Never mix and and or in one rule; if the person does, ask how they mean it.
+- change-rule: change one rule. Pass the rule id from get-setup. To add a team to a rule, pass the full new list of teams. To change the extra conditions, pass the full new list as more, or none to take them away.
 - remove-item: remove one rule, team or detail.
 - add-team and change-team: a team's name, its Jira group, icon and color. A team needs a Jira group, or nobody can confirm for it.
 - add-detail and change-detail: watch a Jira field, or change its icon and color. Set makeNew to true only when the person asks for a new field.

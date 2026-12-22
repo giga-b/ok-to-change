@@ -61,7 +61,7 @@
       "blockers": "Blocking tickets",
       "check": {
         "title": "What needs a check",
-        "hint": "One rule per row.",
+        "hint": "One rule per row. Use + and/or to make a rule look at more than one detail.",
         "countOne": "1 rule",
         "countMany": "{count} rules",
         "col": {
@@ -84,7 +84,9 @@
         "add": "+ Add",
         "rest": "Not covered above",
         "free": "Nobody: saves right away",
-        "default": "A detail with no matching rule waits until the person asking confirms it, so every change is on record. To let a detail save right away, give it an \"any other change\" rule with nobody in it."
+        "default": "A detail with no matching rule waits until the person asking confirms it, so every change is on record. To let a detail save right away, give it an \"any other change\" rule with nobody in it.",
+        "addCondition": "+ and/or",
+        "removeCondition": "Take out this condition"
       },
       "op": {
         "changes": "changes",
@@ -98,7 +100,13 @@
         "value": "Add a value.",
         "number": "This needs a number.",
         "nobody": "Pick at least one. Right now this rule does nothing.",
-        "covered": "Already covered by \"{rule}\"."
+        "covered": "Already covered by \"{rule}\".",
+        "valueOn": "Add a value for {field}.",
+        "numberOn": "{field} needs a number here.",
+        "repeat": "This condition is in the rule twice.",
+        "otherMore": "\"Any other change\" works on its own, without more conditions.",
+        "tooMany": "A rule can have at most 3 extra conditions.",
+        "join": "Pick and or or."
       },
       "teams": {
         "title": "Teams",
@@ -231,7 +239,11 @@
         "color": "Color",
         "none": "No color"
       },
-      "asker": "The person asking"
+      "asker": "The person asking",
+      "join": {
+        "and": "and",
+        "or": "or"
+      }
     },
     "history": {
       "title": "History",
@@ -372,7 +384,9 @@
         "teamName": "team name",
         "detailName": "detail name",
         "person": "person",
-        "transition": "way to Done"
+        "transition": "way to Done",
+        "join": "and or or",
+        "more": "extra conditions"
       },
       "op": {
         "changes": "changes",
@@ -430,7 +444,12 @@
         "groupUsed": "That Jira group already belongs to team {team}.",
         "noField": "There is no Jira field called \"{name}\" that Ok to Change can watch. Pick one below, or ask me to make a new detail called {name}.",
         "unknownWords": "The email can only fill in {words}. {bad} cannot be filled in.",
-        "failed": "Something went wrong, so I could not finish. Open Rules in Ok to Change to see what is saved."
+        "failed": "Something went wrong, so I could not finish. Open Rules in Ok to Change to see what is saved.",
+        "tooMany": "A rule can have at most {count} extra conditions.",
+        "otherMore": "\"Any other change\" works on its own, without more conditions.",
+        "unknownCondition": "\"{name}\" does not start with a watched detail in {project}. Start each condition with a detail name, such as Room is Hall A.",
+        "unclearCondition": "I cannot tell where one condition ends in \"{name}\". Put a ; between conditions, such as Room is Hall A; Budget above 5000.",
+        "noMore": "That rule has only one condition, so there is no and or or to change. Give it more conditions first."
       },
       "look": "icon {icon}, {color}"
     },
@@ -609,6 +628,16 @@
     "buttons": {
       "yes": "Confirm",
       "no": "Decline"
+    },
+    "cond": {
+      "changes": "{field} changes",
+      "above": "{field} is above {value}",
+      "below": "{field} is below {value}",
+      "is": "{field} is {value}"
+    },
+    "join": {
+      "and": "and",
+      "or": "or"
     }
   },
   "server": {
@@ -806,7 +835,8 @@
       "betweenHeld": "Outside {low} to {high} asks a team. Inside, you confirm it.",
       "upToHeld": "Above {high} asks a team. Up to {high}, you confirm it.",
       "fromHeld": "Below {low} asks a team. From {low} up, you confirm it.",
-      "isHeld": "{value} asks a team. Anything else, you confirm it."
+      "isHeld": "{value} asks a team. Anything else, you confirm it.",
+      "withMore": "{hint}, unless a rule with more than one condition applies"
     },
     "button": {
       "preview": "What would happen?",
@@ -952,6 +982,14 @@
     "title": "Watched details",
     "asker": {
       "label": "The person asking"
+    },
+    "cond": {
+      "changes": "{field} changes",
+      "above": "{field} is above {value}",
+      "below": "{field} is below {value}",
+      "is": "{field} is {value}",
+      "and": "{left} and {right}",
+      "or": "{left} or {right}"
     }
   }
 }

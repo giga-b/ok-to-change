@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Heading, Icon, Inline, Select, Stack, TextArea, Textfield, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
-import { ActionButton, ErrorNote, Panel, PanelBody, TeamTile, WarningNote } from '../shared/ui.jsx';
+import { ActionButton, CloseButton, ErrorNote, Panel, PanelBody, TeamTile, WarningNote } from '../shared/ui.jsx';
 import { Menu } from '../shared/Menu.jsx';
 import { t } from '../shared/text.js';
 import { run } from './api.js';
@@ -15,6 +15,8 @@ import * as m from './model.js';
 const SAVE_DELAY = 900;
 // Sized to fit a page about 800px wide: detail, check, value, who (takes the rest), and the two buttons stacked.
 const WIDTHS = ['150px', '130px', '80px', undefined, '100px'];
+// An extra condition line starts with the and/or word, so its detail, check and value sit indented under the rule.
+const JOIN_WIDTH = '80px';
 const header = () => ['detail', 'op', 'value', 'needs'].map((k, i) => ({ w: WIDTHS[i], label: t(`page.rules.check.col.${k}`) })).concat({ w: WIDTHS[4], label: '' });
 const mailBox = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 const fakeButton = xcss({ borderRadius: 'radius.small' });
@@ -131,6 +133,39 @@ export default function Rules({ goTo }) {
   const opText = (op) => t(m.opLabelKey(op));
   const fieldOptions = config.fields.map((f) => opt(f.id, f.name));
   const opOptions = m.OPS.map((op) => opt(op, opText(op)));
+  const moreOpOptions = m.MORE_OPS.map((op) => opt(op, opText(op)));
+  const joinText = (join) => t(`page.rules.join.${join}`);
+  const joinOptions = ['and', 'or'].map((j) => opt(j, joinText(j)));
+
+  /** The extra condition lines under one rule, indented, each with its own detail, check, value and an x. */
+  const conditionLines = (rule, i, issue) => {
+    if (!rule.more?.length) return undefined;
+    return (
+      <Stack space="space.075">
+        {rule.more.map((cond, j) => (
+          <Inline key={`${j}-${rule.more.length}`} space="space.150" alignBlock="center">
+            <Cell w={JOIN_WIDTH}>
+              {j === 0
+                ? <Select spacing="compact" isDisabled={ro} options={joinOptions} value={joinOptions.find((o) => o.value === m.joinOf(rule))} onChange={(o) => o && update((c) => m.setJoin(c, i, o.value))} />
+                : <Text size="small" weight="bold" color="color.text.subtle">{joinText(m.joinOf(rule))}</Text>}
+            </Cell>
+            <Cell w={WIDTHS[0]}>
+              <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === cond.field) || null} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { field: o.value }))} />
+            </Cell>
+            <Cell w={WIDTHS[1]}>
+              <Select spacing="compact" isDisabled={ro} options={moreOpOptions} value={moreOpOptions.find((o) => o.value === cond.op)} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { op: o.value }))} />
+            </Cell>
+            <Cell w={WIDTHS[2]}>
+              {cond.op === 'changes'
+                ? <Textfield key="any" isCompact isDisabled value={t('page.rules.check.any')} />
+                : <Textfield key="v" isCompact isDisabled={ro} defaultValue={cond.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.at === j + 1)} onChange={(e) => update((c) => m.setCondition(c, i, j, { value: e.target.value }))} />}
+            </Cell>
+            {ro ? null : <CloseButton label={t('page.rules.check.removeCondition')} onPress={() => update((c) => m.removeCondition(c, i, j))} />}
+          </Inline>
+        ))}
+      </Stack>
+    );
+  };
   const names = (l) => l.join(', ');
 
   const teamBlock = removing ? m.removeBlock(config, busyTeams, removing) : null;
@@ -203,7 +238,7 @@ export default function Rules({ goTo }) {
                 const issue = problems[i];
                 const choices = m.needChoices(config, i);
                 return (
-                  <Row key={`${rule.id}-${rev}`} tone={issue ? (issue.level === 'error' ? 'bad' : 'warn') : undefined}>
+                  <Row key={`${rule.id}-${rev}`} tone={issue ? (issue.level === 'error' ? 'bad' : 'warn') : undefined} below={conditionLines(rule, i, issue)}>
                     <Cell w={WIDTHS[0]}>
                       <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === rule.field) || null} onChange={(o) => o && update((c) => m.setRule(c, i, { field: o.value }))} />
                     </Cell>
@@ -213,7 +248,7 @@ export default function Rules({ goTo }) {
                     <Cell w={WIDTHS[2]}>
                       {rule.op === 'changes' || rule.op === 'other'
                         ? <Textfield key={rule.op} isCompact isDisabled value={t(rule.op === 'other' ? 'page.rules.check.rest' : 'page.rules.check.any')} />
-                        : <Textfield key="v" isCompact isDisabled={ro} defaultValue={rule.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.code !== 'duplicate')} onChange={(e) => update((c) => m.setRule(c, i, { value: e.target.value }))} />}
+                        : <Textfield key="v" isCompact isDisabled={ro} defaultValue={rule.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.code !== 'duplicate' && !issue.at)} onChange={(e) => update((c) => m.setRule(c, i, { value: e.target.value }))} />}
                     </Cell>
                     <Cell w={WIDTHS[3]}>
                       <Stack space="space.050">
@@ -228,7 +263,7 @@ export default function Rules({ goTo }) {
                             );
                           }) : <Text color="color.text.subtle">{t(rule.op === 'other' ? 'page.rules.check.free' : 'page.rules.check.nobody')}</Text>}
                         </Inline>
-                        {issue ? <Text size="small" color={issue.level === 'error' ? 'color.text.danger' : 'color.text.warning'}>{issueText(config, issue, opText)}</Text> : null}
+                        {issue ? <Text size="small" color={issue.level === 'error' ? 'color.text.danger' : 'color.text.warning'}>{issueText(config, issue, opText, joinText)}</Text> : null}
                       </Stack>
                     </Cell>
                     <Cell w={WIDTHS[4]}>
@@ -240,6 +275,7 @@ export default function Rules({ goTo }) {
                               items={choices.map((id) => ({ id, name: find(config, id).name, team: find(config, id) }))}
                             />
                           ) : null}
+                          {m.canAddCondition(rule) ? <ActionButton kind="quiet" onPress={() => update((c) => m.addCondition(c, i))}>{t('page.rules.check.addCondition')}</ActionButton> : null}
                           <ActionButton kind="no" onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
                         </Stack>
                       )}
@@ -363,10 +399,11 @@ export default function Rules({ goTo }) {
   );
 }
 
-/** The words for one engine problem. */
-function issueText(config, issue, opText) {
+/** The words for one engine problem. A problem on an extra line names its detail. */
+function issueText(config, issue, opText, joinText) {
   if (issue.code === 'covered') {
-    return t('page.rules.issue.covered', { rule: m.ruleSummary(config, config.rules[issue.other], opText) });
+    return t('page.rules.issue.covered', { rule: m.ruleSummary(config, config.rules[issue.other], opText, joinText) });
   }
+  if (issue.at && issue.field) return t(`page.rules.issue.${issue.code}On`, { field: m.fieldName(config, issue.field) });
   return t(`page.rules.issue.${issue.code}`);
 }

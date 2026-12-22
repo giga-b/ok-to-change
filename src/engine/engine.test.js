@@ -99,3 +99,105 @@ test('a rule with nobody in it does nothing, so the change still waits for the p
   const r = [{ field: 'guests', op: 'changes', value: '', needs: [] }];
   assert.deepEqual(Object.keys(check(r, now, { guests: '26' }, false)), [ASKER]);
 });
+
+// ---- several conditions joined by and / or ----------------------------------------------------------------------
+
+const both = (join, more = [{ field: 'room', op: 'is', value: 'Hall A' }]) => [
+  { field: 'guests', op: 'above', value: '30', needs: ['catering'], more, join },
+  { field: 'guests', op: 'other', value: '', needs: [] },
+  { field: 'room', op: 'other', value: '', needs: [] },
+];
+const who = (rs, from, to) => Object.keys(check(rs, from, { ...from, ...to }, false));
+
+test('and: both conditions must hold (truth table)', () => {
+  const rs = both('and');
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall A' }, { guests: '36' }), ['catering'], 'true and true');
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall B' }, { guests: '36' }), [], 'true and false');
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall A' }, { guests: '29' }), [], 'false and true');
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall B' }, { guests: '29' }), [], 'false and false');
+});
+
+test('or: one condition is enough (truth table)', () => {
+  const rs = both('or');
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall A' }, { guests: '36' }), ['catering'], 'true or true');
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall B' }, { guests: '36' }), ['catering'], 'true or false');
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall A' }, { guests: '29' }), ['catering'], 'false or true');
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall B' }, { guests: '29' }), [], 'false or false');
+});
+
+test('or on one detail: above 30 or below 10, as the owner asked', () => {
+  const rs = [{ field: 'guests', op: 'above', value: '30', join: 'or', more: [{ field: 'guests', op: 'below', value: '10' }], needs: ['catering'] }, { field: 'guests', op: 'other', value: '', needs: [] }];
+  assert.deepEqual(['36', '5', '20'].map((v) => who(rs, { guests: '25' }, { guests: v })), [['catering'], ['catering'], []]);
+});
+
+test('a touched detail reads its new value, an untouched one its value now', () => {
+  const rs = both('and');
+  // The room is changed to Hall A in the same request: its new value counts.
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall B' }, { guests: '36', room: 'Hall A' }), ['catering']);
+  // The room moves away from Hall A while guests go up: the new room counts, so the rule does not hold.
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall A' }, { guests: '36', room: 'Hall B' }), []);
+  // Changing only the room into Hall A, with guests already above 30: the rule looks at the room, so it counts.
+  assert.deepEqual(who(rs, { guests: '40', room: 'Hall B' }, { room: 'Hall A' }), ['catering']);
+});
+
+test('a rule never counts because the ticket already matches: it must look at a touched detail', () => {
+  const rs = [...both('and'), { field: 'start', op: 'other', value: '', needs: [] }];
+  assert.deepEqual(who(rs, { guests: '40', room: 'Hall A', start: '18:00' }, { start: '19:00' }), []);
+  const or = [...both('or'), { field: 'start', op: 'other', value: '', needs: [] }];
+  assert.deepEqual(who(or, { guests: '40', room: 'Hall A', start: '18:00' }, { start: '19:00' }), []);
+});
+
+test('"changes" on an untouched detail is false; an empty number there does not count', () => {
+  const rs = both('and', [{ field: 'room', op: 'changes', value: '' }]);
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall A' }, { guests: '36' }), []);
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall A' }, { guests: '36', room: 'Hall B' }), ['catering']);
+  const budget = both('or', [{ field: 'budget', op: 'above', value: '5000' }]);
+  assert.deepEqual(who(budget, { guests: '25', budget: '' }, { guests: '29' }), []);
+  assert.deepEqual(who(budget, { guests: '25', budget: '9000' }, { guests: '29' }), ['catering']);
+});
+
+test('"any other change" is per touched detail: a detail a hit rule looks at is covered', () => {
+  const rs = [
+    { field: 'guests', op: 'above', value: '30', needs: ['catering'], more: [{ field: 'room', op: 'is', value: 'Hall A' }] },
+    { field: 'room', op: 'other', value: '', needs: ['rooms'] },
+  ];
+  // Guests has no 'other' rule and the rule does not hold: the person asking confirms it.
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall B' }, { guests: '36' }), [ASKER]);
+  // Both change and the rule holds: it looks at both, so neither falls to 'other'.
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall B' }, { guests: '36', room: 'Hall A' }), ['catering']);
+  // Only the room changes and the rule does not hold: the room's own 'other' rule asks Rooms.
+  assert.deepEqual(who(rs, { guests: '25', room: 'Hall B' }, { room: 'Hall C' }), ['rooms']);
+});
+
+test('the reason names every condition and the join', () => {
+  const needs = check(both('or'), { guests: '25', room: 'Hall A' }, { guests: '29', room: 'Hall A' }, false);
+  assert.deepEqual(needs.catering, [{ field: 'guests', op: 'above', value: '30', join: 'or', more: [{ field: 'room', op: 'is', value: 'Hall A' }] }]);
+});
+
+test('old rules with no more read the same, and an extra-condition number is checked when typed', () => {
+  assert.deepEqual(check(rules, now, { ...now, guests: '36' }, true), {
+    catering: [{ field: 'guests', op: 'above', value: '30' }], room: [{ field: 'guests', op: 'above', value: '30' }], [BLOCKERS]: [{ field: 'guests', op: 'above', value: '30' }],
+  });
+  const rs = both('and', [{ field: 'budget', op: 'above', value: '5000' }]);
+  assert.equal(propose({ rules: rs, now: { guests: '25', budget: '1' }, next: { guests: '25', budget: 'lots' } }).kind, 'invalid');
+});
+
+test('ruleIssue checks every condition', () => {
+  const base = { field: 'guests', op: 'above', value: '30', needs: ['catering'] };
+  const issue = (more, extra = {}) => ruleIssue([{ ...base, more, ...extra }], 0);
+  assert.equal(issue([{ field: 'room', op: 'is', value: 'Hall A' }]), null);
+  assert.deepEqual(issue([{ field: 'room', op: 'is', value: '' }]), { level: 'error', code: 'value', at: 1, field: 'room' });
+  assert.deepEqual(issue([{ field: 'budget', op: 'above', value: 'lots' }]), { level: 'error', code: 'number', at: 1, field: 'budget' });
+  assert.equal(issue([{ field: 'room', op: 'other', value: '' }]).code, 'otherMore');
+  assert.equal(issue([{ field: 'guests', op: 'above', value: '30' }]).code, 'repeat');
+  assert.equal(issue([1, 2, 3, 4].map((n) => ({ field: 'x', op: 'is', value: String(n) }))).code, 'tooMany');
+  assert.equal(issue([{ field: 'room', op: 'is', value: 'A' }], { join: 'xor' }).code, 'join');
+  assert.equal(ruleIssue([{ field: 'guests', op: 'other', value: '', needs: [], more: [{ field: 'room', op: 'is', value: 'A' }] }], 0).code, 'otherMore');
+  // The same conditions in another order are the same rule; another join is not.
+  const a = { ...base, more: [{ field: 'room', op: 'is', value: 'Hall A' }] };
+  const b = { field: 'room', op: 'is', value: 'hall a', needs: ['rooms'], more: [{ field: 'guests', op: 'above', value: '30' }] };
+  assert.equal(ruleIssue([a, b], 1).code, 'duplicate');
+  assert.equal(ruleIssue([a, { ...b, join: 'or' }], 1), null);
+  // A rule with more is never "covered" by a one-condition rule, because it can count when another detail changes.
+  assert.equal(ruleIssue([{ field: 'guests', op: 'changes', value: '', needs: ['catering'] }, a], 1), null);
+});

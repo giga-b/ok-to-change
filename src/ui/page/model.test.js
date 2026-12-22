@@ -225,3 +225,30 @@ test('teams: an existing team gets a group, keeps its name, and never takes a gr
   assert.equal(m.setTeamGroup(c, a.id, null).teams[0].groupId, null);
   assert.equal(m.setTeamGroup(c, a.id, '').teams[0].groupId, null);
 });
+
+test('rules: a condition line is added on another detail, changed, joined and taken away again', () => {
+  let c = m.addCondition(config(), 0);
+  assert.deepEqual(c.rules[0], { id: 'r1', field: 'customfield_1', op: 'above', value: '30', needs: ['a', 'blockers'], more: [{ field: 'duedate', op: 'changes', value: '' }], join: 'and' });
+  assert.equal(m.ruleProblems(c)[0], null, 'a new line has no error, so saving goes on');
+  c = m.setCondition(c, 0, 0, { op: 'is', value: '2027-01-05' });
+  c = m.setJoin(c, 0, 'or');
+  assert.equal(m.ruleSummary(c, c.rules[0], (op) => ({ above: 'is above', is: 'is' })[op], (j) => j.toUpperCase()), 'Guests is above 30 OR Due date is 2027-01-05');
+  c = m.setCondition(c, 0, 0, { op: 'changes' });
+  assert.equal(c.rules[0].more[0].value, '', '"changes" has no value');
+  c = m.removeCondition(c, 0, 0);
+  assert.deepEqual(c.rules[0], config().rules[0], 'with no line left it is a plain rule again');
+});
+
+test('rules: at most 3 extra lines; "any other change" has none; a detail goes with every rule that looks at it', () => {
+  let c = config();
+  for (let i = 0; i < 5; i += 1) c = m.addCondition(c, 0);
+  assert.equal(c.rules[0].more.length, m.MAX_MORE);
+  assert.equal(m.canAddCondition(c.rules[0]), false);
+  const other = m.setRule(c, 0, { op: 'other' });
+  assert.deepEqual([other.rules[0].more, other.rules[0].join, m.canAddCondition(other.rules[0])], [undefined, undefined, false]);
+  c = m.addCondition(config(), 0);
+  assert.equal(m.fieldUse(c, 'duedate'), 2, 'its own rule and the extra line');
+  assert.deepEqual(m.usedFields(c).jira, ['Due date']);
+  assert.deepEqual(m.removeField(c, 'duedate').rules, []);
+  assert.equal(m.setJoin(config(), 0, 'or').rules[0].join, undefined, 'no join without more');
+});

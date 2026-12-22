@@ -1,5 +1,5 @@
 // Rules for a project: the two starting templates, our own fields, screens, and saving what the Rules screen sends.
-import { ASKER, BLOCKERS, OPS, ruleIssue } from '../engine/engine.js';
+import { ASKER, BLOCKERS, JOINS, MAX_MORE, MORE_OPS, OPS, ruleIssue } from '../engine/engine.js';
 import { fail } from './jira.js';
 
 // The same lists as src/ui/shared/icons.js. A test keeps them equal.
@@ -164,14 +164,23 @@ export function createSetup({ store, jira, text, changes, syncScreen, now = Date
         icon: ICONS.includes(t.icon) ? t.icon : 'user', color: COLORS.includes(t.color) ? t.color : 'blue', ...(sampleName ? { sampleName } : {}),
       };
     });
+    const ruleValue = (op, value) => (op === 'changes' || op === 'other' ? '' : words(String(value ?? ''), 255));
+    const known = (id) => fields.some((f) => f.id === id);
     const rules = input.rules.map((r) => {
-      const known = fields.some((f) => f.id === r.field) && OPS.includes(r.op) && Array.isArray(r.needs);
-      if (!known || !r.needs.every((n) => n === BLOCKERS || n === ASKER || teams.some((t) => t.id === n))) fail('not-found', { rule: r.id });
-      return { id: r.id, field: r.field, op: r.op, value: r.op === 'changes' || r.op === 'other' ? '' : words(String(r.value ?? ''), 255), needs: [...new Set(r.needs)] };
+      const ok = known(r.field) && OPS.includes(r.op) && Array.isArray(r.needs);
+      if (!ok || !r.needs.every((n) => n === BLOCKERS || n === ASKER || teams.some((t) => t.id === n))) fail('not-found', { rule: r.id });
+      const rule = { id: r.id, field: r.field, op: r.op, value: ruleValue(r.op, r.value), needs: [...new Set(r.needs)] };
+      // Extra conditions: each on a watched detail with an op other than 'other', at most MAX_MORE, joined by and or or.
+      if (r.more === undefined || (Array.isArray(r.more) && !r.more.length)) return rule;
+      const fine = Array.isArray(r.more) && r.more.length <= MAX_MORE && r.op !== 'other' && (r.join === undefined || JOINS.includes(r.join))
+        && r.more.every((c) => isObject(c) && known(c.field) && MORE_OPS.includes(c.op));
+      if (!fine) fail('not-found', { rule: r.id });
+      return { ...rule, join: r.join === 'or' ? 'or' : 'and', more: r.more.map((c) => ({ field: c.field, op: c.op, value: ruleValue(c.op, c.value) })) };
     });
     rules.forEach((r, i) => {
       const issue = ruleIssue(rules, i);
-      if (issue?.level === 'error') fail({ duplicate: 'same', value: 'empty', number: 'number' }[issue.code], { rule: r.id, field: fields.find((f) => f.id === r.field).name });
+      const field = fields.find((f) => f.id === (issue?.field ?? r.field)).name;
+      if (issue?.level === 'error') fail({ duplicate: 'same', repeat: 'same', value: 'empty', number: 'number' }[issue.code] ?? 'not-found', { rule: r.id, field });
     });
     return {
       version: old.version, fields, teams, rules,

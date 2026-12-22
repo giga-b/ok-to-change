@@ -2,10 +2,10 @@
 // Every change is saved with setup.saveRules, the same path as the Rules page, so the same checks and the same
 // admin rule apply. Names from the chat are matched to real ids here. Unknown or unclear names are refused with
 // the valid choices, so no id is ever made up. Each answer is read back from the saved config.
-import { ASKER, BLOCKERS, OPS, ruleIssue } from '../engine/engine.js';
+import { ASKER, BLOCKERS, MAX_MORE, MORE_OPS, OPS, ruleIssue } from '../engine/engine.js';
 import * as model from '../ui/page/model.js';
 import { AppError } from './jira.js';
-import { accountOf, card, list, say } from './rovo.js';
+import { accountOf, card, list, say, whenText } from './rovo.js';
 import { COLORS, ICONS } from './setup.js';
 
 const PROJECT = /^[A-Z][A-Z0-9_]*$/;
@@ -29,7 +29,7 @@ const ASKER_WORDS = ['asker', 'the person asking', 'person asking', 'the asker',
 const NOBODY_WORDS = ['nobody', 'no one', 'none', 'noone'];
 
 // Refusals that need one more answer from the person, so the reply asks instead of saying "not changed".
-const QUESTIONS = ['missing', 'unknown', 'ambiguous', 'badChoice', 'needTeams', 'badProject', 'badTicket', 'noField', 'noChoices', 'whichTeam', 'whichMove', 'needReason', 'unknownGroup', 'emptyName'];
+const QUESTIONS = ['missing', 'unknown', 'ambiguous', 'badChoice', 'needTeams', 'badProject', 'badTicket', 'noField', 'noChoices', 'whichTeam', 'whichMove', 'needReason', 'unknownGroup', 'emptyName', 'unknownCondition', 'unclearCondition', 'noMore'];
 
 /**
  * A refusal with plain words. Nothing has been saved when one is thrown. A key with a dot is a full path, such as
@@ -81,6 +81,47 @@ export function conditionOf(wanted) {
   return op ?? refuse('badChoice', { what: say('setup.what.condition'), name: clean(wanted), choices: list(OPS.map((o) => say(`setup.op.${o}`))) });
 }
 
+const JOIN_WORDS = { and: ['and', 'all', 'both', 'all of them', '&&'], or: ['or', 'any', 'either', 'any of them', '||'] };
+
+/** "and" or "or" from the chat. Anything else is refused. */
+export function joinWord(wanted) {
+  const w = norm(wanted);
+  const found = Object.keys(JOIN_WORDS).find((k) => JOIN_WORDS[k].includes(w));
+  return found ?? refuse('badChoice', { what: say('setup.what.join'), name: clean(wanted), choices: list(Object.keys(JOIN_WORDS)) });
+}
+
+/**
+ * Extra conditions from the chat, such as "Room is Hall A; Budget above 5000". Strict: a semicolon splits them,
+ * each starts with a watched detail's exact name, then a condition word, then the value. Anything unclear is
+ * refused with the choices, so nothing is guessed.
+ */
+export function moreOf(config, wanted, project) {
+  const text = clean(wanted);
+  if (NOBODY_WORDS.includes(norm(text))) return [];
+  const parts = text.split(/\s*;\s*/).filter(Boolean);
+  if (!parts.length) refuse('missing', { what: say('setup.what.more') });
+  if (parts.length > MAX_MORE) refuse('tooMany', { count: MAX_MORE });
+  const names = [...config.fields].sort((a, b) => b.name.length - a.name.length);
+  const words = MORE_OPS.flatMap((op) => CONDITIONS[op].map((w) => ({ op, w }))).sort((a, b) => b.w.length - a.w.length);
+  const startsWith = (s, w) => norm(s) === w || norm(s).startsWith(`${w} `) || (/^[<>=]$/.test(w) && norm(s).startsWith(w));
+  return parts.map((raw) => {
+    const part = raw.replace(/\s+/g, ' ');
+    const field = names.find((f) => startsWith(part, norm(f.name)));
+    if (!field) refuse('unknownCondition', { name: part, project, choices: choices(config.fields.map((f) => f.name)) });
+    const rest = clean(part.slice(norm(field.name).length));
+    if (CONDITIONS.other.some((w) => norm(rest) === w)) refuse('otherMore');
+    const word = words.find(({ w }) => startsWith(rest, w));
+    if (!word) refuse('badChoice', { what: say('setup.what.condition'), name: rest || part, choices: list(MORE_OPS.map((o) => say(`setup.op.${o}`))) });
+    const value = clean(rest.slice(word.w.length));
+    if (word.op === 'changes' && value) refuse('unclearCondition', { name: part });
+    if (word.op !== 'changes' && !value) refuse('empty', { field: field.name });
+    // "Room is Hall A and Budget above 5000" in one part could mean two conditions. Ask for a semicolon instead.
+    const spaced = ` ${norm(value)} `;
+    if (config.fields.some((f) => ['and', 'or'].some((j) => spaced.includes(` ${j} ${norm(f.name)} `)))) refuse('unclearCondition', { name: part });
+    return { field: field.id, op: word.op, value };
+  });
+}
+
 /** "Catering, Rooms and blocking tickets" as ids. Commas split; "and" splits only when the whole part is not a name. */
 function teamIds(config, wanted, project) {
   const text = clean(wanted);
@@ -114,7 +155,7 @@ export function ruleText(config, rule) {
   const field = fieldName(config, rule.field);
   const who = list(rule.needs.map((id) => whoName(config, id)));
   if (rule.op === 'other') return rule.needs.length ? say('setup.rule.otherWaits', { field, who }) : say('setup.rule.otherFree', { field });
-  const when = say(`reason.${rule.op}`, { field, value: rule.value });
+  const when = whenText(rule, (id) => fieldName(config, id));
   return rule.needs.length ? say('setup.rule.waits', { when, who }) : say('setup.rule.nobody', { when });
 }
 const ruleLine = (config, rule) => say('setup.rule.line', { number: config.rules.indexOf(rule) + 1, text: ruleText(config, rule) });
@@ -245,7 +286,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       rules: config.rules.map((r, i) => ({ number: i + 1, id: r.id, text: ruleText(config, r) })),
       message: config.message,
       buttons: config.buttons,
-      choices: { conditions: OPS.map((o) => say(`setup.op.${o}`)), icons: ICONS, colors: COLORS, emailWords: model.MESSAGE_WORDS.map((w) => `{${w}}`) },
+      choices: { conditions: OPS.map((o) => say(`setup.op.${o}`)), joins: ['and', 'or'], maxMore: MAX_MORE, icons: ICONS, colors: COLORS, emailWords: model.MESSAGE_WORDS.map((w) => `{${w}}`) },
       summary: card('setup', { project: project.key }, [
         ['details', list(config.fields.map((f) => f.name)) || none],
         ['teams', list(config.teams.map((t) => t.name)) || none],
@@ -256,6 +297,18 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
     };
   }
 
+  /** { more, join } from the chat, or nothing. "Any other change" stands alone. "none" takes the extra ones away. */
+  function extraOf(config, payload, project, op) {
+    if (!given(payload.more)) {
+      if (given(payload.andOr)) refuse('missing', { what: say('setup.what.more') });
+      return {};
+    }
+    const more = moreOf(config, payload.more, project);
+    if (!more.length) return {};
+    if (op === 'other') refuse('otherMore');
+    return { join: given(payload.andOr) ? joinWord(payload.andOr) : 'and', more };
+  }
+
   /** The value a rule keeps: none for "changes" and "any other change". */
   const ruleValue = (op, value) => (op === 'changes' || op === 'other' ? '' : clean(value));
 
@@ -263,7 +316,7 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
     return write(payload, (config, project) => {
       const field = pick(config.fields, payload.detail, 'detail', project.key);
       const op = conditionOf(payload.condition);
-      const rule = { id: model.newRuleId(config.rules), field: field.id, op, value: ruleValue(op, payload.value), needs: teamIds(config, payload.teams, project.key) };
+      const rule = { id: model.newRuleId(config.rules), field: field.id, op, value: ruleValue(op, payload.value), needs: teamIds(config, payload.teams, project.key), ...extraOf(config, payload, project.key, op) };
       return {
         config: { ...config, rules: [...config.rules, rule] },
         after: (saved, p) => {
@@ -282,7 +335,16 @@ export function createRovoSetup({ setup, jira, changes, newId }) {
       if (given(payload.condition)) patch.op = conditionOf(payload.condition);
       if (given(payload.value)) patch.value = clean(payload.value);
       if (given(payload.teams)) patch.needs = teamIds(config, payload.teams, project.key);
-      const next = model.setRule(config, config.rules.indexOf(rule), patch);
+      let next = model.setRule(config, config.rules.indexOf(rule), patch);
+      const now = next.rules[config.rules.indexOf(rule)];
+      if (given(payload.more)) {
+        const extra = extraOf(config, payload, project.key, now.op);
+        const { more, join, ...plain } = now;
+        next = { ...next, rules: next.rules.map((r) => (r.id === rule.id ? { ...plain, ...extra } : r)) };
+      } else if (given(payload.andOr)) {
+        if (!now.more?.length) refuse('noMore');
+        next = model.setJoin(next, config.rules.indexOf(rule), joinWord(payload.andOr));
+      }
       return {
         config: next,
         after: (saved, p) => {
