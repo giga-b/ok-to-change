@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Heading, Icon, Inline, Select, Stack, TextArea, Textfield, xcss } from '@forge/react';
+import { Box, Heading, Icon, Inline, Pressable, Select, Stack, TextArea, Textfield, xcss } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, CloseButton, ErrorNote, Panel, PanelBody, TeamTile, WarningNote } from '../shared/ui.jsx';
 import { Menu } from '../shared/Menu.jsx';
@@ -13,20 +13,21 @@ import { LookPicker } from './look.jsx';
 import * as m from './model.js';
 
 const SAVE_DELAY = 900;
-// Shares of the full width, with floors that fit a page about 800px wide. The teams wrap inside their column.
-// The buttons (Add, + and/or, Remove) sit in one thin line at the far right, so they get a fixed width.
+// Fixed widths for the three pickers, so they stay snug at the left and "any other change" fits.
+// "Must confirm first" takes the rest and its teams wrap. Add and Remove sit side by side at the far right.
 const COLS = {
-  detail: { grow: 3, min: '140px' },
-  op: { grow: 2, min: '110px' },
-  value: { grow: 2, min: '80px' },
-  needs: { grow: 4, min: '140px' },
+  detail: { w: '152px' },
+  op: { w: '176px' },
+  value: { w: '144px' },
+  needs: {},
 };
-const ACT = { w: '230px', isEnd: true };
-// An extra condition line starts with the and/or word, so its detail, check and value sit indented under the rule.
-const JOIN_WIDTH = '72px';
+const ACT = { w: '148px', isEnd: true };
+// An extra condition line starts with the and/or word, then its own detail, check, value and an x.
+const JOIN_WIDTH = '80px';
 const header = (ro) => Object.entries(COLS).map(([k, c]) => ({ ...c, label: t(`page.rules.check.col.${k}`) })).concat(ro ? [] : [{ ...ACT, label: '' }]);
 const mailBox = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'radius.small' });
 const fakeButton = xcss({ borderRadius: 'radius.small' });
+const textLink = xcss({ borderRadius: 'radius.small', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' } });
 
 const BLOCKERS_ICON = 'link'; // Kept apart because Forge's checker reads icon: 'link' as a web address.
 const blockersTeam = () => ({ id: m.BLOCKERS, name: t('page.rules.blockers'), icon: BLOCKERS_ICON, color: 'gray' });
@@ -144,17 +145,19 @@ export default function Rules({ goTo }) {
   const joinText = (join) => t(`page.rules.join.${join}`);
   const joinOptions = ['and', 'or'].map((j) => opt(j, joinText(j)));
 
-  /** The extra condition lines under one rule, indented, each with its own detail, check, value and an x. */
+  /** Under each rule: its extra condition lines, then a small "+ and/or condition" link at the bottom left. */
   const conditionLines = (rule, i, issue) => {
-    if (!rule.more?.length) return undefined;
+    const more = rule.more ?? [];
+    const canAdd = !ro && m.canAddCondition(rule);
+    if (!more.length && !canAdd) return undefined;
     return (
       <Stack space="space.075">
-        {rule.more.map((cond, j) => (
-          <Inline key={`${j}-${rule.more.length}`} space={GAP} alignBlock="center">
+        {more.map((cond, j) => (
+          <Inline key={`${j}-${more.length}`} space={GAP} alignBlock="center">
             <Cell w={JOIN_WIDTH}>
               {j === 0
                 ? <Select spacing="compact" isDisabled={ro} options={joinOptions} value={joinOptions.find((o) => o.value === m.joinOf(rule))} onChange={(o) => o && update((c) => m.setJoin(c, i, o.value))} />
-                : <Text size="small" weight="bold" color="color.text.subtle">{joinText(m.joinOf(rule))}</Text>}
+                : <Box paddingInlineStart="space.100"><Text size="small" weight="bold" color="color.text.subtle">{joinText(m.joinOf(rule))}</Text></Box>}
             </Cell>
             <Cell {...COLS.detail}>
               <Select spacing="compact" isDisabled={ro} options={fieldOptions} value={fieldOptions.find((o) => o.value === cond.field) || null} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { field: o.value }))} />
@@ -163,15 +166,20 @@ export default function Rules({ goTo }) {
               <Select spacing="compact" isDisabled={ro} options={moreOpOptions} value={moreOpOptions.find((o) => o.value === cond.op)} onChange={(o) => o && update((c) => m.setCondition(c, i, j, { op: o.value }))} />
             </Cell>
             <Cell {...COLS.value}>
-              {cond.op === 'changes'
+              {cond.op === 'empty' ? null : cond.op === 'changes'
                 ? <Textfield key="any" isCompact isDisabled value={t('page.rules.check.any')} />
                 : <Textfield key="v" isCompact isDisabled={ro} defaultValue={cond.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.at === j + 1)} onChange={(e) => update((c) => m.setCondition(c, i, j, { value: e.target.value }))} />}
             </Cell>
-            {/* Room under the teams, then the x under the rule's buttons, so each line's buttons end at the far right. */}
-            <Cell grow={COLS.needs.grow} />
-            {ro ? null : <Cell {...ACT}><CloseButton label={t('page.rules.check.removeCondition')} onPress={() => update((c) => m.removeCondition(c, i, j))} /></Cell>}
+            {ro ? null : <CloseButton label={t('page.rules.check.removeCondition')} onPress={() => update((c) => m.removeCondition(c, i, j))} />}
           </Inline>
         ))}
+        {canAdd ? (
+          <Inline>
+            <Pressable backgroundColor="color.background.neutral.subtle" paddingBlock="space.025" paddingInline="space.0" xcss={textLink} onClick={() => update((c) => m.addCondition(c, i))}>
+              <Text size="small" weight="medium" color="color.link">{t('page.rules.check.addCondition')}</Text>
+            </Pressable>
+          </Inline>
+        ) : null}
       </Stack>
     );
   };
@@ -255,7 +263,7 @@ export default function Rules({ goTo }) {
                       <Select spacing="compact" isDisabled={ro} options={opOptions} value={opOptions.find((o) => o.value === rule.op)} onChange={(o) => o && update((c) => m.setRule(c, i, { op: o.value }))} />
                     </Cell>
                     <Cell {...COLS.value}>
-                      {rule.op === 'changes' || rule.op === 'other'
+                      {rule.op === 'empty' ? null : rule.op === 'changes' || rule.op === 'other'
                         ? <Textfield key={rule.op} isCompact isDisabled value={t(rule.op === 'other' ? 'page.rules.check.rest' : 'page.rules.check.any')} />
                         : <Textfield key="v" isCompact isDisabled={ro} defaultValue={rule.value} isInvalid={Boolean(issue && issue.level === 'error' && issue.code !== 'duplicate' && !issue.at)} onChange={(e) => update((c) => m.setRule(c, i, { value: e.target.value }))} />}
                     </Cell>
@@ -277,15 +285,14 @@ export default function Rules({ goTo }) {
                     </Cell>
                     {ro ? null : (
                       <Cell {...ACT}>
-                        <Inline space="space.075" alignBlock="center">
+                        <Inline space="space.100" alignBlock="center">
                           {choices.length ? (
                             <Menu
-                              isCompact label={t('page.rules.check.add')} onPick={(id) => update((c) => m.addNeed(c, i, id))}
+                              hasArrow={false} label={t('page.rules.check.add')} onPick={(id) => update((c) => m.addNeed(c, i, id))}
                               items={choices.map((id) => ({ id, name: find(config, id).name, team: find(config, id) }))}
                             />
                           ) : null}
-                          {m.canAddCondition(rule) ? <ActionButton kind="quiet" isCompact onPress={() => update((c) => m.addCondition(c, i))}>{t('page.rules.check.addCondition')}</ActionButton> : null}
-                          <ActionButton kind="no" isCompact onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
+                          <ActionButton kind="no" onPress={() => update((c) => m.removeRule(c, i))}>{t('page.rules.check.remove')}</ActionButton>
                         </Inline>
                       </Cell>
                     )}

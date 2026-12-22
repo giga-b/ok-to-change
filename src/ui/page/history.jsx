@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Box, Heading, Icon, Inline, Link, Select, Stack, Textfield } from '@forge/react';
+import { Box, Heading, Icon, Inline, Link, Select, Stack, Textfield, Tooltip } from '@forge/react';
 import { Text } from '../shared/Text.jsx';
 import { ActionButton, ChangeCell, ErrorNote, PersonChip, StatusTag, WarningNote } from '../shared/ui.jsx';
 import { t } from '../shared/text.js';
@@ -9,18 +9,23 @@ import { Card, Cell, HeaderRow, Page, Row, Table } from './parts.jsx';
 import { chainTag, checkLines } from './check.js';
 import { EMPTY_FILTERS, filterHistory, hasFilters, hasSteps, historyChoices, nobodyKey, statusKind, whenText } from './model.js';
 
-// Shares of the full width, with floors that fit a page about 800px wide. Notes sit at the far right:
-// the written note on top, any email warning under it, and Show steps with the record tag at the bottom.
+// When, Ticket and Show steps have fixed widths; the rest share the room, with floors that fit a page about 930px wide.
+// Rows stay short: a note shows at most two lines (all of it on hover and in the steps), an email problem is a short line,
+// and the record tag sits small under the time. Show steps has its own column at the far right.
+// Eight columns, so a slightly tighter gap than the other tables.
 const COLS = {
-  when: { grow: 2, min: '80px' },
-  ticket: { grow: 2, min: '64px' },
-  change: { grow: 3, min: '120px' },
-  status: { grow: 2, min: '96px' },
-  by: { grow: 2, min: '96px' },
-  answered: { grow: 2, min: '96px' },
-  note: { grow: 4, min: '120px' },
+  when: { w: '112px' },
+  ticket: { w: '64px' },
+  change: { grow: 3, min: '124px' },
+  status: { grow: 2, min: '112px' },
+  by: { grow: 2, min: '100px' },
+  answered: { grow: 2, min: '100px' },
+  note: { grow: 4, min: '92px' },
+  steps: { w: '112px', isEnd: true },
 };
-const header = () => Object.entries(COLS).map(([k, c]) => ({ ...c, label: t(`page.history.col.${k}`) }));
+const HGAP = 'space.150';
+const TABLE_MIN = '932px';
+const header = () => Object.entries(COLS).map(([k, c]) => ({ ...c, label: k === 'steps' ? '' : t(`page.history.col.${k}`) }));
 const NOTE = { good: ['color.background.success', 'status-success', 'color.icon.success'], bad: ['color.background.danger', 'error', 'color.icon.danger'], info: ['color.background.neutral.subtle', 'information', 'color.icon.information'] };
 /** One line of the check's answer: a colored note with an icon, or a quiet line. */
 function CheckLine({ tone, text }) {
@@ -89,18 +94,22 @@ export default function History({ goTo }) {
         ) : null}
       </Inline>
       <Card>
-        <Table>
-          <HeaderRow cols={header()} />
+        <Table min={TABLE_MIN}>
+          <HeaderRow cols={header()} gap={HGAP} />
           {shown.length ? shown.map((row, n) => {
             const open = openId === row.id;
-            const steps = hasSteps(row) ? <ActionButton kind="plain" isCompact onPress={() => setOpenId(open ? null : row.id)}>{t(open ? 'page.history.hideSteps' : 'page.history.showSteps', { count: row.steps.length })}</ActionButton> : null;
+            const steps = hasSteps(row) ? <ActionButton kind="plain" onPress={() => setOpenId(open ? null : row.id)}>{t(open ? 'page.history.hideSteps' : 'page.history.showSteps', { count: row.steps.length })}</ActionButton> : null;
             const link = chainTag(row);
-            const tag = link ? <Text size="small" color="color.text.subtlest">{t('page.history.check.tag', link)}</Text> : null;
             const unmailed = (row.steps ?? []).filter((s) => s.code === 'mailFailed' && s.note);
             return (
               <Stack key={row.id}>
-                <Row isLast={!open && n === shown.length - 1}>
-                  <Cell {...COLS.when}><Text>{whenText(row.at, t('page.when.today'))}</Text></Cell>
+                <Row gap={HGAP} isLast={!open && n === shown.length - 1}>
+                  <Cell {...COLS.when}>
+                    <Stack>
+                      <Text>{whenText(row.at, t('page.when.today'))}</Text>
+                      {link ? <Text size="small" color="color.text.subtlest">{t('page.history.check.tag', link)}</Text> : null}
+                    </Stack>
+                  </Cell>
                   <Cell {...COLS.ticket}><Link href={row.issue.url}>{row.issue.key}</Link></Cell>
                   <Cell {...COLS.change}>
                     <ChangeCell from={row.change.from} to={row.change.to} field={row.change.field} />
@@ -113,12 +122,23 @@ export default function History({ goTo }) {
                       : <Text size="small" color="color.text.subtle">{t(`page.history.nobody.${nobodyKey(row.status)}`)}</Text>}
                   </Cell>
                   <Cell {...COLS.note}>
-                    <Stack space="space.075">
-                      {row.note ? <Text size="small" color="color.text.subtle">{row.note}</Text> : null}
-                      {unmailed.map((s, i) => <WarningNote key={i}>{s.note}</WarningNote>)}
-                      {steps || tag ? <Inline space="space.100" alignBlock="center" shouldWrap>{steps}{tag}</Inline> : null}
+                    <Stack space="space.050">
+                      {row.note ? (
+                        <Tooltip content={row.note}>
+                          <Text size="small" color="color.text.subtle" maxLines={unmailed.length ? 1 : 2}>{row.note}</Text>
+                        </Tooltip>
+                      ) : null}
+                      {unmailed.length ? (
+                        <Tooltip content={unmailed.map((s) => s.note).join(' ')}>
+                          <Inline space="space.050" alignBlock="center">
+                            <Icon glyph="warning" label="" size="small" color="color.icon.warning" />
+                            <Text size="small" color="color.text.warning">{stepLabel('mailFailed')}</Text>
+                          </Inline>
+                        </Tooltip>
+                      ) : null}
                     </Stack>
                   </Cell>
+                  <Cell {...COLS.steps}>{steps}</Cell>
                 </Row>
                 {open ? (
                   <Row tone="sub" isLast={n === shown.length - 1}>

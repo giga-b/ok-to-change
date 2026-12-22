@@ -74,24 +74,24 @@ const BUTTON = { primary: 'primary', plain: 'default', quiet: 'subtle' };
 /**
  * kind: primary, yes (green), no (soft red), add (soft blue), plain, quiet.
  * The children are the label. isLoading shows a spinner and blocks a second press. isSelected marks a chosen option.
- * hasMenu adds a small arrow (colored kinds only). isCompact makes it short, for a row of buttons in a table.
+ * hasMenu adds a small arrow (colored kinds only).
  */
-export function ActionButton({ kind = 'plain', onPress, isDisabled = false, isLoading = false, isSelected = false, hasMenu = false, isCompact = false, children }) {
+export function ActionButton({ kind = 'plain', onPress, isDisabled = false, isLoading = false, isSelected = false, hasMenu = false, children }) {
   const blocked = isDisabled || isLoading;
   if (LOOKS[kind]) {
     const look = blocked ? LOOKS.off : LOOKS[kind];
     return (
-      <Pressable backgroundColor={look.bg} paddingBlock={isCompact ? 'space.025' : 'space.075'} paddingInline={isCompact ? 'space.100' : 'space.150'} isDisabled={blocked} onClick={blocked ? undefined : onPress} xcss={PRESS_STYLE[blocked ? 'off' : kind]}>
+      <Pressable backgroundColor={look.bg} paddingBlock="space.075" paddingInline="space.150" isDisabled={blocked} onClick={blocked ? undefined : onPress} xcss={PRESS_STYLE[blocked ? 'off' : kind]}>
         <Inline space="space.075" alignBlock="center">
           {isLoading ? <Spinner size="small" label={t('shared.loading')} /> : null}
-          <Text weight="medium" size={isCompact ? 'small' : undefined} color={look.text}>{children}</Text>
+          <Text weight="medium" color={look.text}>{children}</Text>
           {hasMenu ? <Icon glyph="chevron-down" label="" size="small" color="color.icon.information" /> : null}
         </Inline>
       </Pressable>
     );
   }
   return (
-    <LoadingButton appearance={BUTTON[kind] ?? 'default'} spacing={isCompact ? 'compact' : 'default'} isDisabled={isDisabled} isLoading={isLoading} isSelected={isSelected} onClick={onPress}>
+    <LoadingButton appearance={BUTTON[kind] ?? 'default'} isDisabled={isDisabled} isLoading={isLoading} isSelected={isSelected} onClick={onPress}>
       {children}
     </LoadingButton>
   );

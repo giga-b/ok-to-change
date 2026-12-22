@@ -39,11 +39,11 @@ export const Cell = ({ grow, min, w, isEnd, children }) => (
   </Box>
 );
 
-/** Column titles on gray, or on white under a gray title row (isPlain). cols = [{ grow, min, w, label }], the same as the cells. */
-export function HeaderRow({ cols, isPlain }) {
+/** Column titles on gray, or on white under a gray title row (isPlain). cols = [{ grow, min, w, label }], the same as the cells. gap must match the rows. */
+export function HeaderRow({ cols, isPlain, gap = GAP }) {
   return (
     <Box xcss={line} backgroundColor={isPlain ? 'elevation.surface' : 'color.background.accent.gray.subtlest'} paddingBlock={isPlain ? 'space.100' : 'space.150'} paddingInline="space.200">
-      <Inline space={GAP} alignBlock="center">
+      <Inline space={gap} alignBlock="center">
         {cols.map((c, i) => (
           <Cell key={c.label || i} grow={c.grow} min={c.min} w={c.w}>
             <Text weight="bold" size="small" color="color.text.subtle">{c.label}</Text>
@@ -57,10 +57,10 @@ export function HeaderRow({ cols, isPlain }) {
 const TONES = { bad: 'color.background.danger', warn: 'color.background.warning', sub: 'elevation.surface.sunken' };
 /**
  * A table row, centered. tone: undefined | 'bad' | 'warn' | 'sub' (belongs to the row above, so it is indented). isLast leaves out the line under it.
- * below: a full width line under the cells, such as the extra conditions of a rule.
+ * below: a full width line under the cells, such as the extra conditions of a rule. gap is the space between cells.
  */
-export function Row({ children, tone, isLast, below }) {
-  const cells = <Inline space={GAP} alignBlock="center">{children}</Inline>;
+export function Row({ children, tone, isLast, below, gap = GAP }) {
+  const cells = <Inline space={gap} alignBlock="center">{children}</Inline>;
   return (
     <Box xcss={isLast ? plain : line} backgroundColor={TONES[tone]} paddingBlock={tone === 'sub' ? 'space.150' : 'space.100'} paddingInlineStart={tone === 'sub' ? 'space.600' : 'space.200'} paddingInlineEnd="space.200">
       {below ? <Stack space="space.100">{cells}{below}</Stack> : cells}

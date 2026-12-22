@@ -9,9 +9,9 @@ const ITEM = xcss({ width: '100%', borderRadius: 'radius.small', ':hover': { bac
 
 /**
  * items = [{ id, name, team? }]. onPick(id) runs and the list closes. top is shown above the list, for a search box.
- * Pass isOpen and onOpen to control it from outside.
+ * Pass isOpen and onOpen to control it from outside. hasArrow={false} leaves out the small arrow, to match plain buttons beside it.
  */
-export function Menu({ label, items, onPick, empty, top, isOpen, onOpen, isCompact }) {
+export function Menu({ label, items, onPick, empty, top, isOpen, onOpen, hasArrow = true }) {
   const [own, setOwn] = useState(false);
   const open = isOpen ?? own;
   const setOpen = onOpen ?? setOwn;
@@ -39,7 +39,7 @@ export function Menu({ label, items, onPick, empty, top, isOpen, onOpen, isCompa
           </Stack>
         </Box>
       )}
-      trigger={() => <ActionButton kind="add" hasMenu isCompact={isCompact} onPress={() => setOpen(!open)}>{label}</ActionButton>}
+      trigger={() => <ActionButton kind="add" hasMenu={hasArrow} onPress={() => setOpen(!open)}>{label}</ActionButton>}
     />
   );
 }

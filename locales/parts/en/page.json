@@ -62,7 +62,7 @@
       "blockers": "Blocking tickets",
       "check": {
         "title": "What needs a check",
-        "hint": "One rule per row. Use + and/or to make a rule look at more than one detail.",
+        "hint": "One rule per row. Use + and/or condition under a rule to check more than one detail.",
         "countOne": "1 rule",
         "countMany": "{count} rules",
         "col": {
@@ -82,11 +82,11 @@
         "jira": "{names}: Jira's own field. If anyone changes it outside this app, the ticket is flagged and you can put it back.",
         "itOne": "it",
         "itMany": "them",
-        "add": "+ Add",
+        "add": "Add",
         "rest": "Not covered above",
         "free": "Nobody: saves right away",
         "default": "A detail with no matching rule waits until the person asking confirms it, so every change is on record. To let a detail save right away, give it an \"any other change\" rule with nobody in it.",
-        "addCondition": "+ and/or",
+        "addCondition": "+ and/or condition",
         "removeCondition": "Take out this condition"
       },
       "op": {
