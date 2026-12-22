@@ -31,7 +31,7 @@ const ASKER_WORDS = ['asker', 'the person asking', 'person asking', 'the asker',
 const NOBODY_WORDS = ['nobody', 'no one', 'none', 'noone'];
 
 // Refusals that need one more answer from the person, so the reply asks instead of saying "not changed".
-const QUESTIONS = ['missing', 'unknown', 'ambiguous', 'badChoice', 'needTeams', 'badProject', 'badTicket', 'noField', 'noChoices', 'whichTeam', 'whichMove', 'needReason', 'unknownGroup', 'emptyName', 'unknownCondition', 'unclearCondition', 'noMore'];
+const QUESTIONS = ['missing', 'unknown', 'ambiguous', 'badChoice', 'choice', 'needTeams', 'badProject', 'badTicket', 'noField', 'noChoices', 'whichTeam', 'whichMove', 'needReason', 'unknownGroup', 'emptyName', 'unknownCondition', 'unclearCondition', 'noMore'];
 
 /**
  * A refusal with plain words. Nothing has been saved when one is thrown. A key with a dot is a full path, such as

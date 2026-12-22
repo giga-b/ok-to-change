@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { logSide } from './jira.js';
+import { createRovoActions } from './rovo.js';
+import { answerSetup } from './rovo-setup.js';
 import { TEMPLATES } from './setup.js';
 import { world } from './testkit.js';
 
@@ -141,4 +143,27 @@ test('the page learns the project type', async () => {
   assert.deepEqual(await w.ok('ann', 'projectInfo', {}, null), { type: 'service_desk' });
   const plain = world();
   assert.deepEqual(await plain.ok('ann', 'projectInfo', {}, null), { type: '' });
+});
+
+test('Rovo: a Priority not on the list is refused with the names to pick from, and case does not matter', async () => {
+  const w = service();
+  await w.ok('adam', 'addSamples', { template: 'itsm' }, null);
+  const key = w.issues.get(mainId(w)).key;
+  const server = w.server('ann');
+  const whatIf = (value) => createRovoActions({ getTicketView: server.getTicketView, getOverview: server.getOverview, noteWhatIf: server.noteWhatIf })
+    .whatIf({ issueKey: key, field: 'Priority', value }, { accountId: 'ann' });
+  const typo = await whatIf('Hight');
+  assert.deepEqual([typo.code, typo.canAsk], ['choice', false]);
+  assert.equal(typo.summary, '❓ **I need one more thing**\n- **Why:** Pick Priority from the list.\n- **Choices:** Highest, High, Medium, Low and Lowest');
+  const ok = await whatIf('highest');
+  assert.equal(ok.canAsk, true);
+  assert.match(ok.summary, /Priority High → Highest/);
+  const asked = await answerSetup(server.rovoTicket, 'proposeChange', { ticket: key, detail: 'Priority', value: 'highest', reason: 'testing' }, { accountId: 'ann' }, 'ticket.error.failed');
+  assert.equal(asked.changed, true);
+  // The panel check refuses a name that slips past the what-if, with the same list.
+  assert.equal((await answerSetup(server.rovoTicket, 'cancelChange', { ticket: key }, { accountId: 'ann' })).outcome, 'cancelled');
+  w.kvs.data.set(`whatif:ann:${mainId(w)}`, { field: 'priority', value: 'Hight', at: w.time });
+  const refused = await answerSetup(server.rovoTicket, 'proposeChange', { ticket: key, detail: 'Priority', value: 'Hight' }, { accountId: 'ann' }, 'ticket.error.failed');
+  assert.deepEqual([refused.code, refused.changed], ['choice', false]);
+  assert.match(refused.summary, /- \*\*Why:\*\* Pick Priority from the list for .+\.\n- \*\*Choices:\*\* Highest, High, Medium, Low and Lowest/);
 });

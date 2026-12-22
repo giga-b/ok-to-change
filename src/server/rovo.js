@@ -52,7 +52,7 @@ export function waitCount(ids) {
   return parts.length ? list(parts) : say('count.none');
 }
 
-const QUESTIONS = ['badTicket', 'badTarget', 'unknownField', 'empty', 'number'];
+const QUESTIONS = ['badTicket', 'badTarget', 'unknownField', 'empty', 'number', 'choice'];
 const fail = (code, params = {}) => ({
   outcome: 'error', code, changed: false,
   summary: card(code === 'failed' ? 'error' : QUESTIONS.includes(code) ? 'question' : 'stopped', {}, [['why', say(`error.${code}`, params)], ['choices', params.fields]]),
@@ -162,7 +162,11 @@ export function createRovoActions(services) {
       return names.length ? fail('unknownField', { field: text(payload.field), fields: list(names) }) : fail('noFields');
     }
 
-    const value = text(payload.value);
+    // A detail with a list, such as Priority, takes a name from it. Jira's own spelling is used from here on.
+    const names = view.choices?.[field.id];
+    const picked = names?.length && text(payload.value) ? names.find((n) => n.toLowerCase() === text(payload.value).toLowerCase()) : text(payload.value);
+    if (picked === undefined) return { ...fail('choice', { field: field.name, fields: list(names) }), canAsk: false, ticket: issueKey };
+    const value = picked;
     const now = view.values ?? {};
     const base = { ticket: issueKey, field: field.name, from: valueText(text(now[field.id])), value };
     const change = say('change', { field: field.name, from: base.from, to: valueText(value) });

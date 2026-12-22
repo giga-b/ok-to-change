@@ -184,9 +184,10 @@ export function createRovoTicket({ changes, jira, store, checkDone, now = Date.n
   /** Panel errors in plain words. */
   function refusalFor(error, key, extra = {}) {
     if (!(error instanceof AppError)) return error;
-    const known = ['no-permission', 'busy', 'same', 'number', 'empty', 'stale', 'not-member', 'own-change', 'not-asker', 'already', 'not-needed', 'reason'];
+    const known = ['no-permission', 'busy', 'same', 'number', 'empty', 'stale', 'not-member', 'own-change', 'not-asker', 'already', 'not-needed', 'reason', 'choice'];
     const code = known.includes(error.code) ? error.code : 'failed';
-    return new Refusal(tr(`panel.${code}`), { ticket: key, field: error.params?.field ?? '', ...extra });
+    const names = Array.isArray(error.params?.choices) ? choices(error.params.choices) : undefined;
+    return new Refusal(tr(`panel.${code}`), { ticket: key, field: error.params?.field ?? '', choices: names, ...extra });
   }
 
   async function proposeChange(payload, { accountId }) {

@@ -24,7 +24,8 @@
       "unknownField": "Ok to Change does not watch \"{field}\".",
       "noFields": "Nothing is watched in this project yet.",
       "empty": "A new value is needed for {field}.",
-      "number": "{field} needs a number."
+      "number": "{field} needs a number.",
+      "choice": "Pick {field} from the list."
     },
     "whatIf": {
       "same": "{field} is already {value}",
@@ -198,7 +199,8 @@
           "already": "{team} has already answered this change.",
           "not-needed": "{team} is not needed for this change.",
           "reason": "A decline needs a reason.",
-          "failed": "Something went wrong on {ticket}, so I could not finish. Open the ticket to see where it stands."
+          "failed": "Something went wrong on {ticket}, so I could not finish. Open the ticket to see where it stands.",
+          "choice": "Pick {field} from the list for {ticket}."
         }
       },
       "row": {

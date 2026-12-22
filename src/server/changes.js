@@ -378,7 +378,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
       const list = choices[id];
       if (!list || !value) return [id, value];
       const found = list.find((name) => name.toLowerCase() === value.toLowerCase());
-      if (!found) fail('choice', { field: nameOf(ctx.config, id) });
+      if (!found) fail('choice', { field: nameOf(ctx.config, id), choices: list });
       return [id, found];
     }));
   }
