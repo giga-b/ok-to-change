@@ -13,6 +13,7 @@ import { moduleId, syncScreen } from './screen.js';
 import { createSetup } from './setup.js';
 import { createStore } from './store.js';
 import { createTag } from './tag.js';
+import { verify } from './trail.js';
 import { createWatch } from './watch.js';
 
 const isIssue = (v) => typeof v === 'string' && /^(\d{1,20}|[A-Za-z]\w*-\d{1,20})$/.test(v);
@@ -22,7 +23,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
   // One server per request, so this counts the Jira calls of one request. Only for the timing line in the log.
   let jiraCalls = 0;
   const counted = (...args) => { jiraCalls += 1; return request(...args); };
-  const store = createStore({ kvs: storage, beginsWith, newId });
+  const store = createStore({ kvs: storage, beginsWith, newId, now });
   const jira = createJira({ request: counted, typeId });
   const changes = createChanges({ store, jira, text, newId, now });
   const watch = createWatch({ store, jira, changes, text, now });
@@ -42,6 +43,19 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     const id = context.extension?.project?.id;
     if (!id) fail('not-found');
     return (await jira.getProject(id)).id;
+  }
+  /** The same, or the project named in the payload when there is no project on screen. Read as the user either way. */
+  async function projectOrKey(req) {
+    const key = req.payload.projectKey;
+    if (req.context.extension?.project?.id || typeof key !== 'string' || !/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(key)) return project(req);
+    if (!req.context.accountId) fail('no-permission');
+    return (await jira.getProject(key)).id;
+  }
+  /** Walks the History hash chain. Same right as reading History: the person can see the project. */
+  async function verifyHistory(req) {
+    const result = verify(await store.readTrail(await projectOrKey(req)));
+    const at = result.brokenAt?.at;
+    return { ...result, brokenAt: result.brokenAt && { ...result.brokenAt, at: typeof at === 'number' ? new Date(at).toISOString() : at } };
   }
 
   /** A late or lost event must not hide an outside edit, so the panel looks for itself. If that fails, the event still comes. */
@@ -100,6 +114,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     },
     listFields: async (req) => jira.listFields(await project(req)),
     getHistory: async (req) => changes.getHistory({ projectId: await project(req) }),
+    verifyHistory,
     addSamples: async (req) => sample.addSamples(await project(req), req.payload.template),
     removeSamples: async (req) => sample.removeSamples(await project(req)),
     getTips: async ({ context }) => ({ hidden: context.accountId ? await store.getTips(context.accountId) : [] }),
@@ -164,6 +179,7 @@ async function live() {
 export const CALLS = [
   'getTicket', 'catchUp', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
   'getOverview', 'getRules', 'saveRules', 'addField', 'findGroups', 'listFields', 'getHistory', 'addSamples', 'removeSamples', 'getTips', 'setTips',
+  'verifyHistory',
 ];
 
 /** defineCalls(new Resolver()).getDefinitions() is the resolver handler. */

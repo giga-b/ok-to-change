@@ -130,3 +130,14 @@ test('the sample ticket panel says who may remove the samples, and an admin can 
   assert.equal(w.issues.has(id), false);
   assert.deepEqual([[...w.issues.keys()], w.keys('sample:')], [['1'], []]);
 });
+
+test('sample history is chained, and still checks out after the samples are removed', async () => {
+  const w = world();
+  w.jiraAdmins.push('adam');
+  await w.ok('adam', 'addSamples', { template: 'event' }, null);
+  assert.deepEqual(await w.ok('ann', 'verifyHistory', {}, null), { ok: true, checked: 3, unchained: 0, capped: false, brokenAt: null });
+  await w.ok('adam', 'removeSamples', {}, null);
+  // Removing samples deletes the tickets, never their history, so the record stays whole.
+  assert.equal(w.keys('history:100:').length, 3); // the fourth row on screen is the waiting change
+  assert.deepEqual(await w.ok('ann', 'verifyHistory', {}, null), { ok: true, checked: 3, unchained: 0, capped: false, brokenAt: null });
+});

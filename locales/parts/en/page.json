@@ -278,6 +278,18 @@
         "saved": "Nobody needed",
         "other": "Nobody"
       },
+      "check": {
+        "button": "Check the record",
+        "ok": "Record intact. {count} entries checked, none changed since they were written.",
+        "okOne": "Record intact. 1 entry checked, not changed since it was written.",
+        "empty": "Nothing is in the record yet. Entries are added as changes happen.",
+        "broken": "The record was changed. Entry #{seq} ({when}) does not match.",
+        "slipped": "The record was changed. An entry from {when} is not in the record.",
+        "unchained": "{count} older entries were written before the record started, so they cannot be checked.",
+        "unchainedOne": "1 older entry was written before the record started, so it cannot be checked.",
+        "capped": "Only the first {count} entries were checked.",
+        "tag": "#{seq} · {hash}"
+      },
       "showSteps": "Show {count} steps",
       "hideSteps": "Hide {count} steps",
       "noMatch": "No matching changes.",

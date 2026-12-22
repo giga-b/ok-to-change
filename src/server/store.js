@@ -1,6 +1,8 @@
 // All app storage. kvs.get is strictly consistent, kvs.query is eventually consistent (Forge "Key-Value Store" page),
 // so lists only point at records and every record is read again with get before it is used.
 // Limits: value 240 KiB, key 500 characters of [a-zA-Z0-9:._\s-#], page size below 100.
+import { GENESIS, MAX_CHECK, nextLink } from './trail.js';
+
 const PAGE = 50;
 const LAST = 9_999_999_999_999;
 const HANDLED = 100; // change log ids kept per ticket
@@ -20,11 +22,13 @@ const key = {
   outcome: (change) => `outcome:${change}`,
   open: (project, change) => `open:${project}:${change}`,
   samples: (project, issue) => `samples:${project}:${issue}`,
+  chain: (project, seq) => `chain:${project}:${String(seq).padStart(10, '0')}`,
+  chainHead: (project) => `chain-head:${project}`,
   history: (project, at, id) => `history:${project}:${String(LAST - at).padStart(13, '0')}:${id}`,
   tips: (account) => `tips:${account}`,
 };
 
-export function createStore({ kvs, beginsWith, newId }) {
+export function createStore({ kvs, beginsWith, newId, now = Date.now }) {
   /** Writes only when the key is free. True when this call won. */
   async function claim(name, value, options = {}) {
     const claimId = newId();
@@ -156,8 +160,31 @@ export function createStore({ kvs, beginsWith, newId }) {
     },
 
     // ---- history ----------------------------------------------------------------------------
-    /** started is in the key, so writing the same item twice changes nothing. Newest first when listed. */
-    putHistory: (project, item) => kvs.set(key.history(project, item.started, item.id), item),
+    /**
+     * started is in the key, so the same item written twice stays one row. Newest first when listed.
+     * Every write also adds a link to the project's hash chain (see trail.js). The link is claimed first, so two writes
+     * at once cannot take the same number: the loser reads the winner's link and takes the next one.
+     * If a run stops between the link and the entry, the check reports that entry as missing.
+     */
+    async putHistory(project, item) {
+      let head = (await kvs.get(key.chainHead(project))) ?? { seq: 0, hash: GENESIS };
+      for (;;) {
+        // The head is a shortcut and may lag behind. A link already past it moves it on.
+        const ahead = await kvs.get(key.chain(project, head.seq + 1));
+        if (ahead) { head = { seq: ahead.seq, hash: ahead.hash }; continue; }
+        const link = nextLink(head, item, now());
+        if (await claim(key.chain(project, link.seq), link)) {
+          await kvs.set(key.history(project, item.started, item.id), { ...item, seq: link.seq, prev: link.prev, hash: link.hash });
+          await kvs.set(key.chainHead(project), { seq: link.seq, hash: link.hash });
+          return link;
+        }
+      }
+    },
+    /** Everything the check reads, up to max of each. capped: there was more. */
+    async readTrail(project, max = MAX_CHECK) {
+      const [links, entries, head] = await Promise.all([list(`chain:${project}:`, max + 1), list(`history:${project}:`, max + 1), kvs.get(key.chainHead(project))]);
+      return { links: links.slice(0, max), entries: entries.slice(0, max), head: head ?? null, capped: links.length > max || entries.length > max };
+    },
     listHistory: (project, max = 200) => list(`history:${project}:`, max),
 
     // ---- sample tickets. This list, not the ticket, decides what a sample is -------------------
