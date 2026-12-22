@@ -361,3 +361,12 @@ test('Remove samples is only for admins, and the record check can be closed', as
   assert.match(history, /<ErrorNote code=\{check\.error\.code\}[^\n]*\n\s*<CloseButton label=\{t\('page\.history\.check\.close'\)\} onPress=\{\(\) => setCheck\(null\)\}/);
   assert.match(history, /<Stack space="space\.100">\s*\{checkLines\(/);
 });
+
+test('History says the record is sealed, and a waiting row says when it will be', async () => {
+  const { readFileSync } = await import('node:fs');
+  const history = readFileSync(new URL('./history.jsx', import.meta.url), 'utf8');
+  assert.match(history, /\{t\('page\.history\.check\.hint'\)\}/);
+  assert.match(history, /\{!link && row\.status === 'waiting' \? <Text size="small" color="color\.text\.subtlest">\{t\('page\.history\.check\.notYet'\)\}/);
+  const tip = readFileSync(new URL('./tip.jsx', import.meta.url), 'utf8');
+  assert.match(tip, /\['step1', 'step2', 'step3'\]\.filter\(\(s\) => has\(/);
+});

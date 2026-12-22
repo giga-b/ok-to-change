@@ -76,10 +76,13 @@ export default function History({ goTo }) {
   return (
     <Page><Stack space="space.200">
       <PageTip screen="history" goTo={goTo} />
-      <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
-        <Heading as="h2" size="large">{t('page.history.title')}</Heading>
-        <ActionButton kind="plain" onPress={runCheck} isLoading={Boolean(check?.busy)}>{t('page.history.check.button')}</ActionButton>
-      </Inline>
+      <Stack space="space.050">
+        <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
+          <Heading as="h2" size="large">{t('page.history.title')}</Heading>
+          <ActionButton kind="plain" onPress={runCheck} isLoading={Boolean(check?.busy)}>{t('page.history.check.button')}</ActionButton>
+        </Inline>
+        <Text size="small" color="color.text.subtle">{t('page.history.check.hint')}</Text>
+      </Stack>
       {/* The answer stays until it is closed or the record is checked again. Its own lines sit a normal gap apart. */}
       {check?.result ? (
         <Stack space="space.100">
@@ -120,7 +123,9 @@ export default function History({ goTo }) {
                   <Cell {...COLS.when}>
                     <Stack>
                       <Text>{whenText(row.at, t('page.when.today'))}</Text>
+                      {/* A waiting change is not in the record yet: it is sealed when it finishes. */}
                       {link ? <Text size="small" color="color.text.subtlest">{t('page.history.check.tag', link)}</Text> : null}
+                      {!link && row.status === 'waiting' ? <Text size="small" color="color.text.subtlest">{t('page.history.check.notYet')}</Text> : null}
                     </Stack>
                   </Cell>
                   <Cell {...COLS.ticket}><Link href={row.issue.url}>{row.issue.key}</Link></Cell>

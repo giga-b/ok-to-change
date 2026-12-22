@@ -305,10 +305,12 @@
       },
       "check": {
         "button": "Check the record",
+        "hint": "Each finished change is sealed, so it can't be edited later. Waiting changes are sealed when they finish.",
+        "notYet": "Sealed when it finishes",
         "close": "Close the check result",
         "ok": "Record intact. {count} entries checked, none changed since they were written.",
         "okOne": "Record intact. 1 entry checked, not changed since it was written.",
-        "empty": "Nothing is in the record yet. Entries are added as changes happen.",
+        "empty": "Nothing is in the record yet. Each change is added when it finishes.",
         "broken": "The record was changed. Entry #{seq} ({when}) does not match.",
         "slipped": "The record was changed. An entry from {when} is not in the record.",
         "unchained": "{count} older entries were written before the record started, so they cannot be checked.",
@@ -335,7 +337,8 @@
       },
       "history": {
         "step1": "Each row in the table below shows what changed, who started it and who answered.",
-        "step2": "Use the filters above the table to find one person or one status."
+        "step2": "Use the filters above the table to find one person or one status.",
+        "step3": "Each finished change is sealed with a hash, so nobody can edit it later. Check the record proves it."
       }
     },
     "note": {
