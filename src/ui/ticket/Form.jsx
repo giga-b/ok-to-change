@@ -43,9 +43,10 @@ function Pick({ field, value, choices, onChange, isDisabled }) {
 export const boxKey = (id, rev) => `${id}-${rev}`;
 
 function FieldRow({ field, rev, now, value, rules, choices, onChange, isDisabled }) {
-  const changed = value !== now;
+  // The row's look must not change while someone types: UI Kit rebuilds a Box whose background changes,
+  // and the text box inside loses focus after the first key. So the row keeps one background.
   return (
-    <Box backgroundColor={changed ? 'color.background.information' : 'elevation.surface'} paddingBlock="space.100" paddingInline="space.200">
+    <Box backgroundColor="elevation.surface" paddingBlock="space.100" paddingInline="space.200">
       <Inline space="space.200" alignBlock="center" shouldWrap>
         <Box xcss={WIDE}>
           <Inline space="space.100" alignBlock="center">
