@@ -96,6 +96,42 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     }
   }
 
+  /** Who a change still waits for, in words for the person asking. */
+  const waitingFor = (config, ids) => listNames(ids.map((id) => {
+    if (id === BLOCKERS) return text('server.told.blockers');
+    if (id === ASKER) return text('server.told.you');
+    return teamName(config, id);
+  }));
+
+  /**
+   * Emails the person asking how their change goes. step: confirmed (a team, others still waiting) | declined | done.
+   * Never on a sample, never about their own answer, and once per step: a rerun finds the step claimed and sends nothing.
+   * A lost email is logged, never thrown, as in tellAsker.
+   */
+  async function tellProgress({ change, config }, step, { by, team, note = '', left = [] }, known) {
+    if (change.sample || !change.by.accountId || (by?.accountId && by.accountId === change.by.accountId)) return;
+    try {
+      if (!(await store.claimTold(change.id, step === 'confirmed' ? `confirmed:${team}` : step))) return;
+      const issue = known?.key ? known : await jira.getIssue('app', change.issueId);
+      const changes = changesOf(change);
+      const words = {
+        ticket: issue.key,
+        fields: listNames(changes.map((c) => nameOf(config, c.field))),
+        person: by?.name || text('server.someone'),
+        team: teamName(config, team),
+        note,
+        waiting: waitingFor(config, left),
+        now: listNames(changes.map((c) => text('server.told.now', { field: nameOf(config, c.field), value: c.to || text('server.empty') }))),
+      };
+      const body = step === 'declined' && !note ? 'bodyNoNote' : 'body';
+      await jira.notify(change.issueId, { accountId: change.by.accountId }, letter({
+        subject: text(`server.told.${step}.subject`, words), lines: [text(`server.told.${step}.${body}`, words)], url: issue.url,
+      }));
+    } catch (error) {
+      console.error(`Could not tell the asker of ${change.id} (${step}): ${error.message}`);
+    }
+  }
+
   /** Why a team got no email, or null. Older records say 'failed'; a team we never got to because a run stopped counts as 'other'. */
   const mailProblem = ({ change, mail }, id) => {
     if (mail[id] === 'sent') return null;
@@ -149,7 +185,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
    * Checks a waiting change and finishes it when it can be finished.
    * kind: none | busy (another run is on it) | wait | saved | declined | cancelled | stale | failed (Jira did not save it)
    */
-  async function advance(waiting, tries = 3) {
+  async function advance(waiting, tries = 3, by = null) {
     const state = await load(waiting);
     if (!state) return { kind: 'none' };
     const { change } = state;
@@ -168,9 +204,10 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
       }
       return { kind: 'wait', state, left: step.left };
     }
-    if (step.kind !== 'save') return close(state, { kind: step.kind, ...(step.moved ? { moved: true } : {}) }, step.issue);
+    const actor = by ? { by: { accountId: by.accountId ?? null, name: by.name ?? '' } } : {};
+    if (step.kind !== 'save') return close(state, { kind: step.kind, ...(step.moved ? { moved: true } : {}), ...actor }, step.issue);
 
-    if (!(await store.claimOutcome(change.id, { kind: 'saving', at: now() }))) return { kind: 'busy' };
+    if (!(await store.claimOutcome(change.id, { kind: 'saving', at: now(), ...actor }))) return { kind: 'busy' };
     // Only this run may save now. Read it all once more, because anything may have moved before we won.
     let fresh;
     let again;
@@ -181,13 +218,13 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
       await store.releaseOutcome(change.id);
       throw error;
     }
-    if (again?.kind === 'save') return write(fresh, again.issue);
+    if (again?.kind === 'save') return write(fresh, again.issue, actor.by);
     await store.releaseOutcome(change.id);
     if (!fresh) return { kind: 'none' };
-    return tries > 1 ? advance(waiting, tries - 1) : { kind: 'busy' };
+    return tries > 1 ? advance(waiting, tries - 1, by) : { kind: 'busy' };
   }
 
-  async function write(state, issue) {
+  async function write(state, issue, by) {
     const { change, config } = state;
     const items = diff(issue.values, change.to).map((c) => ({ field: config.fields.find((f) => f.id === c.field), value: c.to }));
     try {
@@ -199,7 +236,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
       console.error(`Saving change ${change.id} failed: ${error.message}`);
       return { kind: 'failed', refused: Boolean(error.refused) };
     }
-    return finish(state, { kind: 'saved' }, issue);
+    return finish(state, { kind: 'saved', ...(by ? { by } : {}) }, issue);
   }
 
   /** Another run claimed this change. Finish its work if it stopped, or report busy. Null = carry on as normal. */
@@ -210,7 +247,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     if (outcome.kind !== 'saving') return finish(state, outcome);
     const issue = await jira.getIssue('app', change.issueId, fieldsOf(config, Object.keys(change.to)));
     const missing = diff(issue.values, change.to);
-    if (!missing.length) return finish(state, { kind: 'saved' }, issue);
+    if (!missing.length) return finish(state, { kind: 'saved', ...(outcome.by ? { by: outcome.by } : {}) }, issue);
     if (age < RESCUE_AFTER || !(await store.claimRescue(change.id, Math.floor(now() / RESCUE_AFTER)))) return { kind: 'busy' };
     const untouched = !diff(issue.values, change.from).length;
     const halfSaved = !untouched && missing.every((c) => c.from === change.from[c.field]);
@@ -219,7 +256,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
       return null;
     }
     await store.setOutcome(change.id, { ...outcome, at: now() });
-    return write(state, issue);
+    return write(state, issue, outcome.by);
   }
 
   /** Ends a change without saving it. */
@@ -245,6 +282,12 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
       });
     }
     if (outcome.kind === 'stale') await tellAsker(state, issue, outcome.moved ? 'moved' : 'stale');
+    // The person asking hears how it ended: a decline, or a save that needed someone's confirm. Not a change that needed nobody.
+    if (outcome.kind === 'declined') {
+      const [team, no] = Object.entries(answers).find(([, a]) => !a.yes);
+      await tellProgress(state, 'declined', { by: no.person, team, note: no.reason }, issue);
+    }
+    if (outcome.kind === 'saved' && Object.keys(change.needs).length) await tellProgress(state, 'done', { by: outcome.by }, issue);
     await store.clearWaiting(change, Object.keys(change.needs), { keepListed: outcome.kind === 'declined' });
     return { kind: outcome.kind, saved: { kind: Object.keys(change.needs).length ? 'confirmed' : 'now', changes: changesOf(change) } };
   }
@@ -424,7 +467,7 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
     if (!(await store.createWaiting(change))) fail('busy');
     await store.clearDeclined(ctx.issue.id);
 
-    const result = await advance(change);
+    const result = await advance(change, 3, ctx.person);
     if (result.kind === 'wait') await emailTeams(result.state, ctx.issue, teamsIn(needs));
     if (result.kind === 'failed' && !Object.keys(needs).length) {
       if (result.refused) await store.clearWaiting(change, []);
@@ -456,9 +499,11 @@ export function createChanges({ store, jira, text, newId, now = Date.now }) {
 
     const { id } = state.change;
     if (!(await store.addAnswer(id, teamId, { person: ctx.person, yes, reason: yes ? '' : cleanReason(reason), at: now() }))) fail('already');
-    const result = await advance(state.change);
+    const result = await advance(state.change, 3, ctx.person);
     if (result.kind === 'none') await store.removeAnswer(id, teamId); // it had ended already
     if (result.kind === 'stale') fail('stale');
+    // A confirm that leaves others to go: tell the person asking who said yes and who is still to answer.
+    if (yes && result.kind === 'wait') await tellProgress(result.state, 'confirmed', { by: ctx.person, team: teamId, left: result.left }, ctx.issue);
     return view(await reread(ctx), result);
   }
 

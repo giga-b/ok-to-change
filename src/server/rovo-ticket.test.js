@@ -170,6 +170,9 @@ test('answer: confirm for my team, then the last confirm saves', async () => {
     "- **Waits for:** nobody",
   ].join('\n'));
   assert.equal(w.guests(), '36');
+  // The same emails to the person asking as from the panel.
+  const toAnn = w.mails.filter((m) => m.to.users?.[0]?.accountId === 'ann').map((m) => m.subject);
+  assert.deepEqual(toAnn, ['EVT-1: Catering confirmed your change to Guests', 'EVT-1: your change to Guests is done']);
 });
 
 test('answer: decline needs a reason; only my teams; the value must be the one waiting', async () => {
@@ -190,6 +193,7 @@ test('answer: decline needs a reason; only my teams; the value must be the one w
     "- **Next step:** EVT-1 keeps the old value.",
   ].join('\n'));
   assert.equal(w.guests(), '25');
+  assert.equal(w.mails.at(-1).textBody, 'Cat Cook declined for Catering: "No more chairs". The change was not made.');
   assert.equal((await run(w, 'cat', 'answerChange', { ticket: 'EVT-99', decision: 'confirm' })).code, 'notFound');
 });
 

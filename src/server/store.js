@@ -135,6 +135,8 @@ export function createStore({ kvs, beginsWith, newId, now = Date.now }) {
     claimOutcome: (change, outcome) => claim(key.outcome(change), outcome),
     setOutcome: (change, outcome) => kvs.set(key.outcome(change), outcome),
     releaseOutcome: (change) => kvs.delete(key.outcome(change)),
+    /** One email to the person asking per step of a change (a team's confirm, the decline, the save). True when this call won. */
+    claimTold: (change, step) => claim(`told:${change}:${step}`, {}, { ttl: { unit: 'DAYS', value: 30 } }),
     /** One rescuer per minute may take over a save that stopped half way. */
     claimRescue: (change, minute) => claim(`rescue:${change}:${minute}`, {}, { ttl: { unit: 'HOURS', value: 1 } }),
 

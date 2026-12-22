@@ -119,7 +119,9 @@ test('a rule added meanwhile adds a team, emails it, and is never dropped again'
   const view = await w.ok('rob', 'answer', yes('rooms'));
   assert.deepEqual(view.waiting.left, ['safety']);
   assert.equal(w.guests(), '25');
-  assert.deepEqual(w.mails.at(-1).to.groupIds, ['safe']);
+  assert.deepEqual(w.mails.at(-2).to.groupIds, ['safe']);
+  // Then the person asking hears that Rooms said yes, and that Safety is new on the list.
+  assert.deepEqual([w.mails.at(-1).to, w.mails.at(-1).textBody], [{ users: [{ accountId: 'ann' }] }, 'Rob Rooms confirmed for Rooms. Still waiting for: Safety.']);
   w.config().rules.pop();
   assert.deepEqual((await w.ok('ann', 'getTicket')).waiting.left, ['safety']);
   assert.equal((await w.ok('eve', 'answer', yes('safety'))).saved.kind, 'confirmed');

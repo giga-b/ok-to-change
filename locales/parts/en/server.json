@@ -28,6 +28,24 @@
       "note": "The ticket moved to another space while this was waiting."
     },
     "someone": "Someone",
+    "told": {
+      "confirmed": {
+        "subject": "{ticket}: {team} confirmed your change to {fields}",
+        "body": "{person} confirmed for {team}. Still waiting for: {waiting}."
+      },
+      "declined": {
+        "subject": "{ticket}: your change to {fields} was declined",
+        "body": "{person} declined for {team}: \"{note}\". The change was not made.",
+        "bodyNoNote": "{person} declined for {team}. The change was not made."
+      },
+      "done": {
+        "subject": "{ticket}: your change to {fields} is done",
+        "body": "Everyone confirmed. {now}."
+      },
+      "now": "{field} is now {value}",
+      "blockers": "the blocking tickets",
+      "you": "you"
+    },
     "outside": {
       "note": "No team was asked."
     },
