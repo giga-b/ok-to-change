@@ -84,6 +84,10 @@ export function world() {
     noBrowse: [], // may not browse users and groups
     transitions: [{ id: '5', name: 'Done', to: { name: 'Done', statusCategory: { key: 'done' } } }, { id: '3', name: 'Start', to: { name: 'In Progress', statusCategory: { key: 'indeterminate' } } }],
     moves: [], // every transition made, as { issue, who, transition }
+    // Confluence, as the user: page bodies (ADF) by page id, pages a person may not open, and Jira web links by ticket id.
+    pages: {}, // pageId: adf
+    hiddenPages: {}, // pageId: [accountId]
+    webLinks: {}, // issueId: [{ url, title }]
   };
   let ids = 0;
 
@@ -222,6 +226,15 @@ export function world() {
     now: () => w.time,
     syncScreen: async (project, fields) => { w.synced.push({ project, fields: fields.map((f) => f.id) }); },
     links: async (question) => { w.asked = question; return []; },
+    pages: () => ({
+      getSite: async () => 'https://site.example',
+      getPage: async (id) => (Object.hasOwn(w.pages, id) && !(w.hiddenPages[id] ?? []).includes(user) ? { id, title: `Page ${id}`, adf: copy(w.pages[id]) } : null),
+      async getRemoteLinks(issueId) {
+        w.calls.push({ who: 'user', method: 'GET', path: `/rest/api/3/issue/${issueId}/remotelink` });
+        if (!sees(user, w.issues.get(String(issueId)))) throw new Error('404');
+        return copy(w.webLinks[issueId] ?? []);
+      },
+    }),
     log: (line) => { w.logs.push(line); },
     request: async (who, path, { method, body }) => {
       await pause();

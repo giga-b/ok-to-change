@@ -70,6 +70,19 @@ export function createStore({ kvs, beginsWith, newId, now = Date.now }) {
         await kvs.set(key.config(project), config);
       }
     },
+    /** Every project with saved rules: [{ projectId, config }]. The list may lag a moment behind a save. */
+    async listConfigs(max = 100) {
+      const out = [];
+      let cursor;
+      do {
+        let query = kvs.query().where('key', beginsWith('config:')).limit(PAGE);
+        if (cursor) query = query.cursor(cursor);
+        const page = await query.getMany();
+        out.push(...page.results.map((r) => ({ projectId: r.key.slice('config:'.length), config: r.value })));
+        cursor = page.nextCursor;
+      } while (cursor && out.length < max);
+      return out.slice(0, max);
+    },
     /** Saves version + 1. False when somebody else saved that version first. */
     async saveConfig(project, config) {
       const version = config.version + 1;

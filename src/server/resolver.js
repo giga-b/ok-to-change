@@ -3,6 +3,7 @@ import api, { getAppContext, i18n } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
 import { randomUUID } from 'node:crypto';
 import { createChanges } from './changes.js';
+import { createConfluence } from './confluence.js';
 import { createDone } from './done.js';
 import { AppError, createJira, fail } from './jira.js';
 import { findLinks, forgeApi } from './links.js';
@@ -18,8 +19,8 @@ import { createWatch } from './watch.js';
 
 const isIssue = (v) => typeof v === 'string' && /^(\d{1,20}|[A-Za-z]\w*-\d{1,20})$/.test(v);
 
-/** Joins the parts. Tests pass fakes for kvs, request, syncScreen, links and log. */
-export function createServer({ kvs: storage, beginsWith, request, typeId, text, syncScreen: sync, links, newId = randomUUID, now = Date.now, log = console.log }) {
+/** Joins the parts. Tests pass fakes for kvs, request, syncScreen, links, pages and log. */
+export function createServer({ kvs: storage, beginsWith, request, typeId, text, syncScreen: sync, links, pages, newId = randomUUID, now = Date.now, log = console.log }) {
   // One server per request, so this counts the Jira calls of one request. Only for the timing line in the log.
   let jiraCalls = 0;
   const counted = (...args) => { jiraCalls += 1; return request(...args); };
@@ -30,6 +31,7 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
   const setup = createSetup({ store, jira, text, changes, syncScreen: sync, now });
   const done = createDone({ store, changes, text });
   const sample = createSample({ store, jira, text, changes, setup, syncScreen: sync, newId, now });
+  const confluence = createConfluence({ store, jira, changes, text, pages });
 
   /** The ticket comes from Jira's own context. Only the page, which has none, may name one, and it is read as the user. */
   function ticket({ payload, context }) {
@@ -117,6 +119,9 @@ export function createServer({ kvs: storage, beginsWith, request, typeId, text, 
     verifyHistory,
     addSamples: async (req) => sample.addSamples(await project(req), req.payload.template),
     removeSamples: async (req) => sample.removeSamples(await project(req)),
+    // Confluence, read only. The page comes from Confluence's own context when it is there. Either way it is read as the user.
+    pageStatus: ({ payload, context }) => confluence.forPage({ accountId: context.accountId, pageId: context.extension?.content?.id ?? payload.pageId }),
+    macroStatus: ({ payload, context }) => confluence.forTarget({ accountId: context.accountId, target: payload.target }),
     getTips: async ({ context }) => ({ hidden: context.accountId ? await store.getTips(context.accountId) : [] }),
     setTips: async ({ payload, context }) => {
       if (!context.accountId) fail('no-permission');
@@ -173,13 +178,14 @@ async function live() {
     text: (key, params = {}) => translate(key).replace(/\{(\w+)\}/g, (all, k) => (Object.hasOwn(params, k) ? String(params[k]) : all)),
     syncScreen,
     links: (question) => findLinks({ api: forgeApi(), ...question }),
+    pages: forgeApi,
   });
 }
 
 export const CALLS = [
   'getTicket', 'catchUp', 'preview', 'propose', 'answer', 'cancel', 'putBack', 'dismiss', 'sampleFinishBlocker', 'sampleChangeOutside', 'getLinks',
   'getOverview', 'getRules', 'saveRules', 'addField', 'findGroups', 'listFields', 'getHistory', 'addSamples', 'removeSamples', 'getTips', 'setTips',
-  'verifyHistory',
+  'verifyHistory', 'pageStatus', 'macroStatus',
 ];
 
 /** defineCalls(new Resolver()).getDefinitions() is the resolver handler. */

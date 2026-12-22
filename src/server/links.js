@@ -210,9 +210,9 @@ function itemsFor({ kind, title, url, read, isPage }, fields, values) {
   return items;
 }
 
-const pageIdOf = (url) => /\/pages\/(\d+)(?:[/?#]|$)/.exec(url)?.[1] ?? /[?&]pageId=(\d+)/.exec(url)?.[1] ?? null;
+export const pageIdOf = (url) => /\/pages\/(\d+)(?:[/?#]|$)/.exec(url)?.[1] ?? /[?&]pageId=(\d+)/.exec(url)?.[1] ?? null;
 
-function isOn(site, url) {
+export function isOn(site, url) {
   try {
     return new URL(url).origin === new URL(site).origin;
   } catch {

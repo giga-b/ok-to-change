@@ -53,6 +53,28 @@ modules:
       projectTypes:
         - company-managed
         - team-managed
+  confluence:contentBylineItem:
+    - key: okay-byline
+      resource: byline
+      render: native
+      resolver:
+        function: resolver
+      title:
+        i18n: confluence.byline.title
+      tooltip:
+        i18n: confluence.byline.tooltip
+      icon: resource:icons;ok.svg
+  macro:
+    - key: okay-status-macro
+      resource: macro
+      render: native
+      resolver:
+        function: resolver
+      title:
+        i18n: confluence.macro.title
+      description:
+        i18n: confluence.macro.description
+      config: true
   trigger:
     - key: ticket-changed
       function: ticketChanged
@@ -621,6 +643,10 @@ resources:
     path: src/ui/ticket.jsx
   - key: page
     path: src/ui/page.jsx
+  - key: byline
+    path: src/ui/byline.jsx
+  - key: macro
+    path: src/ui/macro.jsx
   - key: lock
     path: static/lock
   - key: icons

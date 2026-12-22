@@ -1,4 +1,41 @@
 {
+  "confluence": {
+    "byline": {
+      "title": "Ok to Change",
+      "tooltip": "See what waits on the Jira tickets this page is connected to"
+    },
+    "loading": "Checking the connected Jira tickets",
+    "status": {
+      "one": "1 change waiting",
+      "many": "{count} changes waiting",
+      "clear": "All clear"
+    },
+    "page": {
+      "intro": "Watched Jira tickets this page is connected to",
+      "none": "This page is not connected to any watched Jira ticket.",
+      "notFound": "This page could not be read, or you cannot open it."
+    },
+    "state": {
+      "waiting": "Waiting",
+      "outside": "Changed without asking",
+      "declined": "Declined",
+      "clear": "All clear"
+    },
+    "waitsOn": "Waits on {names}",
+    "declinedBy": "Declined by {names}",
+    "blockers": "blocking tickets",
+    "cap": "Shows up to 10 tickets you can open.",
+    "macro": {
+      "title": "Ok to Change status",
+      "description": "Shows changes waiting on a Jira ticket or project, and who they wait on.",
+      "empty": "Edit this macro and type a Jira ticket key, such as EVT-12, or a project key, such as EVT.",
+      "intro": "Watched changes for {target}",
+      "none": "Nothing is waiting in {target}.",
+      "notFound": "{target} is not a ticket or project set up for Ok to Change, or you cannot open it.",
+      "label": "Ticket or project key",
+      "help": "A ticket key such as EVT-12, or a project key such as EVT."
+    }
+  },
   "page": {
     "tabs": {
       "overview": "Overview",
